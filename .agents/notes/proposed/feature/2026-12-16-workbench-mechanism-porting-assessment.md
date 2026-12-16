@@ -24,29 +24,31 @@ Status: proposed
 | 8 | 结构检查（problem/warn 两级） | 记忆机制 §6 | ✅ | `command-memory`：`/memory check` |
 | 9 | 开场注入摘要（下一步/卡点，有界） | 记忆机制 §2 | ✅ | `context-memory`：注入 section |
 | 10 | 身份索引聚合视图 | 场景体系 §3⑥ | ✅ | `command-memory`：`/memory map` |
-| 11 | 待办板（全机唯一落点，一件事一行） | 记忆机制 §4 | ⬜ | `scene-memory` 的 `_shared/` 扩展 |
-| 12 | 总索引/文档台账（活/常备/留档/待清） | 记忆机制 §4 | ⬜ | 同上 |
-| 13 | 体检结果板（只留最新一份） | 记忆机制 §4 | ⬜ | 同上 |
-| 14 | 跨会话投递唤醒（派单必须真投递） | 协作机制 §4 | ⬜ | 新包；subagent/team 消息只覆盖子代理树内 |
-| 15 | 派单状态机（含「未回执」状态） | 派单机制 §1 | ⬜ | 同 #14 |
-| 16 | 派单台账与销账（我发出没回的 / 在等我回的） | 派单机制 §6 | ⬜ | 同 #14 |
-| 17 | 回执上限（≤3 条、≤200 字、【结束】、知悉不回） | 协作机制 §5 | ⬜ | #14 工具的输出协议 |
-| 18 | 模型侧「认领身份」工具（查表→读卡→读 §〇 一次返回） | 场景体系 §5 | ⬜ | 已拆出单独决策：[会话认领工具](../../implemented/feature/2026-12-16-scene-memory-session-claim-tools.md)（`tool-memory` 包，`memory_claim`/`memory_setup`）；绑定粒度保持进程级，会话级待多面板形态落地后评估 |
-| 19 | 换会话协议钩子（换前验 §〇 新鲜度、换后同步 sessionId） | 记忆机制 §7 | ⬜ | 已定实现方案：[会话级绑定与换会话交接](2026-12-16-scene-memory-session-binding-implementation.md)（含 #18 绑定改会话级） |
-| 20 | 分诊出口（无主活扫成有主/无主两张单） | 协作机制 §6 | ❓ | 依赖 #16 先落地 |
+| 11 | 待办板（全机唯一落点，一件事一行） | 记忆机制 §4 | ✅ | `scene-memory` `_shared/待办.json`+`待办.md`；`/memory todo` 与 `memory_board(todo_*)` |
+| 12 | 总索引/文档台账（活/常备/留档/待清） | 记忆机制 §4 | ✅ | `scene-memory` `_shared/总索引.json`+`总索引.md`；`/memory index` 与 `memory_board(index_*)` |
+| 13 | 体检结果板（只留最新一份） | 记忆机制 §4 | ✅ | `scene-memory` `_shared/体检.json`+`体检报告.md`；`/memory health` 与 `memory_board(health_*)` |
+| 14 | 跨会话投递唤醒（派单必须真投递） | 协作机制 §4 | ✅ | `scene-memory` 派单体系：`dispatchOrder` 落 `_shared/dispatch/台账.json` + 按域渲染 `收件箱-<域>.md`；`memory_dispatch` / `/memory dispatch` |
+| 15 | 派单状态机（含「未回执」状态） | 派单机制 §1 | ✅ | `dispatched → acknowledged → closed`；超 24 小时未回执按「未回执」口径列；越权/乱序/重复回执拒绝 |
+| 16 | 派单台账与销账（我发出没回的 / 在等我回的） | 派单机制 §6 | ✅ | `ledgerFor` 两张单；`/memory ledger` 与 `memory_board(ledger)`；`close` 销账后本线结束 |
+| 17 | 回执上限（≤3 条、≤200 字、【结束】、知悉不回） | 协作机制 §5 | ✅ | `board.ts`：`DISPATCH_MAX_MESSAGES=3`、`DISPATCH_TEXT_MAX_CHARS=200`、纯确认语拒绝、末行【结束】协议写入工具与命令说明 |
+| 18 | 模型侧「认领身份」工具（查表→读卡→读 §〇 一次返回） | 场景体系 §5 | ✅ | 已拆出单独决策：[会话认领工具](../../implemented/feature/2026-12-16-scene-memory-session-claim-tools.md)（`tool-memory` 包，`memory_claim`/`memory_setup`/`memory_check`）；绑定已随 #19 改为会话级 |
+| 19 | 换会话协议钩子（换前验 §〇 新鲜度、换后同步 sessionId） | 记忆机制 §7 | ✅ | 已实现：[会话级绑定与换会话交接](2026-12-16-scene-memory-session-binding-implementation.md)（绑定表以会话 id 为键、`rotate` 命令、写路径按绑定表判主权，提交 555bebdcb4） |
+| 20 | 分诊出口（无主活扫成有主/无主两张单） | 协作机制 §6 | ❓ | 依赖已就绪（#11 待办板、#16 台账），下一步可落 |
 | 21 | 消息九环自检（产生→…→进化） | 消息与交付 | ❓ | 部署文档或部分机制化 |
 | 22 | 「规则只认机主」固化为注入文案 | 协作机制 §1 | ❓ | 与 DSH approval 面的关系需先定 |
 | 23 | 会话绑定三字段（pinTarget/sessionTitle/sessionId） | 会话绑定 | ⛔ | 壳内嵌网页专用；DSH 前端原生选会话 |
 | 24 | GPU 优先与负载闸 | GPU 优先 | ⛔ | 本机负载判断，属部署层脚本 |
 | 25 | 修改权分档 A–E 档表 | 协作机制 §2 | ⛔ | 规矩层；写权限内核已在 #5 落地 |
 
-### 未移植项（⬜）的推进批次
+### 推进批次（状态）
 
-| 批次 | 内容 | 依赖 |
+| 批次 | 内容 | 状态 |
 |---|---|---|
-| 第一批 | #11 #12 #13（共享层三块板） | 无，纯 `_shared/` 扩展 |
-| 第二批 | #14 #15 #16 #17（派单投递 + 台账 + 回执协议） | 需先过 session 权限面设计 |
-| 第三批 | #18 #19（认领工具 + 换会话钩子） | #18 需先解 Risks 第一条 |
+| 第一批 | #11 #12 #13（共享层三块板） | ✅ 已移植（`scene-memory/src/board.ts` + `store.ts` 板方法 + `board.spec.ts`） |
+| 第二批 | #14 #15 #16 #17（派单投递 + 台账 + 回执协议） | ✅ 已移植（派单台账/收件箱视图 + 状态机 + 两张单 + 上限协议；`memory_dispatch`/`memory_reply`、`/memory dispatch|ack|close|inbox|ledger`） |
+| 第三批 | #18 #19（认领工具 + 换会话钩子） | ✅ 已移植（`tool-memory` 包 + 会话级绑定表 + `rotate` 命令，提交 555bebdcb4、e273597c66） |
+
+#20 分诊出口的依赖（待办板、派单台账）已就绪，属 ❓ 讨论项，机主拍板后可开工。
 
 ## Alternatives considered
 
@@ -65,6 +67,6 @@ Status: proposed
 
 ## Risks
 
-- **绑定粒度冲突**：三包契约是「每进程一个绑定域」（`/memory use`）；工作台形态是多面板各绑一条会话同时跑。认领工具已按进程级实现（见 #18 链接）；多面板部署落地前需要把绑定改成会话级。
+- **绑定粒度冲突**：~~三包契约是「每进程一个绑定域」（`/memory use`）~~ 已解决——绑定表改以会话 id 为键（提交 555bebdcb4），写路径主权按绑定表判定，`rotate` 提供换会话钩子。
 - **投递失败态**：送达 ≠ 接受；失败态不进台账就复刻 8/36 事故。
 - **双语 gate 冲突**：本篇按机主 2026-12-16 中文规则单写中文；`verify-agent-note-format` 通过，`verify-translation-pairing` 拦（要求双语对）。处理方式由机主定：放宽 gate / proposed 类补英文对 / 调整 manifest。

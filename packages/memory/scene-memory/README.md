@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
+`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report) and the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger). Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
 
 ## Table of Contents
 
@@ -42,6 +42,14 @@ Each domain lives at `$DSH_HOME/data/memory/<domain>/` and holds `handoff.json`,
 ### Scene sovereignty and shared layer
 
 Once a domain is bound, write paths accept only that domain and reject others with `DOMAIN_FOREIGN`; reads stay open. Corrections to another domain go through the shared notice board (`$DSH_HOME/data/memory/_shared/跨场景通知.md`, latest entry on top) instead of a direct write. Every write appends one line to the audit log `$DSH_HOME/data/memory/_audit/写入日志.jsonl`; audit failures never block the write. Domains that keep their memory outside the standard layout are declared in `_shared/例外.json` and checked against their declared roots instead of crashing the gate. `/memory map` renders the aggregate identity index from the per-domain identity cards; it is a view, not a second registry.
+
+### Shared boards
+
+Three boards sit under `$DSH_HOME/data/memory/_shared/` alongside the notice board, each as an authoritative JSON file plus a rendered Markdown view. The todo board (`待办.json` / `待办.md`) keeps one line per task, appends without deleting, and marks completed or archived rows instead of removing them. The master index (`总索引.json` / `总索引.md`) is an upsert-by-path ledger of documents with four statuses (`活` / `常备` / `留档` / `待清`). The health board (`体检.json` / `体检报告.md`) is a single latest-wins report written by any domain after a structural check.
+
+### Dispatch
+
+`dispatchOrder` delivers a task order from one bound domain to another: the text must carry the four parts (symptom / what to follow / how to verify / one-line reply), stays within 200 characters and 10 lines, and pure acknowledgements are rejected. The ledger (`_shared/dispatch/台账.json`) is the only source of truth; each recipient's inbox (`_shared/dispatch/收件箱-<域>.md`) is a rendered view. The state machine runs `dispatched → acknowledged → closed`: only the recipient may acknowledge, only the sender may close, and a thread caps at three messages. Orders dispatched but unacknowledged for more than 24 hours surface as "un-acked" in the two-list ledger (`ledgerFor`).
 
 ### Structural check
 
@@ -77,7 +85,9 @@ The store owns one data set and exposes CRUD, snapshot, and check operations. St
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Service registration and public exports |
-| [`src/store.ts`](src/store.ts) | Filesystem-backed store, identity stamping, structural check, summary projection |
+| [`src/store.ts`](src/store.ts) | Filesystem-backed store, identity stamping, structural check, summary projection, shared boards and dispatch ledger |
+| [`src/board.ts`](src/board.ts) | Pure board parsing, rendering, and dispatch validation functions |
+| [`src/board-types.ts`](src/board-types.ts) | Board and dispatch document shapes |
 | [`src/handoff.ts`](src/handoff.ts) | Pure validation, rendering, and summary functions |
 
 </details>

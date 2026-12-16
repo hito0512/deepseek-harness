@@ -11,7 +11,19 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import { MIN_CORE_DUTIES } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import { CHECK_OUTPUT_SCHEMA, CLAIM_OUTPUT_SCHEMA, MEMORY_POLICY, checkValue, claimValue, setupDuties } from './internal.ts'
+import type { BoardAction, ReplyAction } from './internal.ts'
+import {
+  BOARD_ACTIONS,
+  BOARD_OUTPUT_SCHEMA,
+  CHECK_OUTPUT_SCHEMA,
+  CLAIM_OUTPUT_SCHEMA,
+  DISPATCH_OUTPUT_SCHEMA,
+  MEMORY_POLICY,
+  REPLY_ACTIONS,
+  checkValue,
+  claimValue,
+  setupDuties,
+} from './internal.ts'
 
 export const name = 'tool-memory'
 export const inject = ['sceneMemory', 'tools', 'systemPrompt']
@@ -25,7 +37,6 @@ export const Config: z<Config> = z.object({})
 const SETUP_OUTPUT_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['domain', 'created', 'bound', 'stale'],
   properties: {
     domain: { type: 'string', required: true },
     created: { type: 'boolean', required: true, description: 'true 表示新建了骨架；false 表示域已存在，未改动任何交接文件' },
@@ -106,14 +117,16 @@ export function apply(ctx: Context): void {
       }
       const { duties, placeholder } = setupDuties(args.duties)
       const initialize = await ctx.sceneMemory.initialize(args.domain)
+      // Bind before stamping so an already-bound session can set up a new
+      // scene: the sovereignty gate accepts the domain the session now owns.
+      const use = await ctx.sceneMemory.useDomain(args.domain, agent.id)
       const stamped = await ctx.sceneMemory.stamp(args.domain, {
         id: args.domain,
         title: args.title ?? args.domain,
         duties,
         boundaries: args.boundaries ?? '边界待补',
         sessionId: agent.id,
-      })
-      const use = await ctx.sceneMemory.useDomain(args.domain, agent.id)
+      }, agent.id)
       return {
         domain: args.domain,
         created: initialize.created,
@@ -137,4 +150,129 @@ export function apply(ctx: Context): void {
       return checkValue(await ctx.sceneMemory.bindingStatus(agent.id))
     },
   })), 'tool-memory.memory_check')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_dispatch',
+    host: 'independent',
+    description: '向另一个场景域派单（要对方动手的事，不是公告）：正文写四件套——现象 / 照哪做 / 怎么验 / 回一句（「我在等你的回执」）。落对方收件箱并记台账；同一件事一条活跃线，重复派单会被拒。',
+    parameters: {
+      to: { type: 'string', required: true, description: '收单域 id' },
+      text: { type: 'string', required: true, description: '四件套正文：现象/照哪做/怎么验/回一句，≤200 字 ≤10 行' },
+    },
+    output: jsonOutput(DISPATCH_OUTPUT_SCHEMA),
+    async execute(args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_dispatch')
+      const from = await ctx.sceneMemory.bindingFor(agent.id)
+      if (from === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use；派单以你的域名义发出'])
+      const record = await ctx.sceneMemory.dispatchOrder(from, args.to, args.text)
+      return { hash: record.hash, state: record.state, from: record.from, to: record.to, thread: record.thread }
+    },
+  })), 'tool-memory.memory_dispatch')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_reply',
+    host: 'independent',
+    description: '在一条派单线上回话：action=ack 发回执（结论 + 证据 + 落盘路径），action=close 由发起方发收尾知悉（最多 1 条，末行【结束】）。同一件事最多 3 条消息；收到知悉不要再回。',
+    parameters: {
+      action: { type: 'string', required: true, description: 'ack（受单方回执）或 close（发起方收尾知悉）' },
+      hash: { type: 'string', required: true, description: '派单线公共键' },
+      text: { type: 'string', required: true, description: '回执或知悉正文，≤200 字 ≤10 行' },
+    },
+    output: jsonOutput(DISPATCH_OUTPUT_SCHEMA),
+    async execute(args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_reply')
+      const from = await ctx.sceneMemory.bindingFor(agent.id)
+      if (from === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域；回执以受单域名义、知悉以发起域名义发出'])
+      const action = args.action as ReplyAction
+      if (!REPLY_ACTIONS.includes(action)) throw new ToolArgsError([`action 只能是 ${REPLY_ACTIONS.join(' 或 ')}`])
+      const record = action === 'ack'
+        ? await ctx.sceneMemory.acknowledgeDispatch(args.hash, args.text, from)
+        : await ctx.sceneMemory.closeDispatch(args.hash, args.text, from)
+      return { hash: record.hash, state: record.state, from: record.from, to: record.to, thread: record.thread, text: args.text }
+    },
+  })), 'tool-memory.memory_reply')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_board',
+    host: 'independent',
+    description: '读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账。',
+    parameters: {
+      action: { type: 'string', required: true, description: `动作枚举：${BOARD_ACTIONS.join(' / ')}` },
+      text: { type: 'string', description: 'todo_add 的待办一行、health_write 的问题清单等' },
+      id: { type: 'string', description: 'todo_done / todo_archive 的待办 id' },
+      path: { type: 'string', description: 'index_set 的文档路径' },
+      status: { type: 'string', description: 'index_set 的状态：活/常备/留档/待清' },
+      ok: { type: 'boolean', description: 'health_write 的体检结论' },
+      warnings: { type: 'array', items: { type: 'string' }, description: 'health_write 的警告清单' },
+    },
+    output: jsonOutput(BOARD_OUTPUT_SCHEMA),
+    async execute(args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_board')
+      const action = args.action as BoardAction
+      if (!BOARD_ACTIONS.includes(action)) throw new ToolArgsError([`action 必须是：${BOARD_ACTIONS.join(' / ')}`])
+      const from = () => ctx.sceneMemory.bindingFor(agent.id)
+      switch (action) {
+        case 'todo_add': {
+          const item = await ctx.sceneMemory.addTodo(args.text ?? '', agent.id)
+          return { message: `待办已登记 [${item.id}]：${item.text}` }
+        }
+        case 'todo_done': {
+          const item = await ctx.sceneMemory.doneTodo(args.id ?? '', agent.id)
+          return { message: `已完成 [${item.id}]：${item.text}` }
+        }
+        case 'todo_list': {
+          const open = (await ctx.sceneMemory.listTodos()).filter(todo => todo.doneAt === undefined && todo.archived !== true)
+          return { message: `待办板未完成 ${open.length} 行`, rows: open.map(todo => ({ id: todo.id, text: todo.text, from: todo.from, at: todo.at })) }
+        }
+        case 'index_set': {
+          const status = { '活': 'active', '常备': 'standing', '留档': 'archived', '待清': 'sweep', active: 'active', standing: 'standing', archived: 'archived', sweep: 'sweep' }[args.status ?? ''] as 'active' | 'standing' | 'archived' | 'sweep' | undefined
+          if (status === undefined) throw new ToolArgsError(['status 用 活/常备/留档/待清'])
+          const entry = await ctx.sceneMemory.setIndexEntry(args.path ?? '', status, agent.id)
+          return { message: `已登记 ${entry.path}（${args.status}）` }
+        }
+        case 'index_list': {
+          const entries = await ctx.sceneMemory.listIndex()
+          return { message: `总索引 ${entries.length} 行`, rows: entries.map(entry => ({ path: entry.path, status: entry.status, at: entry.at, ...(entry.owner === undefined ? {} : { owner: entry.owner }), ...(entry.note === undefined ? {} : { note: entry.note }) })) }
+        }
+        case 'health_write': {
+          const report = await ctx.sceneMemory.writeHealth({
+            from: agent.id,
+            ok: args.ok === true,
+            problems: (args.text ?? '').split(/[;\n]/u).map(part => part.trim()).filter(part => part.length > 0),
+            warnings: (args.warnings ?? []).map(warning => warning.trim()).filter(warning => warning.length > 0),
+          })
+          return { message: `体检结果已覆盖写（${report.ok ? '通过' : '有问题'}，${report.problems.length} 问题 / ${report.warnings.length} 警告）` }
+        }
+        case 'health_show': {
+          const report = await ctx.sceneMemory.readHealth()
+          if (report === undefined) return { message: '还没有体检结果。' }
+          return { message: `上次体检 ${report.at}（${report.from}）：${report.ok ? '✅ 通过' : '⛔ 有问题'}`, rows: report.problems.map(problem => ({ problem })) }
+        }
+        case 'inbox': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim'])
+          const records = await ctx.sceneMemory.inboxFor(domain)
+          const rows = records.flatMap((record) => {
+            const lines: Record<string, string>[] = []
+            if (record.to === domain) lines.push({ kind: '派单', hash: record.hash, from: record.from, at: record.at, text: record.text })
+            if (record.from === domain && record.ackText !== undefined) lines.push({ kind: '回执', hash: record.hash, from: record.to, at: record.ackAt ?? '', text: record.ackText })
+            if (record.to === domain && record.closedText !== undefined) lines.push({ kind: '知悉', hash: record.hash, from: record.from, at: record.closedAt ?? '', text: record.closedText })
+            return lines
+          })
+          return { message: `收件箱（${domain}）${rows.length} 条`, rows }
+        }
+        case 'ledger': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim'])
+          const view = await ctx.sceneMemory.ledgerFor(domain)
+          return {
+            message: `我发出没回的 ${view.sentUnacked.length} 条；在等我回的 ${view.receivedWaiting.length} 条（超过 24 小时没有回执按未回执处理）`,
+            rows: [...view.sentUnacked, ...view.receivedWaiting].map(record => ({ hash: record.hash, direction: record.from === domain ? '发出' : '收到', peer: record.from === domain ? record.to : record.from, at: record.at, state: record.state })),
+          }
+        }
+        /* v8 ignore next 2 -- BoardAction is closed and every member is handled above */
+        default: throw new ToolArgsError([`未知共享板动作：${String(action)}`])
+      }
+    },
+  })), 'tool-memory.memory_board')
 }

@@ -39,11 +39,23 @@ kind: "package-reference"
 | `/memory notify <文本>` | 向共享的跨场景通知板写入一条通知 |
 | `/memory map` | 渲染跨域聚合的身份索引 |
 | `/memory check [<domain>|--all]` | 对一个域或全部域运行结构检查；problem 级发现不通过，warn 级只报告 |
+| `/memory rotate [--go] [--new-session <id>] [--force]` | 默认空跑换会话计划；`--go --new-session <id>` 才真正迁移域绑定、回写身份卡并跑自检 |
 | `/memory list` | 列出各域及其缺失的必需文件 |
+| `/memory todo add <文本>` | 在共享待办板登记一行待办 |
+| `/memory todo done <id>` / `todo archive <id>` | 把待办标记完成或挂起归档；行保留不删 |
+| `/memory todo list` | 列出未完成待办 |
+| `/memory index set <path> <活|常备|留档|待清> [备注]` | 按路径 upsert 一条文档登记 |
+| `/memory index list` | 列出总索引 |
+| `/memory health` | 显示最近一次体检结果 |
+| `/memory dispatch <域> <四件套正文>` | 向另一个域派单（≤200 字四件套）；落对方收件箱并记台账 |
+| `/memory ack <hash> <回执>` | 以受单域名义发回执（只有受单绑定域能发） |
+| `/memory close <hash> <知悉>` | 以发起域名义收尾销账；每条线最多一条收尾 |
+| `/memory inbox [<域>]` | 渲染一个域的收件箱（派给我的、我发出的回执、我收到的知悉） |
+| `/memory ledger` | 显示两张单台账：我发出没回的 / 在等我回的 |
 
 ### 输入语法
 
-子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
+子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。`todo`、`index`、`dispatch`、`ack`、`close`、`inbox` 在子命令后取一个动作或目标词；`dispatch`、`ack`、`close` 以调用会话绑定的域名义执行。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
 
 ### 组合
 

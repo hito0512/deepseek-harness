@@ -9,12 +9,13 @@ import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { SceneMemoryError } from '@deepseek-ai/dsh-scene-memory'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
+import { parseIndexStatus } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
 import { parseMemoryCommand } from './grammar.ts'
 
 export const name = 'command-memory'
 export const inject = ['commands', 'sceneMemory']
 
-const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list'
+const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list | todo add|done|archive|list | index set <path> <活|常备|留档|待清> [备注] | index list | health | dispatch <域> <四件套> | ack <hash> <回执> | close <hash> <知悉> | inbox [<域>] | ledger'
 
 /** Fail loudly if the locally closed union gains an unhandled member. */
 /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
@@ -69,7 +70,7 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
           boundaries: '边界待补',
           ...(command.sessionId === undefined ? {} : { sessionId: command.sessionId }),
           ...(command.cardPath === undefined ? {} : { cardPath: command.cardPath }),
-        })
+        }, invocation.agent.id)
         const card = command.cardPath === undefined ? '' : `；定位卡指纹 ${stamped.cardFingerprint?.slice(0, 12) ?? '缺'}`
         return { kind: 'success', text: `已更新 ${command.domain} 的身份卡，指纹 ${stamped.fingerprint.slice(0, 12)}${card}。` }
       }
@@ -84,7 +85,7 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         }
         const current = await ctx.sceneMemory.readHandoff(domain)
         const next = { ...current, lastHandover: new Date().toISOString(), changes: [...current.changes, { text: command.text }] }
-        const result = await ctx.sceneMemory.writeHandoff(domain, next)
+        const result = await ctx.sceneMemory.writeHandoff(domain, next, invocation.agent.id)
         const snapshot = result.snapshot === undefined ? '无旧版可归档' : `旧版已归档：${result.snapshot}`
         return { kind: 'success', text: `已补交接：${command.text}\n${snapshot}` }
       }
@@ -148,6 +149,83 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         const rows = await ctx.sceneMemory.list()
         if (rows.length === 0) return { kind: 'success', text: '还没有记忆域。用 /memory init <domain> 建一个。' }
         const lines = rows.map(row => `${row.domain}: ${row.missing.length === 0 ? '齐全' : `缺 ${row.missing.join('、')}`}`)
+        return { kind: 'success', text: lines.join('\n') }
+      }
+      case 'todo': {
+        if (command.action === 'add') {
+          const item = await ctx.sceneMemory.addTodo(command.text ?? '', invocation.agent.id)
+          return { kind: 'success', text: `待办已登记 [${item.id}]：${item.text}` }
+        }
+        if (command.action === 'done' || command.action === 'archive') {
+          const item = command.action === 'done'
+            ? await ctx.sceneMemory.doneTodo(command.id ?? '', invocation.agent.id)
+            : await ctx.sceneMemory.archiveTodo(command.id ?? '', invocation.agent.id)
+          return { kind: 'success', text: command.action === 'done' ? `已完成 [${item.id}]：${item.text}` : `已挂起归档 [${item.id}]：${item.text}` }
+        }
+        const todos = await ctx.sceneMemory.listTodos()
+        const open = todos.filter(todo => todo.doneAt === undefined && todo.archived !== true)
+        if (open.length === 0) return { kind: 'success', text: '待办板没有未完成行。' }
+        return { kind: 'success', text: open.map(todo => `[${todo.id}] ${todo.text}（${todo.from} · ${todo.at}）`).join('\n') }
+      }
+      case 'index': {
+        if (command.action === 'set') {
+          const status = parseIndexStatus(command.status ?? '')
+          if (status === undefined) return errorResult(`索引状态不认识：${command.status}；用 活/常备/留档/待清`)
+          const entry = await ctx.sceneMemory.setIndexEntry(command.path ?? '', status, invocation.agent.id, undefined, command.note)
+          return { kind: 'success', text: `已登记 ${entry.path}（${command.status}）` }
+        }
+        const entries = await ctx.sceneMemory.listIndex()
+        if (entries.length === 0) return { kind: 'success', text: '总索引为空。新建或移动文档时就登记。' }
+        return { kind: 'success', text: entries.map(entry => `${entry.path}（${entry.status}${entry.owner === undefined ? '' : ` · ${entry.owner}`}${entry.note === undefined ? '' : ` · ${entry.note}`}）`).join('\n') }
+      }
+      case 'health': {
+        const report = await ctx.sceneMemory.readHealth()
+        if (report === undefined) return { kind: 'success', text: '还没有体检结果。体检工具跑完会覆盖写在这里。' }
+        const lines = [
+          `上次体检：${report.at}（${report.from}）`,
+          `结论：${report.ok ? '✅ 通过' : '⛔ 有问题'}`,
+          ...report.problems.map(problem => `  ⛔ ${problem}`),
+          ...report.warnings.map(warning => `  ⚠ ${warning}`),
+        ]
+        return { kind: report.ok ? 'success' : 'error', text: lines.join('\n') }
+      }
+      case 'dispatch': {
+        const fromDomain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
+        if (fromDomain === undefined) return errorResult('尚未绑定记忆域，先执行 /memory use <domain>；派单以你的域名义发出')
+        const record = await ctx.sceneMemory.dispatchOrder(fromDomain, command.domain, command.text)
+        return { kind: 'success', text: `派单已投递 [${record.hash}]：${fromDomain} → ${command.domain}（已落对方收件箱，台账已记；我在等你的回执的回执会回到你的收件箱）` }
+      }
+      case 'ack': {
+        const fromDomain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
+        if (fromDomain === undefined) return errorResult('尚未绑定记忆域；回执以受单域名义发出')
+        const record = await ctx.sceneMemory.acknowledgeDispatch(command.hash, command.text, fromDomain)
+        return { kind: 'success', text: `回执已投递 [${record.hash}] → ${record.from}（结论 + 证据 + 落盘路径；这条线现在等发起方收尾）` }
+      }
+      case 'close': {
+        const fromDomain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
+        if (fromDomain === undefined) return errorResult('尚未绑定记忆域；收尾知悉以发起域名义发出')
+        const record = await ctx.sceneMemory.closeDispatch(command.hash, command.text, fromDomain)
+        return { kind: 'success', text: `已收尾销账 [${record.hash}]（本线 ${record.thread} 条消息，到此结束，末行【结束】）` }
+      }
+      case 'inbox': {
+        const domain = command.domain ?? await ctx.sceneMemory.bindingFor(invocation.agent.id)
+        if (domain === undefined) return errorResult('尚未绑定记忆域，先 /memory use <domain> 或指定域名')
+        const records = await ctx.sceneMemory.inboxFor(domain)
+        if (records.length === 0) return { kind: 'success', text: `收件箱（${domain}）为空。` }
+        const lines: string[] = []
+        for (const record of records) {
+          if (record.to === domain) lines.push(`[派单 ${record.hash}] 来自 ${record.from} · ${record.at}\n  ${record.text.replaceAll('\n', '\n  ')}`)
+          if (record.from === domain && record.ackText !== undefined) lines.push(`[回执 ${record.hash}] 来自 ${record.to} · ${record.ackAt}\n  ${record.ackText.replaceAll('\n', '\n  ')}`)
+          if (record.to === domain && record.closedText !== undefined) lines.push(`[知悉 ${record.hash}] 来自 ${record.from} · ${record.closedAt}\n  ${record.closedText.replaceAll('\n', '\n  ')}`)
+        }
+        return { kind: 'success', text: lines.length === 0 ? `收件箱（${domain}）为空。` : lines.join('\n') }
+      }
+      case 'ledger': {
+        const domain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
+        if (domain === undefined) return errorResult('尚未绑定记忆域，先 /memory use <domain>')
+        const view = await ctx.sceneMemory.ledgerFor(domain)
+        const lines = [`我发出、还没人回的：${view.sentUnacked.length} 条`, ...view.sentUnacked.map(record => `  [${record.hash}] → ${record.to} · ${record.at}\n  ${record.text.replaceAll('\n', '\n  ')}`),
+          `别人在等我回的：${view.receivedWaiting.length} 条`, ...view.receivedWaiting.map(record => `  [${record.hash}] ← ${record.from} · ${record.at}\n  ${record.text.replaceAll('\n', '\n  ')}`)]
         return { kind: 'success', text: lines.join('\n') }
       }
       /* v8 ignore next 2 -- MemoryCommand is closed and every member is handled above */

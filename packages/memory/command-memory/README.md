@@ -39,11 +39,23 @@ Mount the command with a command adapter and the `scene-memory` service.
 | `/memory notify <文本>` | Posts one entry to the shared cross-domain notice board |
 | `/memory map` | Renders the aggregate identity index across domains |
 | `/memory check [<domain>|--all]` | Runs the structural check on one domain or all of them; `problem` findings fail, `warn` findings only report |
+| `/memory rotate [--go] [--new-session <id>] [--force]` | Dry-runs the session-rotation plan by default; with `--go --new-session <id>` it migrates the domain binding, re-stamps the identity card, and reports the self-check |
 | `/memory list` | Lists each domain with its missing required files |
+| `/memory todo add <text>` | Registers one todo line on the shared todo board |
+| `/memory todo done <id>` / `todo archive <id>` | Marks a todo completed or archives it; the line is kept |
+| `/memory todo list` | Lists open todos |
+| `/memory index set <path> <活|常备|留档|待清> [note]` | Upserts one document on the master index |
+| `/memory index list` | Lists the master index |
+| `/memory health` | Shows the latest health report |
+| `/memory dispatch <domain> <text>` | Dispatches a task order to another domain (four-part text, ≤200 chars); lands in the recipient's inbox and the ledger |
+| `/memory ack <hash> <text>` | Sends the receipt back as the recipient (only from the recipient's bound domain) |
+| `/memory close <hash> <text>` | Closes the thread as the sender; at most one closing line per thread |
+| `/memory inbox [<domain>]` | Renders a domain's inbox (dispatches to it, receipts it sent, acknowledgements it received) |
+| `/memory ledger` | Shows the two-list ledger: sent-but-unacked and waiting-for-my-reply |
 
 ### Input grammar
 
-Sub-command words are matched case-insensitively. `init`, `use`, and `stamp` take one domain id as their first word; `stamp` treats a following slash-separated list as duties and accepts `--session <id>` / `--card <path>` flags. `交接` takes the remaining text verbatim and accepts a leading `--force`. `check` takes an optional domain id or `--all`, and a bare `check` checks every domain. Unrecognized sub-commands and missing required arguments return a direct error with the usage line.
+Sub-command words are matched case-insensitively. `init`, `use`, and `stamp` take one domain id as their first word; `stamp` treats a following slash-separated list as duties and accepts `--session <id>` / `--card <path>` flags. `交接` takes the remaining text verbatim and accepts a leading `--force`. `check` takes an optional domain id or `--all`, and a bare `check` checks every domain. `todo`, `index`, `dispatch`, `ack`, `close`, and `inbox` take an action or target word after the sub-command; `dispatch`, `ack`, and `close` act as the bound domain of the invoking session. Unrecognized sub-commands and missing required arguments return a direct error with the usage line.
 
 ### Compose it
 

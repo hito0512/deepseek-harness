@@ -15,6 +15,14 @@ export type MemoryCommand =
   | { readonly kind: 'check'; readonly target: string | undefined }
   | { readonly kind: 'rotate'; readonly go: boolean; readonly force: boolean; readonly newSessionId?: string }
   | { readonly kind: 'list' }
+  | { readonly kind: 'todo'; readonly action: 'add' | 'done' | 'archive' | 'list'; readonly text?: string; readonly id?: string }
+  | { readonly kind: 'index'; readonly action: 'set' | 'list'; readonly path?: string; readonly status?: string; readonly note?: string }
+  | { readonly kind: 'health' }
+  | { readonly kind: 'dispatch'; readonly domain: string; readonly text: string }
+  | { readonly kind: 'ack'; readonly hash: string; readonly text: string }
+  | { readonly kind: 'close'; readonly hash: string; readonly text: string }
+  | { readonly kind: 'inbox'; readonly domain?: string }
+  | { readonly kind: 'ledger' }
   | { readonly kind: 'invalid'; readonly reason: string }
 
 /** First whitespace-delimited word of a string. */
@@ -64,6 +72,50 @@ function parseRotate(rest: string): MemoryCommand {
   }
 }
 
+/** Parse `todo add <text>` | `todo done <id>` | `todo archive <id>` | `todo list`. */
+function parseTodo(rest: string): MemoryCommand {
+  const action = firstWord(rest).toLowerCase()
+  const tail = rest.slice(action.length).trim()
+  switch (action) {
+    case 'add':
+      return tail.length === 0 ? { kind: 'invalid', reason: 'todo add 需要一行待办文本' } : { kind: 'todo', action: 'add', text: tail }
+    case 'done':
+    case 'archive':
+      return tail.length === 0 ? { kind: 'invalid', reason: `todo ${action} 需要一个待办 id` } : { kind: 'todo', action, id: firstWord(tail) }
+    case 'list':
+    case '':
+      return { kind: 'todo', action: 'list' }
+    default:
+      return { kind: 'invalid', reason: `未知 todo 动作：${action}（add/done/archive/list）` }
+  }
+}
+
+/** Parse `index set <path> <status> [note...]` | `index list`. */
+function parseIndex(rest: string): MemoryCommand {
+  const action = firstWord(rest).toLowerCase()
+  const tail = rest.slice(action.length).trim()
+  if (action === 'list' || action.length === 0) return { kind: 'index', action: 'list' }
+  if (action !== 'set') return { kind: 'invalid', reason: `未知 index 动作：${action}（set/list）` }
+  const path = firstWord(tail)
+  if (path.length === 0) return { kind: 'invalid', reason: 'index set 需要一个路径' }
+  const afterPath = tail.slice(path.length).trim()
+  const status = firstWord(afterPath)
+  if (status.length === 0) return { kind: 'invalid', reason: 'index set 需要一个状态（活/常备/留档/待清）' }
+  const note = afterPath.slice(status.length).trim()
+  return { kind: 'index', action: 'set', path, status, ...(note.length === 0 ? {} : { note }) }
+}
+
+/** Parse `dispatch <domain> <text>` | `ack <hash> <text>` | `close <hash> <text>` | `inbox [<domain>]`. */
+function parseDispatchFamily(head: string, rest: string): MemoryCommand {
+  if (head === 'inbox') return { kind: 'inbox', ...(rest.length === 0 ? {} : { domain: firstWord(rest) }) }
+  const first = firstWord(rest)
+  if (first.length === 0) return { kind: 'invalid', reason: `${head} 需要一个${head === 'dispatch' ? '收单域' : '派单 hash'}` }
+  const text = rest.slice(first.length).trim()
+  if (text.length === 0) return { kind: 'invalid', reason: `${head} 需要一段正文` }
+  if (head === 'dispatch') return { kind: 'dispatch', domain: first, text }
+  return { kind: head as 'ack' | 'close', hash: first, text }
+}
+
 /** Parse only the grammar owned by `/memory`. */
 export function parseMemoryCommand(rawInput: string): MemoryCommand {
   const input = rawInput.trim()
@@ -93,6 +145,19 @@ export function parseMemoryCommand(rawInput: string): MemoryCommand {
       return parseRotate(rest)
     case 'list':
       return { kind: 'list' }
+    case 'todo':
+      return parseTodo(rest)
+    case 'index':
+      return parseIndex(rest)
+    case 'health':
+      return { kind: 'health' }
+    case 'dispatch':
+    case 'ack':
+    case 'close':
+    case 'inbox':
+      return parseDispatchFamily(head, rest)
+    case 'ledger':
+      return { kind: 'ledger' }
     default:
       return { kind: 'invalid', reason: `未知子命令：${head}` }
   }

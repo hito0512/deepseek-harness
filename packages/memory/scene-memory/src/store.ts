@@ -23,6 +23,26 @@ import {
   validateIdentity,
   validateWriteBack,
 } from './handoff.ts'
+import {
+  BOARD_FILES,
+  DISPATCH_MAX_MESSAGES,
+  DISPATCH_UNACK_WINDOW_MS,
+  dispatchHash,
+  dispatchTextProblem,
+  emptyIndexDocument,
+  emptyLedgerDocument,
+  emptyTodoDocument,
+  parseHealthDocument,
+  parseIndexDocument,
+  parseLedgerDocument,
+  parseTodoDocument,
+  renderHealth,
+  renderIndex,
+  renderInbox,
+  renderTodos,
+  todoProblem,
+} from './board.ts'
+import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, LedgerView, TodoDocument, TodoItem } from './board-types.ts'
 import type {
   BindingRow,
   BindingStatus,
@@ -77,6 +97,9 @@ export type StoreErrorCode =
   | 'DOMAIN_FOREIGN'
   | 'HANDOFF_INVALID'
   | 'WRITEBACK_INVALID'
+  | 'BOARD_INVALID'
+  | 'DISPATCH_INVALID'
+  | 'DISPATCH_DUPLICATE'
   | 'IO_ERROR'
 
 /** Error raised by scene-memory store operations. */
@@ -435,9 +458,18 @@ export class SceneMemoryStore extends Service {
   /**
    * Scene sovereignty: once a domain is bound, write paths accept only that
    * domain. Other scenes' memory is read-only here; corrections go through
-   * the notice board, never a direct write.
+   * the notice board, never a direct write. With a session id the binding
+   * table is the sole authority; without one the legacy current-domain
+   * marker keeps single-session processes safe.
    */
-  private async assertWritable(domain: string): Promise<void> {
+  private async assertWritable(domain: string, sessionId?: string): Promise<void> {
+    if (sessionId !== undefined) {
+      const bound = await this.bindingFor(sessionId)
+      if (bound !== undefined && bound !== domain) {
+        throw new SceneMemoryError('DOMAIN_FOREIGN', `session ${sessionId} is bound to ${bound}, not ${domain}; post a notice instead of writing`)
+      }
+      return
+    }
     const current = await this.currentDomain()
     if (current !== undefined && current !== domain) {
       throw new SceneMemoryError('DOMAIN_FOREIGN', `domain ${domain} is not the bound domain ${current}; post a notice instead of writing`)
@@ -475,8 +507,8 @@ export class SceneMemoryStore extends Service {
    * current file changes; existing snapshots are never overwritten or removed.
    * Each snapshot is registered in the file index at write time.
    */
-  async writeHandoff(domain: string, handoff: Handoff): Promise<HandoffWriteResult> {
-    await this.assertWritable(domain)
+  async writeHandoff(domain: string, handoff: Handoff, sessionId?: string): Promise<HandoffWriteResult> {
+    await this.assertWritable(domain, sessionId)
     const findings = validateHandoffBytes(handoff, FILES.handoff)
     if (findings.length > 0) {
       throw new SceneMemoryError('HANDOFF_INVALID', findings.map(finding => finding.message).join('; '))
@@ -524,8 +556,8 @@ export class SceneMemoryStore extends Service {
   }
 
   /** Append one write-back payload to the durable decisions log. */
-  async appendDecision(domain: string, text: string): Promise<Decision> {
-    await this.assertWritable(domain)
+  async appendDecision(domain: string, text: string, sessionId?: string): Promise<Decision> {
+    await this.assertWritable(domain, sessionId)
     const findings = validateWriteBack(text, FILES.decisions)
     if (findings.length > 0) {
       throw new SceneMemoryError('WRITEBACK_INVALID', findings.map(finding => finding.message).join('; '))
@@ -562,14 +594,32 @@ export class SceneMemoryStore extends Service {
   private async persistIdentity(domain: string, identity: Identity): Promise<void> {
     await atomicWrite(join(this.domainRoot(domain), FILES.identity), `${JSON.stringify(identity, null, 2)}\n`)
     await this.appendAudit('stamp', domain, { fingerprint: identity.fingerprint.slice(0, 12) })
+    await this.syncBindingsFingerprint(domain)
+  }
+
+  /** 盖卡可能改变指纹：把持有该域的绑定行与摘要缓存同步到卡上指纹。 */
+  private async syncBindingsFingerprint(domain: string): Promise<void> {
+    const fingerprint = await this.domainFingerprint(domain)
+    await this.enqueue(async () => {
+      const rows = (await this.readBindingsOnly()) ?? new Map()
+      let changed = false
+      for (const [holder, row] of rows) {
+        if (row.domain === domain && row.fingerprint !== fingerprint) {
+          rows.set(holder, { ...row, fingerprint })
+          changed = true
+        }
+      }
+      if (changed) await this.persistBindings(rows)
+    })
+    await this.refreshSessionsBoundTo(domain)
   }
 
   /**
    * 重新生成身份卡与指纹。cardPath 指向现有定位卡时把卡内容哈希一并盖章，
    * 之后改动定位卡会让 check 报 CARD_STALE。
    */
-  async stamp(domain: string, input: Omit<Identity, 'fingerprint'>): Promise<Identity> {
-    await this.assertWritable(domain)
+  async stamp(domain: string, input: Omit<Identity, 'fingerprint'>, sessionId?: string): Promise<Identity> {
+    await this.assertWritable(domain, sessionId)
     const identity = await this.buildIdentity(input)
     await this.persistIdentity(domain, identity)
     return identity
@@ -857,6 +907,256 @@ export class SceneMemoryStore extends Service {
   /** Read the shared notice board verbatim. */
   async readNotices(): Promise<string | undefined> {
     return readIfPresent(join(this.sharedRoot(), SHARED.notices))
+  }
+
+  // -------------------------------------------------------------------------
+  // 共享层三块板与派单体系（JSON 权威 + Markdown 视图，视图覆盖写、台账只增）
+  // -------------------------------------------------------------------------
+
+  private boardPath(file: string): string {
+    return join(this.sharedRoot(), file)
+  }
+
+  private async readTodoDocument(): Promise<TodoDocument> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.todos))
+    return raw === undefined ? emptyTodoDocument() : parseTodoDocument(raw, BOARD_FILES.todos)
+  }
+
+  private async persistTodoDocument(document: TodoDocument): Promise<void> {
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.todos), `${JSON.stringify(document, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.todosView), renderTodos(document))
+  }
+
+  /** 待办板加一行：同一件只许一行，重复文本的未完成行会拒绝。 */
+  async addTodo(text: string, from: string): Promise<TodoItem> {
+    const problem = todoProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
+    const trimmed = text.trim()
+    const created = await this.enqueue(async () => {
+      const document = await this.readTodoDocument()
+      const duplicate = document.todos.find(todo => todo.text === trimmed && todo.doneAt === undefined && todo.archived !== true)
+      if (duplicate !== undefined) throw new SceneMemoryError('BOARD_INVALID', `待办板已有同一条未完成行 [${duplicate.id}]：一件事只许一行`)
+      const item: TodoItem = { id: dispatchHash(trimmed), text: trimmed, from, at: new Date().toISOString() }
+      await this.persistTodoDocument({ todos: [item, ...document.todos] })
+      return item
+    })
+    await this.appendAudit('todo-add', created.id, { from })
+    return created
+  }
+
+  /** 待办做完：填 doneAt，不删行（留档，数据一条不删）。 */
+  async doneTodo(id: string, from: string): Promise<TodoItem> {
+    const done = await this.enqueue(async () => {
+      const document = await this.readTodoDocument()
+      const index = document.todos.findIndex(todo => todo.id === id)
+      const item = document.todos[index]
+      if (item === undefined) throw new SceneMemoryError('BOARD_INVALID', `待办板没有这一行：${id}`)
+      if (item.doneAt !== undefined) return item
+      const next: TodoItem = { ...item, doneAt: new Date().toISOString() }
+      const todos = [...document.todos]
+      todos[index] = next
+      await this.persistTodoDocument({ todos })
+      return next
+    })
+    await this.appendAudit('todo-done', id, { from })
+    return done
+  }
+
+  /** 挂起太久搬归档段：行保留，只标 archived。 */
+  async archiveTodo(id: string, from: string): Promise<TodoItem> {
+    const archived = await this.enqueue(async () => {
+      const document = await this.readTodoDocument()
+      const index = document.todos.findIndex(todo => todo.id === id)
+      const item = document.todos[index]
+      if (item === undefined) throw new SceneMemoryError('BOARD_INVALID', `待办板没有这一行：${id}`)
+      if (item.archived === true) return item
+      const next: TodoItem = { ...item, archived: true }
+      const todos = [...document.todos]
+      todos[index] = next
+      await this.persistTodoDocument({ todos })
+      return next
+    })
+    await this.appendAudit('todo-archive', id, { from })
+    return archived
+  }
+
+  /** 待办板读取。 */
+  async listTodos(): Promise<readonly TodoItem[]> {
+    return (await this.readTodoDocument()).todos
+  }
+
+  private async readIndexDocument(): Promise<IndexDocument> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.index))
+    return raw === undefined ? emptyIndexDocument() : parseIndexDocument(raw, BOARD_FILES.index)
+  }
+
+  private async persistIndexDocument(document: IndexDocument): Promise<void> {
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.index), `${JSON.stringify(document, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.indexView), renderIndex(document))
+  }
+
+  /** 总索引登记：按 path upsert，新建或移动时就登记。 */
+  async setIndexEntry(path: string, status: IndexStatus, from: string, owner?: string, note?: string): Promise<LedgerEntry> {
+    const trimmed = path.trim()
+    if (trimmed.length === 0) throw new SceneMemoryError('BOARD_INVALID', '索引路径不能为空')
+    const entry: LedgerEntry = {
+      path: trimmed,
+      status,
+      at: new Date().toISOString(),
+      ...(owner === undefined ? {} : { owner }),
+      ...(note === undefined ? {} : { note }),
+    }
+    await this.enqueue(async () => {
+      const document = await this.readIndexDocument()
+      const others = document.entries.filter(existing => existing.path !== trimmed)
+      await this.persistIndexDocument({ entries: [entry, ...others] })
+    })
+    await this.appendAudit('index-set', trimmed, { status, from })
+    return entry
+  }
+
+  /** 总索引读取。 */
+  async listIndex(): Promise<readonly LedgerEntry[]> {
+    return (await this.readIndexDocument()).entries
+  }
+
+  /** 体检结果覆盖写：只留最新一份。 */
+  async writeHealth(report: Omit<HealthDocument, 'at'> & { at?: string }): Promise<HealthDocument> {
+    const full: HealthDocument = { ...report, at: report.at ?? new Date().toISOString() }
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.health), `${JSON.stringify(full, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.healthView), renderHealth(full))
+    await this.appendAudit('health-write', full.from)
+    return full
+  }
+
+  /** 体检结果读取（只显示上一次）。 */
+  async readHealth(): Promise<HealthDocument | undefined> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.health))
+    return raw === undefined ? undefined : parseHealthDocument(raw, BOARD_FILES.health)
+  }
+
+  // -------------------------------------------------------------------------
+  // 派单体系：台账唯一真相，收件箱是按域渲染的视图
+  // -------------------------------------------------------------------------
+
+  private async readLedgerDocument(): Promise<LedgerDocument> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.ledger))
+    return raw === undefined ? emptyLedgerDocument() : parseLedgerDocument(raw, BOARD_FILES.ledger)
+  }
+
+  /** 写台账后重渲染派单线涉及的每个域的收件箱视图。 */
+  private async persistLedgerDocument(document: LedgerDocument): Promise<void> {
+    const root = join(this.sharedRoot(), BOARD_FILES.dispatchDir)
+    await mkdir(root, { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.ledger), `${JSON.stringify(document, null, 2)}\n`)
+    const domains = new Set<string>()
+    for (const record of document.records) {
+      domains.add(record.from)
+      domains.add(record.to)
+    }
+    for (const domain of domains) {
+      await atomicWrite(this.boardPath(BOARD_FILES.inbox(domain)), renderInbox(domain, document.records))
+    }
+  }
+
+  /** 派单：四件套正文写进对方收件箱并落台账。台账只增；同一条活跃线拒绝重发。 */
+  async dispatchOrder(from: string, to: string, text: string): Promise<DispatchRecord> {
+    const problem = dispatchTextProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
+    const trimmedTo = to.trim()
+    const domainList = await this.domains()
+    if (!domainList.includes(trimmedTo)) {
+      throw new SceneMemoryError('DISPATCH_INVALID', `收单域不存在：${trimmedTo}（现有：${domainList.join('、') || '无'}）`)
+    }
+    const hash = dispatchHash(text)
+    const record = await this.enqueue(async () => {
+      const document = await this.readLedgerDocument()
+      const existing = document.records.find(entry => entry.hash === hash && entry.state !== 'closed')
+      if (existing !== undefined) {
+        throw new SceneMemoryError('DISPATCH_DUPLICATE', `同一件事已在派单线上（${hash}，${existing.from} → ${existing.to}，状态 ${existing.state}）；派前查台账，撞车只留一个写入者`)
+      }
+      const next: DispatchRecord = {
+        hash,
+        from,
+        to: trimmedTo,
+        at: new Date().toISOString(),
+        text: text.trim(),
+        state: 'dispatched',
+        delivered: 'inbox',
+        thread: 1,
+      }
+      await this.persistLedgerDocument({ records: [next, ...document.records] })
+      return next
+    })
+    await this.appendAudit('dispatch', hash, { from, to: trimmedTo })
+    return record
+  }
+
+  /** 回执：受单方带证据回给发起方，台账状态 dispatched → acknowledged，自动销账一半。 */
+  async acknowledgeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord> {
+    const problem = dispatchTextProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
+    const updated = await this.enqueue(async () => {
+      const document = await this.readLedgerDocument()
+      const index = document.records.findIndex(entry => entry.hash === hash)
+      const record = document.records[index]
+      if (record === undefined) throw new SceneMemoryError('DISPATCH_INVALID', `台账没有这条线：${hash}`)
+      if (record.to !== from) throw new SceneMemoryError('DISPATCH_INVALID', `回执必须由受单方（${record.to}）发出，不是 ${from}`)
+      if (record.state !== 'dispatched') throw new SceneMemoryError('DISPATCH_INVALID', `这条线状态是 ${record.state}，不能再回执`)
+      if (record.thread >= DISPATCH_MAX_MESSAGES) {
+        throw new SceneMemoryError('DISPATCH_INVALID', `这条线已 ${record.thread} 条消息，超过上限 ${DISPATCH_MAX_MESSAGES}；知悉不回，末行【结束】`)
+      }
+      const next: DispatchRecord = { ...record, state: 'acknowledged', thread: record.thread + 1, ackAt: new Date().toISOString(), ackText: text.trim() }
+      const records = [...document.records]
+      records[index] = next
+      await this.persistLedgerDocument({ records })
+      return next
+    })
+    await this.appendAudit('dispatch-ack', hash, { from })
+    return updated
+  }
+
+  /** 收尾知悉：发起方可选发一条，台账 acknowledged → closed，本线结束。 */
+  async closeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord> {
+    const problem = dispatchTextProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
+    const updated = await this.enqueue(async () => {
+      const document = await this.readLedgerDocument()
+      const index = document.records.findIndex(entry => entry.hash === hash)
+      const record = document.records[index]
+      if (record === undefined) throw new SceneMemoryError('DISPATCH_INVALID', `台账没有这条线：${hash}`)
+      if (record.from !== from) throw new SceneMemoryError('DISPATCH_INVALID', `收尾知悉必须由发起方（${record.from}）发出，不是 ${from}`)
+      if (record.state !== 'acknowledged') throw new SceneMemoryError('DISPATCH_INVALID', `这条线状态是 ${record.state}，还没收到回执；收尾知悉只能跟在回执后面`)
+      if (record.thread >= DISPATCH_MAX_MESSAGES) {
+        throw new SceneMemoryError('DISPATCH_INVALID', `这条线已 ${record.thread} 条消息，超过上限 ${DISPATCH_MAX_MESSAGES}`)
+      }
+      const next: DispatchRecord = { ...record, state: 'closed', thread: record.thread + 1, closedAt: new Date().toISOString(), closedText: text.trim() }
+      const records = [...document.records]
+      records[index] = next
+      await this.persistLedgerDocument({ records })
+      return next
+    })
+    await this.appendAudit('dispatch-close', hash, { from })
+    return updated
+  }
+
+  /** 一个域的收件箱：从台账渲染的投递消息（最新在上）。 */
+  async inboxFor(domain: string): Promise<readonly DispatchRecord[]> {
+    const document = await this.readLedgerDocument()
+    return document.records.filter(record => record.to === domain || record.from === domain)
+  }
+
+  /** 台账两张单：我发出没回的 / 别人在等我回的；派出超过窗口没回执的按「未回执」口径由展示层标注。 */
+  async ledgerFor(domain: string): Promise<LedgerView> {
+    const document = await this.readLedgerDocument()
+    return {
+      sentUnacked: document.records.filter(record => record.from === domain && record.state === 'dispatched'),
+      receivedWaiting: document.records.filter(record => record.to === domain && record.state === 'dispatched'),
+      unackWindowMs: DISPATCH_UNACK_WINDOW_MS,
+    }
   }
 
   /**

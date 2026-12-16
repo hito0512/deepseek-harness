@@ -32,5 +32,6 @@ export type {
   UseResult,
 }
 export type * from './types.ts'
+export type * from './board-types.ts'
 
 export default SceneMemoryStore

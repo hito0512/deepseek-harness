@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` matches the current session id against every domain's identity card at conversation start; the matching domain is bound as the process domain, and the model receives the identity card plus the full §〇 handoff. On a miss it returns the domain list and the identity index for the model to report. `memory_setup` creates a domain skeleton, stamps the identity card with the current session id, and binds in one call; an existing domain's handoff is never overwritten. A fixed system-prompt section guides the model to claim at start.
+`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` matches the current session id against every domain's identity card at conversation start; the matching domain is bound as the process domain, and the model receives the identity card plus the full §〇 handoff. On a miss it returns the domain list and the identity index for the model to report. `memory_setup` creates a domain skeleton, stamps the identity card with the current session id, and binds in one call; an existing domain's handoff is never overwritten. `memory_dispatch` / `memory_reply` carry cross-session task orders with a receipt/close state machine, and `memory_board` reads and writes the shared boards (todo, master index, health report, inbox, dispatch ledger). A fixed system-prompt section guides the model to claim at start.
 
 ## Table of Contents
 
@@ -33,6 +33,10 @@ Mount the tool plugin together with the `scene-memory` service, next to `command
 |---|---|---|
 | `memory_claim` | no parameters | Claim by current session id: a matching identity card binds its domain and returns the card plus §〇; an already-bound process returns idempotently; a miss returns the domain list and identity index |
 | `memory_setup` | `domain` (required), `title`, `duties` (≥3), `boundaries` | Create the skeleton, stamp the identity card with the current session id, and bind; omitted `duties` write placeholder text flagged in the output |
+| `memory_check` | no parameters | Verify the current session's binding: domain, fingerprint, §〇 age and freshness, plus the session's binding-table row |
+| `memory_dispatch` | `to` (required), `text` (required) | Dispatch a task order to another domain; the four-part text lands in the recipient's inbox and the ledger; a duplicate active line for the same task is rejected |
+| `memory_reply` | `action` (`ack`/`close`, required), `hash` (required), `text` (required) | Reply on one dispatch thread: `ack` as the recipient (conclusion + evidence), `close` as the sender (at most one, ends with 【结束】); a thread caps at three messages |
+| `memory_board` | `action` (required), plus per-action fields | Read and write the shared layer: todo board (one line per task), master index (活/常备/留档/待清), latest health report, own inbox, and the two-list dispatch ledger |
 
 Claim matching: an identity card's `sessionId` equals the current session id exactly. The session id comes from the tool execution context (`exec.agent.id`), the same source as `$env:DSH_SESSION_ID` in workbench deployments. After a claim, the `context-memory` injection section immediately carries the domain summary.
 

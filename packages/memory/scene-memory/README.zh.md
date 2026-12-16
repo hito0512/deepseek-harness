@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-scene-memory` 提供 `ctx.sceneMemory`，一个在 harness 数据目录下按域保存记忆的存储。每个域含一份结构化 JSON 的 §〇 交接、只追加的决策日志、工具生成的身份卡、文件索引和归档。写入前先把当前交接复制进归档，再写新版，任何路径都不删除快照或决策行。有界摘要投影同步维护，供注入层读取。当工作会跨会话返回、需要人能直接查看和维护的持久交接时，使用这个服务。
+`dsh-scene-memory` 提供 `ctx.sceneMemory`，一个在 harness 数据目录下按域保存记忆的存储。每个域含一份结构化 JSON 的 §〇 交接、只追加的决策日志、工具生成的身份卡、文件索引和归档。写入前先把当前交接复制进归档，再写新版，任何路径都不删除快照或决策行。有界摘要投影同步维护，供注入层读取。`_shared/` 共享层另有三块板（待办、总索引、体检结果）和派单体系（跨会话派单，带回执/收尾状态机与两张单的台账）。当工作会跨会话返回、需要人能直接查看和维护的持久交接时，使用这个服务。
 
 ## Table of Contents
 
@@ -42,6 +42,14 @@ kind: "package-reference"
 ### 场景主权与共享层
 
 绑定域之后，写路径只接受该域，写别的域报 `DOMAIN_FOREIGN`；读不受限。要提醒别的域，走共享通知板（`$DSH_HOME/data/memory/_shared/跨场景通知.md`，最新在上），不直接改对方的记忆。每次写入会向审计日志 `$DSH_HOME/data/memory/_audit/写入日志.jsonl` 追加一行；审计失败不阻塞写入本身。按设计不建标准目录的域登记在 `_shared/例外.json`，check 按其声明的 roots 检查。`/memory map` 从各域身份卡聚合渲染身份索引，它是视图，不是第二份登记。
+
+### 共享板
+
+`$DSH_HOME/data/memory/_shared/` 下在通知板之外还有三块板，每块都是一份权威 JSON 加一份渲染出的 Markdown 视图。待办板（`待办.json` / `待办.md`）一件事一行，只增不删，完成与挂起只标记不删行。总索引（`总索引.json` / `总索引.md`）是按路径 upsert 的文档台账，四种状态（活 / 常备 / 留档 / 待清）。体检板（`体检.json` / `体检报告.md`）只留最新一份，任何域做完结构检查后覆盖写入。
+
+### 派单
+
+`dispatchOrder` 把一个任务单从一个已绑定域投递给另一个域：正文必须带四件套（现象 / 照哪做 / 怎么验 / 回一句），不超过 200 字、10 行，纯确认语会被拒。台账（`_shared/dispatch/台账.json`）是唯一真相源，每个域的收件箱（`_shared/dispatch/收件箱-<域>.md`）是按它渲染的视图。状态机走 `dispatched → acknowledged → closed`：只有受单方回执，只有发起方收尾，一条线最多 3 条消息。派单超过 24 小时没回执的，在 `ledgerFor` 的两张单里按「未回执」口径列出。
 
 ### 结构检查
 
@@ -77,7 +85,9 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 服务注册与公开导出 |
-| [`src/store.ts`](src/store.ts) | 文件系统存储、身份指纹、结构检查、摘要投影 |
+| [`src/store.ts`](src/store.ts) | 文件系统存储、身份指纹、结构检查、摘要投影、共享板与派单台账 |
+| [`src/board.ts`](src/board.ts) | 纯函数板解析、渲染与派单校验 |
+| [`src/board-types.ts`](src/board-types.ts) | 板与派单文档的形状定义 |
 | [`src/handoff.ts`](src/handoff.ts) | 纯校验、渲染与摘要函数 |
 
 </details>
