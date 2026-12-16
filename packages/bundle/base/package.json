@@ -89,6 +89,7 @@
     "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
     "@deepseek-ai/dsh-scene-memory": "workspace:*",
     "@deepseek-ai/dsh-tool-memory": "workspace:*",
+    "@deepseek-ai/dsh-memory-remote": "workspace:*",
     "@deepseek-ai/dsh-session-checkpoint-policy": "workspace:*",
     "@deepseek-ai/dsh-session-data-persisted": "workspace:*",
     "@deepseek-ai/dsh-session-log-deepseek": "workspace:*",

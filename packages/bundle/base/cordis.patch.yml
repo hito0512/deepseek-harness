@@ -360,6 +360,10 @@
     - id: tool-memory
       name: '@deepseek-ai/dsh-tool-memory'
 
+    # 场景记忆工作台的 Host RPC：把绑定表与 §〇 新鲜度投影给 Web 工作台诊断条。
+    - id: memory-remote
+      name: '@deepseek-ai/dsh-memory-remote'
+
     # 免费网页 AI 桥三件套：ctx.webai 桥服务（Playwright 驱动已登录站点）、
     # 五个内置站点描述符、面向模型的问答/登录/体检/取图工具。
     # 三行是一组，一起挂载（tools 注入 webai 与 webaiSites）。

@@ -13,6 +13,7 @@
   "references": [
     { "path": "../../team/agent-team" },
     { "path": "../../webai/webai-remote" },
+    { "path": "../../memory/memory-remote" },
     { "path": "../../client/product-analytics/tsconfig.client.json" },
     {
       "path": "../../../vendor/cordis"

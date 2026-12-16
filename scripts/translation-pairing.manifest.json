@@ -4,6 +4,7 @@
     ".agents/notes/implemented/AGENTS.md",
     ".agents/notes/implemented/CLAUDE.md",
     ".agents/notes/proposed/feature/2026-12-16-workbench-mechanism-porting-assessment.md",
+    ".agents/notes/proposed/feature/2026-12-16-scene-memory-session-binding-implementation.md",
     ".github/review-ownership/README.md",
     "docs/AGENTS.md",
     "docs/cordis-api/inherited.md",

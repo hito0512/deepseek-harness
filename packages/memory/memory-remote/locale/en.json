@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scene memory RPC",
+    "description": "Host RPC over scene-memory: project scene binding states and §〇 freshness to the workbench UI."
+  }
+}

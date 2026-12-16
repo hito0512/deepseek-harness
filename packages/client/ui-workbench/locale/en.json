@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scene workbench",
+    "description": "Scene-memory panel: render each memory domain as a card with a binding diagnostic bar and show the cross-scene notice board."
+  }
+}

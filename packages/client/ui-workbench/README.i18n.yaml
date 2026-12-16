@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-workbench/README.md
+/:
+  en: ad73dae827ef88f6
+  zh: 11f2620a6a2ae00a
+/deepseek-ai-dsh-client-ui-workbench:
+  en: 3be9e51fda82cf31
+  zh: 9c242e4cc0030bdd
+/deepseek-ai-dsh-client-ui-workbench/summary:
+  en: 093f08445c72dd0b
+  zh: 005f43d9adb377be
+/deepseek-ai-dsh-client-ui-workbench/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-client-ui-workbench/use-this-package:
+  en: 75f58cd0367dc25f
+  zh: 35da1602c325fe39
+/deepseek-ai-dsh-client-ui-workbench/use-this-package/what-it-renders:
+  en: bd7ddd53648fe61f
+  zh: 98f1d2af1c57cd43
+/deepseek-ai-dsh-client-ui-workbench/use-this-package/compose-it:
+  en: a974ecc26fab4402
+  zh: 4e9d6c69f5d0d9d7
+/deepseek-ai-dsh-client-ui-workbench/understand-the-implementation:
+  en: a61beb9359b4d2be
+  zh: ef7ee2065011a2f7
+/deepseek-ai-dsh-client-ui-workbench/understand-the-implementation/design:
+  en: 1e5d9fe0aae66c08
+  zh: 40a16b8aaf5fac76
+/deepseek-ai-dsh-client-ui-workbench/understand-the-implementation/source-map:
+  en: 2172c19145730c74
+  zh: 03cba6fc1469216d
+/deepseek-ai-dsh-client-ui-workbench/further-exploration:
+  en: ea16692043df81bf
+  zh: eaa098a9ea467344
+/deepseek-ai-dsh-client-ui-workbench/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-client-ui-workbench/model-experience/workbench-panel:
+  en: cd8bafa94319b537
+  zh: fa2ba53acc5bf0b6
+/deepseek-ai-dsh-client-ui-workbench/model-experience/workbench-panel/what-the-model-sees:
+  en: 2e54172e59835ecd
+  zh: 61f7602b572a0638
+/deepseek-ai-dsh-client-ui-workbench/model-experience/workbench-panel/token-effect:
+  en: 2f284e48d88dffee
+  zh: 3ba3c3f29e74bf5c
+/deepseek-ai-dsh-client-ui-workbench/model-experience/workbench-panel/kv-cache-effect:
+  en: e7e7fe046cc8856a
+  zh: 16d87a7620780df8
+/deepseek-ai-dsh-client-ui-workbench/known-limitations-and-deferred-work:
+  en: ad82782a4747c177
+  zh: 8a27d44747e9089e
+/deepseek-ai-dsh-client-ui-workbench/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

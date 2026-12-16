@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/memory-remote/README.md
+/:
+  en: f866ebf9cfddf21c
+  zh: 06418205696672db
+/deepseek-ai-dsh-memory-remote:
+  en: d247502475bebb3b
+  zh: d275f423975ad198
+/deepseek-ai-dsh-memory-remote/summary:
+  en: b67bb574d73c8398
+  zh: 58ce563728b5f9e2
+/deepseek-ai-dsh-memory-remote/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-memory-remote/use-this-package:
+  en: c8b8b7d121c82eb2
+  zh: 99271304306a7c91
+/deepseek-ai-dsh-memory-remote/use-this-package/rpc-surface:
+  en: 537154206eb13442
+  zh: a5dd794b469c1ebc
+/deepseek-ai-dsh-memory-remote/use-this-package/compose-it:
+  en: b555a42124edfdcf
+  zh: 75545a98955f1163
+/deepseek-ai-dsh-memory-remote/understand-the-implementation:
+  en: df4b162a9dff7009
+  zh: 0f7098198496e5f6
+/deepseek-ai-dsh-memory-remote/understand-the-implementation/design:
+  en: d47a5eb8ab2883ed
+  zh: 51dd8c753d84d1d3
+/deepseek-ai-dsh-memory-remote/understand-the-implementation/source-map:
+  en: 0403041dc61d5ec2
+  zh: b5bc3274798817cc
+/deepseek-ai-dsh-memory-remote/further-exploration:
+  en: f94bb899e5ba6e10
+  zh: 1291e2d7c558dcba
+/deepseek-ai-dsh-memory-remote/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-memory-remote/model-experience/workbench-diagnostic-bar:
+  en: 7e55e37ea6eed5d7
+  zh: 0398f4ea981a13d4
+/deepseek-ai-dsh-memory-remote/model-experience/workbench-diagnostic-bar/what-the-model-sees:
+  en: 3829552ed4fc8597
+  zh: 8e21cc9367a2d5aa
+/deepseek-ai-dsh-memory-remote/model-experience/workbench-diagnostic-bar/token-effect:
+  en: 31d66bbf3dae3026
+  zh: da272e1d08868674
+/deepseek-ai-dsh-memory-remote/model-experience/workbench-diagnostic-bar/kv-cache-effect:
+  en: 026564e825160108
+  zh: f7b0da6fbb7ee9b7
+/deepseek-ai-dsh-memory-remote/known-limitations-and-deferred-work:
+  en: 116170515a82efd7
+  zh: 9066498ff8ccafff
+/deepseek-ai-dsh-memory-remote/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

@@ -543,6 +543,10 @@
     - id: ui-webai
       name: '@deepseek-ai/dsh-client-ui-webai'
 
+    # 场景工作台：侧栏面板，读记忆绑定表渲染各域的诊断条与通知板。
+    - id: ui-workbench
+      name: '@deepseek-ai/dsh-client-ui-workbench'
+
     - id: ui-permission
       name: '@deepseek-ai/dsh-client-ui-permission-presets'
 
