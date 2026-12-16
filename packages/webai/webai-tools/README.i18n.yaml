@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/webai/webai-tools/README.md
+/:
+  en: 684a59877081728e
+  zh: 3856df6005c20744
+/deepseek-ai-dsh-webai-tools:
+  en: f0a58b60271646ce
+  zh: 068a427a0e62fe56
+/deepseek-ai-dsh-webai-tools/summary:
+  en: 2e905311681f1bae
+  zh: 03fd450ebb7c190d
+/deepseek-ai-dsh-webai-tools/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-webai-tools/use-this-package:
+  en: 9c4b1bb52ca72cfe
+  zh: 8574972bc3d4c6b3
+/deepseek-ai-dsh-webai-tools/use-this-package/tools:
+  en: 1c5c8f58fd20270c
+  zh: 2fded28c1bedcfd6
+/deepseek-ai-dsh-webai-tools/use-this-package/configuration:
+  en: 77dcb3bbd429ffac
+  zh: f8a59eb838686373
+/deepseek-ai-dsh-webai-tools/use-this-package/compose-it:
+  en: 4287c407393259ec
+  zh: ec9f5a7e1d55402f
+/deepseek-ai-dsh-webai-tools/understand-the-implementation:
+  en: e72e24bf0f2ade76
+  zh: 4dbfc1946fb09425
+/deepseek-ai-dsh-webai-tools/understand-the-implementation/design:
+  en: 8c1510ded6662e03
+  zh: 0e6580cdc4b0ed0b
+/deepseek-ai-dsh-webai-tools/understand-the-implementation/source-map:
+  en: c886d8917e7b2134
+  zh: 47afe05a5aa56635
+/deepseek-ai-dsh-webai-tools/further-exploration:
+  en: 38bcce5085da31be
+  zh: f7d5bb16838c7fab
+/deepseek-ai-dsh-webai-tools/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-webai-tools/model-experience/free-web-ai-ask-tools:
+  en: 31815bfb744c7658
+  zh: 45eb3292d73b5494
+/deepseek-ai-dsh-webai-tools/model-experience/free-web-ai-ask-tools/what-the-model-sees:
+  en: 817c10c4310517cd
+  zh: acbad9b250e074b2
+/deepseek-ai-dsh-webai-tools/model-experience/free-web-ai-ask-tools/token-effect:
+  en: f330cc6948f07070
+  zh: 071e2b2d427c7155
+/deepseek-ai-dsh-webai-tools/model-experience/free-web-ai-ask-tools/kv-cache-effect:
+  en: 2981e2c5fde696a2
+  zh: d77f7ab7d7f8cf0b
+/deepseek-ai-dsh-webai-tools/known-limitations-and-deferred-work:
+  en: 741d7c8a9eb2334e
+  zh: 11922a0336d579de
+/deepseek-ai-dsh-webai-tools/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

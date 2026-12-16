@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web AI bridge",
+    "description": "Drives logged-in web AI sites: per-site persistent profiles, serial ask queues, the ask flow, probe, and image capture."
+  }
+}

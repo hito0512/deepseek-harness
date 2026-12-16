@@ -1,0 +1,70 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/webai/webai-core/README.md
+/:
+  en: d2ccedc2e2ad6c13
+  zh: 23a4848013f9ee40
+/deepseek-ai-dsh-webai-core:
+  en: d9ba8faa3cb548a8
+  zh: 9d0fc7a3379d3af5
+/deepseek-ai-dsh-webai-core/summary:
+  en: 2725dffe87190769
+  zh: 2f9fda4624db2e65
+/deepseek-ai-dsh-webai-core/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-webai-core/use-this-package:
+  en: bff858d53df0e25a
+  zh: 3a3ee3fdc4d07616
+/deepseek-ai-dsh-webai-core/use-this-package/layout-on-disk:
+  en: 4503348732ef7ed2
+  zh: d740571b208080c3
+/deepseek-ai-dsh-webai-core/use-this-package/the-ask-flow:
+  en: 16a14dea76dd6e4c
+  zh: a036bddf65dc929e
+/deepseek-ai-dsh-webai-core/use-this-package/waiting-policy:
+  en: c4994bfd888f9e73
+  zh: 0d218b6f6dcd3d18
+/deepseek-ai-dsh-webai-core/use-this-package/login-and-probe:
+  en: 9fa7037559291aa2
+  zh: f5bc135fa4967d8c
+/deepseek-ai-dsh-webai-core/use-this-package/images-and-secrets:
+  en: 41d08a02ee7879ae
+  zh: a538ca8267b197ea
+/deepseek-ai-dsh-webai-core/use-this-package/compose-it:
+  en: 049ed7d45b96226a
+  zh: eebba86916b422cd
+/deepseek-ai-dsh-webai-core/understand-the-implementation:
+  en: 4d262246981f05ba
+  zh: 22dadda2e4cbfddf
+/deepseek-ai-dsh-webai-core/understand-the-implementation/design:
+  en: 579f94dbc6f1a01e
+  zh: 17251af64186735f
+/deepseek-ai-dsh-webai-core/understand-the-implementation/source-map:
+  en: 145523af218dbcca
+  zh: 317bff6549eafb4b
+/deepseek-ai-dsh-webai-core/further-exploration:
+  en: c8df2fcd456b7a1d
+  zh: eb4905ac06dd7b12
+/deepseek-ai-dsh-webai-core/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-webai-core/model-experience/web-ai-ask-tools:
+  en: 90e31c27a9340995
+  zh: 2eab7f6e31de9f31
+/deepseek-ai-dsh-webai-core/model-experience/web-ai-ask-tools/what-the-model-sees:
+  en: c2dbe796666e1fcc
+  zh: ebf1f668abcbd695
+/deepseek-ai-dsh-webai-core/model-experience/web-ai-ask-tools/token-effect:
+  en: 52c7e04d06149e52
+  zh: c0c160a7762fdade
+/deepseek-ai-dsh-webai-core/model-experience/web-ai-ask-tools/kv-cache-effect:
+  en: 012b5704e5ff69a2
+  zh: 2747144bb30704be
+/deepseek-ai-dsh-webai-core/known-limitations-and-deferred-work:
+  en: ee16b76957035f8c
+  zh: b26fe5328e8b7bd8
+/deepseek-ai-dsh-webai-core/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

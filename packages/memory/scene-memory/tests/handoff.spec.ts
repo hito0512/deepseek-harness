@@ -83,7 +83,9 @@ describe('validateIdentity', () => {
   })
 
   it('warns when no session id is bound', () => {
-    const findings = validateIdentity({ ...identityWith(['a', 'b', 'c']), sessionId: undefined }, 'identity.json')
+    const { sessionId: _sessionId, ...unbound } = identityWith(['a', 'b', 'c'])
+    void _sessionId
+    const findings = validateIdentity(unbound, 'identity.json')
     expect(findings.map(f => f.code)).toEqual(['IDENTITY_NO_SESSION'])
     expect(findings[0]?.severity).toBe('warn')
   })

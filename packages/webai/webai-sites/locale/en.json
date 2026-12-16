@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web AI site shells",
+    "description": "One descriptor object per site: identity, login check, three selectors, and wait budgets; the flow lives once in webai-core."
+  }
+}

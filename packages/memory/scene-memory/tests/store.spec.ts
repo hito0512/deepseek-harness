@@ -165,7 +165,9 @@ describe('SceneMemoryStore.stamp and check', () => {
   it('warns on an identity without a bound session', async () => {
     const service = store()
     await service.initialize('cmd')
-    await service.stamp('cmd', { ...identity(), sessionId: undefined })
+    const unbound = { ...identity() }
+    delete unbound.sessionId
+    await service.stamp('cmd', unbound)
     const reports = await service.check('cmd')
     expect(reports[0]?.findings.some(f => f.code === 'IDENTITY_NO_SESSION' && f.severity === 'warn')).toBe(true)
     expect(reports[0]?.ok).toBe(true)

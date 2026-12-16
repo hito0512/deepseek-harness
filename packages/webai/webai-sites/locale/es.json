@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Shells de sitios de IA web",
+    "description": "Un objeto descriptor por sitio: identidad, comprobación de sesión, tres selectores y presupuestos de espera; el flujo vive una sola vez en webai-core."
+  }
+}

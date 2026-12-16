@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web-KI-Brücke",
+    "description": "Steuert angemeldete Web-KI-Seiten: persistente Profile pro Seite, serielle Warteschlangen, den Frage-Ablauf, Prüflauf und Bildaufnahme."
+  }
+}

@@ -1,0 +1,25 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/webai/README.md
+/:
+  en: db928b26c0d81a8d
+  zh: 40813b9f32190935
+/packages-webai:
+  en: d7cd98826ffa25e0
+  zh: add4ed9e736d60fe
+/packages-webai/summary:
+  en: 30b603aa0cdd950b
+  zh: 0c9ad4e9c99da61a
+/packages-webai/table-of-contents:
+  en: 1eb35b015a6c423f
+  zh: 11f93e654cca234e
+/packages-webai/packages:
+  en: 4bc0f4309079182e
+  zh: 4e774d66827b8280
+/packages-webai/related-documentation:
+  en: 0e897ef73ab86869
+  zh: 383c363f6b72913c
+/packages-webai/dev-note:
+  en: 58bac693d6044895
+  zh: fb61102aa4066493

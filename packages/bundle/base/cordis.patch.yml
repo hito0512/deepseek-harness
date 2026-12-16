@@ -357,6 +357,23 @@
     - id: context-memory
       name: '@deepseek-ai/dsh-context-memory'
 
+    # 免费网页 AI 桥三件套：ctx.webai 桥服务（Playwright 驱动已登录站点）、
+    # 五个内置站点描述符、面向模型的问答/登录/体检/取图工具。
+    # 默认整组关闭：三行一起打开才可用（tools 注入 webai 与 webaiSites）。
+    # 打开后先 webai_login 人工登录，再 webai_probe 体检校准选择器。
+    # 登录态与产物落在 harness home 的 data/webai 下，无需配置。
+    - id: webai
+      name: '@deepseek-ai/dsh-webai-core'
+      disabled: true
+
+    - id: webai-sites
+      name: '@deepseek-ai/dsh-webai-sites'
+      disabled: true
+
+    - id: webai-tools
+      name: '@deepseek-ai/dsh-webai-tools'
+      disabled: true
+
     - id: goal
       name: '@deepseek-ai/dsh-goal'
 
