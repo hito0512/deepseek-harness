@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memory context",
+    "description": "A short scene-memory handoff summary in the system prompt."
+  }
+}

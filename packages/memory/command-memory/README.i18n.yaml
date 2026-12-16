@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/command-memory/README.md
+/:
+  en: 0366ca71fc6a14df
+  zh: e400bc72d0eecd29
+/deepseek-ai-dsh-command-memory:
+  en: d0dc2a636684a81c
+  zh: ce03fef42998f6f0
+/deepseek-ai-dsh-command-memory/summary:
+  en: e36307050623023e
+  zh: 8c9590e5b8f8ae18
+/deepseek-ai-dsh-command-memory/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-command-memory/use-this-package:
+  en: 61fc7f2496e45a71
+  zh: 56837be783354285
+/deepseek-ai-dsh-command-memory/use-this-package/command-reference:
+  en: 19f1904e1db81af2
+  zh: 11928608d284a497
+/deepseek-ai-dsh-command-memory/use-this-package/input-grammar:
+  en: 855b728ec01a2de1
+  zh: 472212069236a868
+/deepseek-ai-dsh-command-memory/use-this-package/compose-it:
+  en: 4287c407393259ec
+  zh: ec9f5a7e1d55402f
+/deepseek-ai-dsh-command-memory/understand-the-implementation:
+  en: 9ceed791eafa346a
+  zh: 686037bac5f5ebe9
+/deepseek-ai-dsh-command-memory/understand-the-implementation/design:
+  en: fba234cacfd53e87
+  zh: 1efc949b73c97947
+/deepseek-ai-dsh-command-memory/understand-the-implementation/source-map:
+  en: b7d3c5e5b0d95d79
+  zh: e155f78fe43a9580
+/deepseek-ai-dsh-command-memory/further-exploration:
+  en: 665853e7a14ba79a
+  zh: 6a3f39fe0ab15ba4
+/deepseek-ai-dsh-command-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-command-memory/model-experience/human-memory-control:
+  en: 095c96cbea7e841a
+  zh: 706e9dd82ff7ec25
+/deepseek-ai-dsh-command-memory/model-experience/human-memory-control/what-the-model-sees:
+  en: c9e7aa852b52c92d
+  zh: aee7d296815106fa
+/deepseek-ai-dsh-command-memory/model-experience/human-memory-control/token-effect:
+  en: f521f5ae836f16ce
+  zh: 0a6f4a2d23583482
+/deepseek-ai-dsh-command-memory/model-experience/human-memory-control/kv-cache-effect:
+  en: 940458ab5bd08acd
+  zh: 09006db326aa0ac6
+/deepseek-ai-dsh-command-memory/known-limitations-and-deferred-work:
+  en: 37f410fdf7af79f8
+  zh: 933a7cd476af0086
+/deepseek-ai-dsh-command-memory/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 7eabcb073793743d

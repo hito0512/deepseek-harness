@@ -1,0 +1,70 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/scene-memory/README.md
+/:
+  en: 8b4f3f74412131ec
+  zh: 52190b2e959ae69f
+/deepseek-ai-dsh-scene-memory:
+  en: 117dfdf967e4d991
+  zh: 4f77bc64cbd022f8
+/deepseek-ai-dsh-scene-memory/summary:
+  en: cd353e4dd005d845
+  zh: 9d89c8f7620f5f84
+/deepseek-ai-dsh-scene-memory/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-scene-memory/use-this-package:
+  en: 113dfe4b795a940f
+  zh: e74981a57d0a376e
+/deepseek-ai-dsh-scene-memory/use-this-package/domain-layout:
+  en: 2b968ed6c353463f
+  zh: bb2395521bb67d3a
+/deepseek-ai-dsh-scene-memory/use-this-package/handoff-and-archives:
+  en: ba48d94bb84f7cfd
+  zh: 16abc14f8707ee09
+/deepseek-ai-dsh-scene-memory/use-this-package/binding-and-summary:
+  en: 6fc862915ce5e2ad
+  zh: 6a332d7e3c9fb056
+/deepseek-ai-dsh-scene-memory/use-this-package/scene-sovereignty-and-shared-layer:
+  en: 7b09281426d92f09
+  zh: 509189db0cc7520c
+/deepseek-ai-dsh-scene-memory/use-this-package/structural-check:
+  en: 29a0220753872cc5
+  zh: baec0c1d07044746
+/deepseek-ai-dsh-scene-memory/use-this-package/compose-it:
+  en: 33b0bab8454e64fa
+  zh: 2846560775b14c45
+/deepseek-ai-dsh-scene-memory/understand-the-implementation:
+  en: d5a3d8b44ffabb74
+  zh: d665f9bcdea1e00e
+/deepseek-ai-dsh-scene-memory/understand-the-implementation/design:
+  en: 93759c03943b3d66
+  zh: 17dce8faeb1fe4da
+/deepseek-ai-dsh-scene-memory/understand-the-implementation/source-map:
+  en: f4b4094a2c299b4e
+  zh: 7a807fbae91abd4e
+/deepseek-ai-dsh-scene-memory/further-exploration:
+  en: 262ad996f6398c83
+  zh: e61e62bce570effe
+/deepseek-ai-dsh-scene-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-scene-memory/model-experience/bounded-summary:
+  en: e3d7b98bfc377f5c
+  zh: 4d1ae6e78be76abd
+/deepseek-ai-dsh-scene-memory/model-experience/bounded-summary/what-the-model-sees:
+  en: 8e1dd95dd87d1168
+  zh: 15a259563900eca4
+/deepseek-ai-dsh-scene-memory/model-experience/bounded-summary/token-effect:
+  en: 75ab7422ab3218bf
+  zh: 829446a3069dfcbe
+/deepseek-ai-dsh-scene-memory/model-experience/bounded-summary/kv-cache-effect:
+  en: 041dff30b8feea0e
+  zh: 91045a7b8e047524
+/deepseek-ai-dsh-scene-memory/known-limitations-and-deferred-work:
+  en: 6b893ebd10b1cd57
+  zh: 00396c81c382e68d
+/deepseek-ai-dsh-scene-memory/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 7eabcb073793743d

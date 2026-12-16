@@ -16,6 +16,9 @@ export interface ProductPackagePolicy {
  * Optional integrations may be reached by an optional bundle without becoming default capabilities.
  */
 export const PRODUCT_PACKAGE_POLICY: Readonly<Record<string, ProductPackagePolicy>> = {
+  'packages/memory/scene-memory': { category: 'optional', reason: 'Per-domain scene-memory store mounted by deployments that enable durable cross-session handoffs.' },
+  'packages/memory/command-memory': { category: 'optional', reason: 'Human /memory command family mounted only by interactive deployments with a command adapter.' },
+  'packages/memory/context-memory': { category: 'optional', reason: 'System-prompt handoff section enabled by deployments composing scene memory into model context.' },
   'packages/boot/remote-config': { category: 'optional', reason: 'Configuration retrieval shipped through the private Desktop Host, outside default CLI and Web profiles.' },
   'packages/session-query/tool-session-list': { category: 'optional', reason: 'Explicitly grants model callers read access to runtime Workspace and Session metadata.' },
   'packages/host/authentication-desktop': { category: 'optional', reason: 'Mounted by the private Desktop Host with its parent-process credential, outside default Web profiles.' },

@@ -1,0 +1,64 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/context-memory/README.md
+/:
+  en: 0b47c1478d0398ce
+  zh: ef0bac819774e0dc
+/deepseek-ai-dsh-context-memory:
+  en: b6a988dd2d96c43d
+  zh: 8b08d33086ccb6d6
+/deepseek-ai-dsh-context-memory/summary:
+  en: 409e2729a0a597dd
+  zh: 13d2d35aa4343cd2
+/deepseek-ai-dsh-context-memory/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-context-memory/use-this-package:
+  en: 3628c419e331c7d8
+  zh: 8fcf15b766ebe53a
+/deepseek-ai-dsh-context-memory/use-this-package/section-content:
+  en: ae286b18ef2e38c9
+  zh: 615ef8fb90d997ca
+/deepseek-ai-dsh-context-memory/use-this-package/refresh-behavior:
+  en: 2456fc9b69f894d3
+  zh: 07629756866e9fb5
+/deepseek-ai-dsh-context-memory/use-this-package/compose-it:
+  en: 4287c407393259ec
+  zh: ec9f5a7e1d55402f
+/deepseek-ai-dsh-context-memory/understand-the-implementation:
+  en: 16f3e6598cda87e1
+  zh: f543693afd191b66
+/deepseek-ai-dsh-context-memory/understand-the-implementation/design:
+  en: 3e4f6e83889210be
+  zh: 69261bb11cfc7204
+/deepseek-ai-dsh-context-memory/understand-the-implementation/source-map:
+  en: edefdd79bf86b1f0
+  zh: 2a984bf9a8eccbed
+/deepseek-ai-dsh-context-memory/further-exploration:
+  en: bd48972fe20dff05
+  zh: 9cb78328feafcd2b
+/deepseek-ai-dsh-context-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-context-memory/model-experience/scene-memory-handoff-section:
+  en: f991d47331a513bf
+  zh: fd387f4989d1f418
+/deepseek-ai-dsh-context-memory/model-experience/scene-memory-handoff-section/what-the-model-sees:
+  en: c100b1881603dc6e
+  zh: 72388d1f3da0331d
+/deepseek-ai-dsh-context-memory/model-experience/scene-memory-handoff-section/what-the-model-sees/verbatim-text-for-this-field-when-needed:
+  en: efa45d5438560dbd
+  zh: 4a4666525847ab17
+/deepseek-ai-dsh-context-memory/model-experience/scene-memory-handoff-section/token-effect:
+  en: 423c1fc8856572a5
+  zh: f41a25354cabf102
+/deepseek-ai-dsh-context-memory/model-experience/scene-memory-handoff-section/kv-cache-effect:
+  en: 10344ae781b2b2a6
+  zh: 01b8ad15df7286d9
+/deepseek-ai-dsh-context-memory/known-limitations-and-deferred-work:
+  en: ad34c0c9ba5a2c4f
+  zh: f2cc4d46cbfa8ab1
+/deepseek-ai-dsh-context-memory/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 7eabcb073793743d

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Mémoire de scène",
+    "description": "Mémoire de scène par domaine avec transmission, décisions en ajout seul et archives incrémentales."
+  }
+}

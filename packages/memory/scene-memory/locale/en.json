@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scene memory",
+    "description": "Per-domain scene memory with a handoff, append-only decisions, and additive archives."
+  }
+}
