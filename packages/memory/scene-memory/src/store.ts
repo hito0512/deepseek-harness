@@ -49,11 +49,17 @@ import {
   renderRings,
   renderRules,
   renderTodos,
+  renderTriage,
   ruleInitialState,
   ruleProblem,
+  splitTriage,
   todoProblem,
+  triageFromDispatch,
+  triageFromHealth,
+  triageFromIdentity,
+  triageFromTodo,
 } from './board.ts'
-import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, LedgerView, RingId, RingsDocument, RingsReport, RuleProposal, RuleSource, RulesDocument, RulesView, TodoDocument, TodoItem } from './board-types.ts'
+import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, LedgerView, RingId, RingsDocument, RingsReport, RuleProposal, RuleSource, RulesDocument, RulesView, TodoDocument, TodoItem, TriageDocument, TriageItem, TriageReport, TriageSource } from './board-types.ts'
 import type {
   BindingRow,
   BindingStatus,
@@ -73,6 +79,7 @@ import {
   HANDOFF_FILE_MAX_BYTES,
   HANDOFF_FRESH_WINDOW_MS,
   HANDOFF_MAX_BYTES,
+  MIN_CORE_DUTIES,
   PROJECT_MEMORY_MAX_BYTES,
 } from './types.ts'
 
@@ -1305,6 +1312,72 @@ export class SceneMemoryStore extends Service {
     await mkdir(this.sharedRoot(), { recursive: true })
     await atomicWrite(this.boardPath(BOARD_FILES.ringsView), renderRings(report))
     await this.appendAudit('rings-check', String(report.firstBrokenRing ?? 'ok'))
+    return report
+  }
+
+  // -------------------------------------------------------------------------
+  // 分诊出口：四源扫一遍，出「有主 / 无主」两张单。
+  // 分诊本身不解决任何事，只负责让挂着的活不许被当没看见。
+  // -------------------------------------------------------------------------
+
+  /**
+   * 扫四个源头出两张单。`owned` 是已知该谁做但对方还没动的，`orphan` 是挂着
+   * 没人认领的；每件活都带一句「派单 / 自己做 / 问机主」的建议和依据。
+   */
+  async triage(): Promise<TriageReport> {
+    const items: TriageItem[] = []
+    const scanned: Record<TriageSource, number> = { todo: 0, ledger: 0, health: 0, identity: 0 }
+
+    const todos = (await this.readTodoDocument()).todos
+      .filter(todo => todo.doneAt === undefined && todo.archived !== true)
+    for (const todo of todos) {
+      items.push(triageFromTodo(todo))
+      scanned.todo += 1
+    }
+
+    const nowMs = Date.now()
+    const stranded = (await this.readLedgerDocument()).records.filter(record => record.state !== 'closed')
+    for (const record of stranded) {
+      items.push(triageFromDispatch(record, nowMs))
+      scanned.ledger += 1
+    }
+
+    const health = await this.readHealth()
+    if (health !== undefined && !health.ok) {
+      for (const problem of health.problems) {
+        items.push(triageFromHealth(problem, health.at))
+        scanned.health += 1
+      }
+    }
+
+    for (const domain of await this.domains()) {
+      const identity = await this.readIdentity(domain).catch(() => undefined)
+      if (identity === undefined) {
+        items.push(triageFromIdentity(domain, '没有身份卡；这个域还没准备好接活'))
+        scanned.identity += 1
+        continue
+      }
+      const defects: string[] = []
+      if (identity.duties.length < MIN_CORE_DUTIES) defects.push(`职责只有 ${identity.duties.length} 条，不足 ${MIN_CORE_DUTIES} 条`)
+      if (identity.sessionId === undefined) defects.push('未绑会话 id，认领会落空')
+      if (defects.length > 0) {
+        items.push(triageFromIdentity(domain, defects.join('；')))
+        scanned.identity += 1
+      }
+    }
+
+    const { owned, orphan } = splitTriage(items)
+    return { at: new Date().toISOString(), owned, orphan, scanned }
+  }
+
+  /** 把最新一次分诊结果落盘成可读视图；分诊本身不改写任何源。 */
+  async writeTriageView(): Promise<TriageReport> {
+    const report = await this.triage()
+    const document: TriageDocument = { at: report.at, items: [...report.owned, ...report.orphan] }
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.triage), `${JSON.stringify(document, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.triageView), renderTriage(report))
+    await this.appendAudit('triage', `${report.owned.length}/${report.orphan.length}`)
     return report
   }
 

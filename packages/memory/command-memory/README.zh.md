@@ -56,10 +56,11 @@ kind: "package-reference"
 | `/memory rules confirm <id> [原话]` / `rules reject <id> [理由]` | 机主拍板：把待确认升为规矩，或带理由驳回 |
 | `/memory rules list` | 分栏列出待确认 / 已立规矩 / 已驳回 |
 | `/memory rings` | 跑消息九环自检，指出断在第几环 |
+| `/memory triage [--save]` | 扫四源打印有主/无主两张单；`--save` 落盘到 `_shared/分诊单.md` |
 
 ### 输入语法
 
-子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。`todo`、`index`、`dispatch`、`ack`、`close`、`inbox`、`rules`、`rings` 在子命令后取一个动作或目标词；`dispatch`、`ack`、`close`、`rules add` 以调用会话绑定的域名义执行。`rules add` 的标志值取到下一个标志为止，因此可以带空格。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
+子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。`todo`、`index`、`dispatch`、`ack`、`close`、`inbox`、`rules`、`rings`、`triage` 在子命令后取一个动作或目标词；`dispatch`、`ack`、`close`、`rules add` 以调用会话绑定的域名义执行。`rules add` 的标志值取到下一个标志为止，因此可以带空格。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
 
 ### 组合
 

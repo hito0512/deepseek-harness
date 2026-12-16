@@ -199,3 +199,53 @@ export interface RingsDocument {
   /** 人工填的答案，按环号索引；实测环不必填。 */
   readonly answers: Readonly<Record<string, string>>
 }
+
+// ---------------------------------------------------------------------------
+// 分诊出口（淋雨家工作台移植 #20：没人认领的活怎么办）
+// ---------------------------------------------------------------------------
+
+/** 分诊扫描的四个源头。 */
+export type TriageSource =
+  /** 待办板里挂着没归属的行。 */
+  | 'todo'
+  /** 派单台账里未办结的线。 */
+  | 'ledger'
+  /** 体检结果板上的 problem。 */
+  | 'health'
+  /** 身份卡缺职责、未绑会话或定位卡已失效。 */
+  | 'identity'
+
+/** 一件待分诊的活。 */
+export interface TriageItem {
+  /** 四源之一的稳定键，便于回查与去重。 */
+  readonly key: string
+  readonly source: TriageSource
+  /** 一句话说明这件事是什么。 */
+  readonly text: string
+  /**
+   * 已知该谁做却还没动的归属域名；没有归属时为 undefined。
+   * 有归属 ⇒ 进有主单；无归属 ⇒ 进无主单。
+   */
+  readonly owner?: string
+  /** 分诊方该走哪条：派单 / 自己做 / 问机主。 */
+  readonly suggested: 'dispatch' | 'self' | 'ask-owner'
+  /** 为什么建议这条，给分诊方一句依据。 */
+  readonly reason: string
+}
+
+/** 分诊结果：有主 / 无主两张单。 */
+export interface TriageReport {
+  readonly at: string
+  /** 已知该谁做、但对方还没动的。 */
+  readonly owned: readonly TriageItem[]
+  /** 挂着没人认领的。 */
+  readonly orphan: readonly TriageItem[]
+  /** 每个源扫到几条，便于核对「四源都扫过了」。 */
+  readonly scanned: Readonly<Record<TriageSource, number>>
+}
+
+/** 分诊出口落盘视图的文档形状：只留最新一份。 */
+export interface TriageDocument {
+  readonly at: string
+  readonly items: readonly TriageItem[]
+}

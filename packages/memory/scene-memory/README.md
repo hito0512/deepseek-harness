@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report), the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger), an owner-only pending-rules list, and a nine-ring message-chain self-check. Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
+`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report), the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger), an owner-only pending-rules list, a nine-ring message-chain self-check, and a triage sweep that turns unclaimed work into owned and orphan lists. Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
 
 ## Table of Contents
 
@@ -58,6 +58,10 @@ The pending-confirmation list (`_shared/待确认.json` / `待确认清单.md`) 
 ### Nine-ring self-check
 
 `ringsReport` audits the message chain in nine rings: produce, store, push, pre-read, consume, receipt, archive, reconcile, evolve. Six rings (push through reconcile) are measured from the dispatch ledger and report concrete evidence; the other three require a declared answer and stay `claimed` until someone writes one. The report names the first broken ring and surfaces three incident patterns detected from the ledger: clearing without reading, treating a paraphrase as a quote, and delivery mistaken for acknowledgement. The check only reports; it never rewrites the ledger.
+
+### Triage
+
+`triage` sweeps four sources — open todo lines, stranded dispatch threads, health-board problems, and identity cards that lack duties or a session id — and produces two lists. `owned` holds work whose owner is already known but has not moved; `orphan` holds work nobody has claimed. Every item carries one suggested action (`dispatch` to the right domain, `self` to do it and log it, or `ask-owner` when the right domain cannot be determined) plus the reason for that suggestion. Triage resolves nothing itself; its only job is to keep hanging work from being treated as unseen. `/memory triage [--save]` prints or persists the lists.
 
 ### Structural check
 

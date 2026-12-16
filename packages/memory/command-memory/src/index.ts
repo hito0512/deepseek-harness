@@ -9,13 +9,14 @@ import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { SceneMemoryError } from '@deepseek-ai/dsh-scene-memory'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import { parseIndexStatus, RULE_SOURCES, ruleSourceLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
+import { parseIndexStatus, RULE_SOURCES, TRIAGE_SOURCES, ruleSourceLabel, triageSuggestedLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
+import type { TriageItem } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
 import { parseMemoryCommand } from './grammar.ts'
 
 export const name = 'command-memory'
 export const inject = ['commands', 'sceneMemory']
 
-const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list | todo add|done|archive|list | index set <path> <活|常备|留档|待清> [备注] | index list | health | dispatch <域> <四件套> | ack <hash> <回执> | close <hash> <知悉> | inbox [<域>] | ledger | rules list | rules add <内容> --why <为什么> --source <来源> | rules confirm <id> [原话] | rules reject <id> [理由] | rings'
+const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list | todo add|done|archive|list | index set <path> <活|常备|留档|待清> [备注] | index list | health | dispatch <域> <四件套> | ack <hash> <回执> | close <hash> <知悉> | inbox [<域>] | ledger | rules list | rules add <内容> --why <为什么> --source <来源> | rules confirm <id> [原话] | rules reject <id> [理由] | rings | triage [--save]'
 
 /** Fail loudly if the locally closed union gains an unhandled member. */
 /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
@@ -262,6 +263,23 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
           ...(report.incidents.length === 0 ? ['  （无）'] : report.incidents.map(incident => `  ${incident}`)),
         ]
         return { kind: 'success', text: lines.join('\n') }
+      }
+      case 'triage': {
+        const report = command.save
+          ? await ctx.sceneMemory.writeTriageView()
+          : await ctx.sceneMemory.triage()
+        const line = (item: TriageItem): string =>
+          `  [${TRIAGE_SOURCES.find(source => source.id === item.source)?.name ?? item.source}] ${item.text}\n    建议：${triageSuggestedLabel(item.suggested)}｜${item.reason}`
+        const lines = [
+          `有主单（已知该谁做但没动）：${report.owned.length} 条`,
+          ...(report.owned.length === 0 ? ['  （无）'] : report.owned.map(line)),
+          `无主单（挂着没人认领）：${report.orphan.length} 条`,
+          ...(report.orphan.length === 0 ? ['  （无）'] : report.orphan.map(line)),
+          '扫描覆盖：',
+          ...TRIAGE_SOURCES.map(source => `  ${source.name} ${report.scanned[source.id]} 条`),
+        ]
+        const footer = command.save ? '\n分诊单已落盘 _shared/分诊单.md。' : '\n加 --save 把这张单落盘。'
+        return { kind: 'success', text: `${lines.join('\n')}${footer}` }
       }
       /* v8 ignore next 2 -- MemoryCommand is closed and every member is handled above */
       default: return assertNever(command, 'memory command')

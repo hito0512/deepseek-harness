@@ -25,6 +25,7 @@ export type MemoryCommand =
   | { readonly kind: 'ledger' }
   | { readonly kind: 'rules'; readonly action: 'list' | 'add' | 'confirm' | 'reject'; readonly text?: string; readonly why?: string; readonly source?: string; readonly id?: string; readonly note?: string }
   | { readonly kind: 'rings' }
+  | { readonly kind: 'triage'; readonly save: boolean }
   | { readonly kind: 'invalid'; readonly reason: string }
 
 /** First whitespace-delimited word of a string. */
@@ -213,6 +214,8 @@ export function parseMemoryCommand(rawInput: string): MemoryCommand {
       return parseRules(rest)
     case 'rings':
       return { kind: 'rings' }
+    case 'triage':
+      return { kind: 'triage', save: rest.split(/\s+/u).includes('--save') }
     default:
       return { kind: 'invalid', reason: `未知子命令：${head}` }
   }

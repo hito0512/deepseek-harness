@@ -11,7 +11,8 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import { MIN_CORE_DUTIES } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import { RULE_SOURCES, ruleSourceLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
+import { RULE_SOURCES, ruleSourceLabel, triageSuggestedLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
+import type { TriageItem, TriageSource } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
 import type { BoardAction, ReplyAction } from './internal.ts'
 import {
   BOARD_ACTIONS,
@@ -308,6 +309,22 @@ export function apply(ctx: Context): void {
               ...(ring.evidence === undefined ? {} : { evidence: ring.evidence }),
               ...(ring.answer === undefined ? {} : { answer: ring.answer }),
             }]),
+          }
+        }
+        case 'triage': {
+          const report = await ctx.sceneMemory.triage()
+          const row = (item: TriageItem): { key: string; source: TriageSource; text: string; suggested: string; reason: string } => ({
+            key: item.key,
+            source: item.source,
+            text: item.text,
+            suggested: triageSuggestedLabel(item.suggested),
+            reason: item.reason,
+            ...(item.owner === undefined ? {} : { owner: item.owner }),
+          })
+          return {
+            message: `有主单 ${report.owned.length} 条（已知该谁做但没动）；无主单 ${report.orphan.length} 条（挂着没人认领）。`
+              + '不许当没看见：拿不准就选问机主，别猜着办',
+            rows: [...report.owned, ...report.orphan].map(row),
           }
         }
         /* v8 ignore next 2 -- BoardAction is closed and every member is handled above */

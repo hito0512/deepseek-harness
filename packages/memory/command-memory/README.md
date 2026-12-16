@@ -56,10 +56,11 @@ Mount the command with a command adapter and the `scene-memory` service.
 | `/memory rules confirm <id> [quote]` / `rules reject <id> [reason]` | Owner decision: promotes a pending proposal to a rule, or rejects it with a reason |
 | `/memory rules list` | Lists pending, ruled, and rejected proposals |
 | `/memory rings` | Runs the nine-ring message-chain self-check and reports the first broken ring |
+| `/memory triage [--save]` | Sweeps four sources and prints the owned/orphan lists; `--save` persists them to `_shared/分诊单.md` |
 
 ### Input grammar
 
-Sub-command words are matched case-insensitively. `init`, `use`, and `stamp` take one domain id as their first word; `stamp` treats a following slash-separated list as duties and accepts `--session <id>` / `--card <path>` flags. `交接` takes the remaining text verbatim and accepts a leading `--force`. `check` takes an optional domain id or `--all`, and a bare `check` checks every domain. `todo`, `index`, `dispatch`, `ack`, `close`, `inbox`, `rules`, and `rings` take an action or target word after the sub-command; `dispatch`, `ack`, `close`, and `rules add` act as the bound domain of the invoking session. A `rules add` flag value runs to the next flag, so it may contain spaces. Unrecognized sub-commands and missing required arguments return a direct error with the usage line.
+Sub-command words are matched case-insensitively. `init`, `use`, and `stamp` take one domain id as their first word; `stamp` treats a following slash-separated list as duties and accepts `--session <id>` / `--card <path>` flags. `交接` takes the remaining text verbatim and accepts a leading `--force`. `check` takes an optional domain id or `--all`, and a bare `check` checks every domain. `todo`, `index`, `dispatch`, `ack`, `close`, `inbox`, `rules`, `rings`, and `triage` take an action or target word after the sub-command; `dispatch`, `ack`, `close`, and `rules add` act as the bound domain of the invoking session. A `rules add` flag value runs to the next flag, so it may contain spaces. Unrecognized sub-commands and missing required arguments return a direct error with the usage line.
 
 ### Compose it
 

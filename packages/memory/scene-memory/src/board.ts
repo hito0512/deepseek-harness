@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, RingId, RingStatus, RingVerdict, RingsDocument, RingsReport, RuleSource, RuleState, RulesDocument, TodoDocument } from './board-types.ts'
+import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, RingId, RingStatus, RingVerdict, RingsDocument, RingsReport, RuleSource, RuleState, RulesDocument, TodoDocument, TodoItem, TriageDocument, TriageItem, TriageReport, TriageSource } from './board-types.ts'
 
 /** 同一件事最多 3 条消息：派单 + 回执 + 收尾知悉。 */
 export const DISPATCH_MAX_MESSAGES = 3
@@ -42,6 +42,8 @@ export const BOARD_FILES = {
   rulesView: '待确认清单.md',
   rings: '九环.json',
   ringsView: '九环自检.md',
+  triage: '分诊.json',
+  triageView: '分诊单.md',
 } as const
 
 /** 待办一行校验：非空、≤200 字。违反返回一句原因。 */
@@ -482,6 +484,126 @@ export function renderRings(report: RingsReport): string {
     '## 事故线索',
     '',
     ...(report.incidents.length === 0 ? ['（无）', ''] : [...report.incidents.map(incident => `- ${incident}`), '']),
+  ]
+  return `${lines.join('\n')}\n`
+}
+
+// ---------------------------------------------------------------------------
+// 分诊出口
+// ---------------------------------------------------------------------------
+
+/** 分诊建议的中文名。 */
+const TRIAGE_SUGGESTED_LABELS: Readonly<Record<TriageItem['suggested'], string>> = {
+  dispatch: '派单给对方',
+  self: '自己做并落台账',
+  'ask-owner': '问机主一句',
+}
+
+/** 分诊建议的中文名；未知建议返回原文。 */
+export function triageSuggestedLabel(suggested: TriageItem['suggested']): string {
+  return TRIAGE_SUGGESTED_LABELS[suggested]
+}
+
+/** 分诊四个源头的中文名与扫描顺序。 */
+export const TRIAGE_SOURCES: readonly { readonly id: TriageSource; readonly name: string }[] = [
+  { id: 'todo', name: '待办板' },
+  { id: 'ledger', name: '派单台账' },
+  { id: 'health', name: '体检结果' },
+  { id: 'identity', name: '身份卡' },
+] as const
+
+/** 从一条待办派生分诊项：待办板只记「谁提的」，不记「该谁做」，一律无主。 */
+export function triageFromTodo(item: TodoItem): TriageItem {
+  return {
+    key: `todo:${item.id}`,
+    source: 'todo',
+    text: item.text,
+    suggested: 'ask-owner',
+    reason: '待办板只记提出方，不记归属；没有归属的活不许当没看见，先问机主该派给谁',
+  }
+}
+
+/** 从一条未办结派单派生分诊项：已知该谁做，但对方还没动 ⇒ 有主单。 */
+export function triageFromDispatch(record: DispatchRecord, nowMs: number): TriageItem {
+  const stale = nowMs - Date.parse(record.at) > DISPATCH_UNACK_WINDOW_MS
+  return {
+    key: `ledger:${record.hash}`,
+    source: 'ledger',
+    text: `${record.from} → ${record.to}：${record.text.split('\n')[0] ?? record.text}`,
+    owner: record.to,
+    suggested: 'dispatch',
+    reason: stale
+      ? `已知该 ${record.to} 做，派出超过 24 小时仍无回执；按台账催一次，别默认对方已看见`
+      : `已知该 ${record.to} 做，线还悬着；确认对方在办还是漏了`,
+  }
+}
+
+/** 从体检 problem 派生分诊项：problem 是机器判出的，但「该谁修」判不出来 ⇒ 问机主。 */
+export function triageFromHealth(problem: string, at: string): TriageItem {
+  return {
+    key: `health:${dispatchHash(problem)}`,
+    source: 'health',
+    text: `体检 ⛔ ${problem}（${at}）`,
+    suggested: 'ask-owner',
+    reason: '体检只说哪里坏了，不说该谁修；判不出对口场景就问机主，别猜着办',
+  }
+}
+
+/** 从一张身份卡派生分诊项：职责不足或未绑会话 ⇒ 这个域还没准备好接活。 */
+export function triageFromIdentity(domain: string, defect: string): TriageItem {
+  return {
+    key: `identity:${domain}`,
+    source: 'identity',
+    text: `${domain} 身份卡：${defect}`,
+    owner: domain,
+    suggested: 'self',
+    reason: `该域自己没准备好接活；由 ${domain} 自己补齐身份卡，不必占用别的场景`,
+  }
+}
+
+/** 分诊结果按有无归属分成两张单。 */
+export function splitTriage(items: readonly TriageItem[]): { owned: readonly TriageItem[]; orphan: readonly TriageItem[] } {
+  return {
+    owned: items.filter(item => item.owner !== undefined),
+    orphan: items.filter(item => item.owner === undefined),
+  }
+}
+
+export function emptyTriageDocument(): TriageDocument {
+  return { at: new Date(0).toISOString(), items: [] }
+}
+
+export function parseTriageDocument(raw: string, path: string): TriageDocument {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value === 'object' && value !== null && !Array.isArray(value) && Array.isArray((value as TriageDocument).items)) {
+      return value as TriageDocument
+    }
+  } catch {
+    // fall through to the empty document below
+  }
+  void path
+  return emptyTriageDocument()
+}
+
+/** 渲染分诊单视图：有主单在前（能马上动），无主单在后（要人拍板）。 */
+export function renderTriage(report: TriageReport): string {
+  const line = (item: TriageItem): string =>
+    `- [${TRIAGE_SOURCES.find(source => source.id === item.source)?.name ?? item.source}] ${item.text}\n  建议：${TRIAGE_SUGGESTED_LABELS[item.suggested]}｜${item.reason}`
+  const lines: string[] = [
+    '# 分诊单',
+    '',
+    `> 生成于 ${report.at}。规则只有一条：看到「挂着待办却没有归属 / 写了归属但对方不管 / 两边都说不是我的」，不许当没看见。`,
+    '',
+    `## 有主单（${report.owned.length} 条）：已知该谁做，但还没动`,
+    '',
+    ...(report.owned.length === 0 ? ['（无）', ''] : [...report.owned.map(line), '']),
+    `## 无主单（${report.orphan.length} 条）：挂着没人认领`,
+    '',
+    ...(report.orphan.length === 0 ? ['（无）', ''] : [...report.orphan.map(line), '']),
+    '## 扫描覆盖',
+    '',
+    ...TRIAGE_SOURCES.map(source => `- ${source.name}：${report.scanned[source.id]} 条`),
   ]
   return `${lines.join('\n')}\n`
 }

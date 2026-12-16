@@ -88,4 +88,9 @@ describe('待确认清单与九环 grammar', () => {
   it('parses bare rings', () => {
     expect(parseMemoryCommand('rings')).toEqual({ kind: 'rings' })
   })
+
+  it('parses triage with an optional --save flag', () => {
+    expect(parseMemoryCommand('triage')).toEqual({ kind: 'triage', save: false })
+    expect(parseMemoryCommand('triage --save')).toEqual({ kind: 'triage', save: true })
+  })
 })
