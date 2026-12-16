@@ -158,9 +158,18 @@ export function summarizeHandoff(domain: string, handoff: Handoff, maxBytes: num
   }
 }
 
-/** Render the injection-layer section text from a summary. */
+/** 把毫秒年龄压成简短的分钟数，供注入段展示新鲜度。 */
+function renderAge(ageMs: number): string {
+  return `${Math.max(0, Math.round(ageMs / 60_000))} 分钟前`
+}
+
+/** 渲染注入段：首行固定带域名、域指纹与 §〇 新鲜度，形成可核验的绑定指纹。 */
 export function renderSummaryText(summary: HandoffSummary): string {
-  const lines: string[] = [`场景记忆域 ${summary.domain}：`]
+  if (summary.notice !== undefined) return summary.notice
+  const marks = [`域 ${summary.domain}`]
+  if (summary.fingerprint !== undefined) marks.push(`指纹 ${summary.fingerprint}`)
+  if (summary.handoffAgeMs !== undefined) marks.push(`§〇 ${renderAge(summary.handoffAgeMs)}`)
+  const lines: string[] = [`场景记忆${marks.join(' · ')}：`]
   for (const step of summary.next) lines.push(`下一步：${step}`)
   for (const blocker of summary.blockers) lines.push(`卡点：${blocker}`)
   if (summary.next.length === 0 && summary.blockers.length === 0) lines.push('交接尚未填写。')

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { claimValue, MEMORY_POLICY, setupDuties } from '../src/internal.ts'
+import { checkValue, claimValue, MEMORY_POLICY, setupDuties } from '../src/internal.ts'
 import { emptyHandoff } from '@deepseek-ai/dsh-scene-memory/src/handoff.ts'
-import type { ClaimResult, Identity } from '@deepseek-ai/dsh-scene-memory'
+import type { BindingStatus, ClaimResult, Identity } from '@deepseek-ai/dsh-scene-memory'
 
 function identity(): Identity {
   return { id: 'cmd', title: '命令场景', duties: ['跑命令', '看日志', '查状态'], boundaries: '只管命令', sessionId: 'session-cmd', fingerprint: 'f'.repeat(64) }
@@ -39,6 +39,50 @@ describe('claimValue', () => {
   })
 })
 
+describe('claimValue 验证闭环字段', () => {
+  it('透出指纹、绑定会话与接管信息', () => {
+    const result: ClaimResult = {
+      ...claimed(true),
+      fingerprint: 'abcdef123456',
+      boundSession: 'session-cmd',
+      takeover: true,
+      previousSessionId: 'old-session',
+    }
+    const value = claimValue(result, true)
+    expect(value.fingerprint).toBe('abcdef123456')
+    expect(value.bound_session).toBe('session-cmd')
+    expect(value.takeover).toBe(true)
+    expect(value.previous_session).toBe('old-session')
+  })
+})
+
+describe('checkValue', () => {
+  it('报告已绑定的域、指纹、年龄与新鲜度', () => {
+    const row = { domain: 'cmd', boundAt: '2026-12-16T18:00:00.000Z', fingerprint: 'abcdef123456' }
+    const status: BindingStatus = {
+      bound: true,
+      domain: 'cmd',
+      fingerprint: 'abcdef123456',
+      handoffAgeMs: 180_000,
+      stale: false,
+      row,
+    }
+    const value = checkValue(status)
+    expect(value.bound).toBe(true)
+    expect(value.fresh).toBe(true)
+    expect(value.domain).toBe('cmd')
+    expect(value.age_minutes).toBe(3)
+    expect(value.binding).toMatchObject(row)
+  })
+
+  it('报告未绑定的会话', () => {
+    const value = checkValue({ bound: false, stale: false })
+    expect(value.bound).toBe(false)
+    expect(value.fresh).toBe(false)
+    expect(value.domain).toBeUndefined()
+  })
+})
+
 describe('setupDuties', () => {
   it('passes supplied duties through unflagged', () => {
     expect(setupDuties(['建节点', '测节点', '写文档'])).toEqual({
@@ -59,5 +103,7 @@ describe('MEMORY_POLICY', () => {
     expect(MEMORY_POLICY).toContain('memory_claim')
     expect(MEMORY_POLICY).toContain('memory_setup')
     expect(MEMORY_POLICY).toContain('不要替机主猜场景归属')
+    expect(MEMORY_POLICY).toContain('memory_check')
+    expect(MEMORY_POLICY).toContain('指纹')
   })
 })

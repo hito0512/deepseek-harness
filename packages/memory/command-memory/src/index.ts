@@ -14,7 +14,7 @@ import { parseMemoryCommand } from './grammar.ts'
 export const name = 'command-memory'
 export const inject = ['commands', 'sceneMemory']
 
-const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | list'
+const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list'
 
 /** Fail loudly if the locally closed union gains an unhandled member. */
 /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
@@ -52,11 +52,14 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         }
       }
       case 'use': {
-        const bound = await ctx.sceneMemory.useDomain(command.domain)
+        const bound = await ctx.sceneMemory.useDomain(command.domain, invocation.agent.id)
         const stale = bound.stale
           ? `\n交接已 ${Math.round((bound.handoffAgeMs ?? 0) / 3600000)} 小时未更新；先读交接与归档再接活，或直接补一条交接。`
           : ''
-        return { kind: 'success', text: `当前记忆域：${bound.domain}${stale}` }
+        const takeover = bound.takeover === true
+          ? `\n已从会话 ${bound.previousSessionId ?? '旧会话'} 接管该域。`
+          : ''
+        return { kind: 'success', text: `当前记忆域：${bound.domain}（指纹 ${bound.fingerprint ?? '缺'}）${stale}${takeover}` }
       }
       case 'stamp': {
         const stamped = await ctx.sceneMemory.stamp(command.domain, {
@@ -71,7 +74,7 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         return { kind: 'success', text: `已更新 ${command.domain} 的身份卡，指纹 ${stamped.fingerprint.slice(0, 12)}${card}。` }
       }
       case 'handover': {
-        const domain = await ctx.sceneMemory.currentDomain()
+        const domain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
         if (domain === undefined) return errorResult('尚未绑定记忆域，先执行 /memory use <domain>')
         if (!command.force) {
           const age = await ctx.sceneMemory.handoffAge(domain)
@@ -86,7 +89,7 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         return { kind: 'success', text: `已补交接：${command.text}\n${snapshot}` }
       }
       case 'notify': {
-        const domain = await ctx.sceneMemory.currentDomain()
+        const domain = await ctx.sceneMemory.bindingFor(invocation.agent.id)
         if (domain === undefined) return errorResult('尚未绑定记忆域，先执行 /memory use <domain>')
         await ctx.sceneMemory.postNotice(domain, command.text)
         return { kind: 'success', text: `已写入跨场景通知板（来自 ${domain}）。` }
@@ -105,6 +108,40 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
           `${report.domain}: ${report.ok ? '通过' : '未通过'}`,
           ...report.findings.map(finding => `  - ${finding.severity === 'warn' ? '⚠' : '✗'} ${finding.code} ${finding.path}: ${finding.message}`),
         ])
+        return { kind: reports.every(report => report.ok) ? 'success' : 'error', text: lines.join('\n') }
+      }
+      case 'rotate': {
+        const sessionId = invocation.agent.id
+        const status = await ctx.sceneMemory.bindingStatus(sessionId)
+        const age = status.handoffAgeMs === undefined
+          ? '§〇 年龄未知'
+          : `§〇 ${Math.round(status.handoffAgeMs / 60_000)} 分钟前`
+        let freshness = '新鲜'
+        if (!status.bound) freshness = '未绑定'
+        else if (status.stale) freshness = '已过新鲜窗口'
+        if (!command.go) {
+          const plan = [
+            '换会话空跑（未改动任何文件）：',
+            `  当前会话：${sessionId}`,
+            `  当前域：${status.domain ?? '无'}${status.fingerprint === undefined ? '' : ` · 指纹 ${status.fingerprint}`}`,
+            `  新鲜度：${age} · ${freshness}`,
+            `  目标会话：${command.newSessionId ?? '未提供（--new-session <id>）'}`,
+            '  将执行：新鲜度闸 → 绑定表迁移 → 身份卡回写 → 自检报告；加 --go 才真正执行。',
+          ]
+          return { kind: 'success', text: plan.join('\n') }
+        }
+        if (command.newSessionId === undefined) return errorResult('rotate --go 需要 --new-session <id>')
+        const result = await ctx.sceneMemory.rotateSession(sessionId, command.newSessionId, command.force)
+        if (!result.ok) return errorResult(`换会话未执行：${result.reason ?? '未知原因'}`)
+        const reports = await ctx.sceneMemory.check(result.domain)
+        const lines = [
+          `已换会话：${result.from} → ${result.to}`,
+          `域 ${result.domain} · 指纹 ${result.fingerprint ?? '缺'} · ${age} · ${freshness}`,
+          ...(reports.length === 0 ? ['自检：没有可检查的域。'] : reports.flatMap(report => [
+            `自检 ${report.domain}：${report.ok ? '通过' : '未通过'}`,
+            ...report.findings.map(finding => `  - ${finding.severity === 'warn' ? '⚠' : '✗'} ${finding.code} ${finding.path}: ${finding.message}`),
+          ])),
+        ]
         return { kind: reports.every(report => report.ok) ? 'success' : 'error', text: lines.join('\n') }
       }
       case 'list': {
@@ -129,7 +166,7 @@ export function apply(ctx: Context): void {
     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-memory'),
     name: 'memory',
     description: '维护分域的场景记忆：建域、绑定、交接、体检',
-    input: { hint: '[init|use|stamp|交接|check|list] ...' },
+    input: { hint: '[init|use|stamp|交接|check|rotate|list] ...' },
     handler: invocation => executeMemoryCommand(ctx, invocation),
   })
 }

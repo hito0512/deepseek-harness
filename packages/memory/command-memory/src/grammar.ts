@@ -13,6 +13,7 @@ export type MemoryCommand =
   | { readonly kind: 'notify'; readonly text: string }
   | { readonly kind: 'map' }
   | { readonly kind: 'check'; readonly target: string | undefined }
+  | { readonly kind: 'rotate'; readonly go: boolean; readonly force: boolean; readonly newSessionId?: string }
   | { readonly kind: 'list' }
   | { readonly kind: 'invalid'; readonly reason: string }
 
@@ -51,6 +52,18 @@ function parseStamp(rest: string): MemoryCommand {
   }
 }
 
+/** Parse `rotate [--go] [--new-session <id>] [--force]`. */
+function parseRotate(rest: string): MemoryCommand {
+  const tokens = rest.trim().split(/\s+/u).filter(token => token.length > 0)
+  const newSessionId = takeFlag(tokens, '--new-session')
+  return {
+    kind: 'rotate',
+    go: tokens.includes('--go'),
+    force: tokens.includes('--force'),
+    ...(newSessionId === undefined ? {} : { newSessionId }),
+  }
+}
+
 /** Parse only the grammar owned by `/memory`. */
 export function parseMemoryCommand(rawInput: string): MemoryCommand {
   const input = rawInput.trim()
@@ -76,6 +89,8 @@ export function parseMemoryCommand(rawInput: string): MemoryCommand {
       return { kind: 'map' }
     case 'check':
       return { kind: 'check', target: rest.length === 0 ? undefined : firstWord(rest) }
+    case 'rotate':
+      return parseRotate(rest)
     case 'list':
       return { kind: 'list' }
     default:

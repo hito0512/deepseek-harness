@@ -29,4 +29,28 @@ describe('renderSectionText', () => {
   it('uses a stable section name', () => {
     expect(SECTION_NAME).toBe('context:scene-memory')
   })
+
+  it('renders the domain fingerprint and §〇 freshness in the header', () => {
+    const text = renderSectionText({
+      domain: 'cmd',
+      next: ['补交接'],
+      blockers: [],
+      truncated: false,
+      fingerprint: 'abcdef123456',
+      handoffAgeMs: 3 * 60_000,
+    })
+    expect(text).toContain('域 cmd · 指纹 abcdef123456 · §〇 3 分钟前')
+  })
+
+  it('renders a takeover notice in place of a stale summary', () => {
+    const text = renderSectionText({
+      domain: 'cmd',
+      next: ['旧步骤'],
+      blockers: [],
+      truncated: false,
+      notice: '域 cmd 已被另一个会话接管，本会话的绑定已转移。',
+    })
+    expect(text).toContain('已被另一个会话接管')
+    expect(text).not.toContain('下一步')
+  })
 })

@@ -11,7 +11,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import { MIN_CORE_DUTIES } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import { CLAIM_OUTPUT_SCHEMA, MEMORY_POLICY, claimValue, setupDuties } from './internal.ts'
+import { CHECK_OUTPUT_SCHEMA, CLAIM_OUTPUT_SCHEMA, MEMORY_POLICY, checkValue, claimValue, setupDuties } from './internal.ts'
 
 export const name = 'tool-memory'
 export const inject = ['sceneMemory', 'tools', 'systemPrompt']
@@ -113,7 +113,7 @@ export function apply(ctx: Context): void {
         boundaries: args.boundaries ?? '边界待补',
         sessionId: agent.id,
       })
-      const use = await ctx.sceneMemory.useDomain(args.domain)
+      const use = await ctx.sceneMemory.useDomain(args.domain, agent.id)
       return {
         domain: args.domain,
         created: initialize.created,
@@ -125,4 +125,16 @@ export function apply(ctx: Context): void {
       }
     },
   })), 'tool-memory.memory_setup')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_check',
+    host: 'independent',
+    description: '核验当前会话的场景记忆绑定：返回绑定的域、域指纹、§〇 年龄与新鲜度判定，以及绑定表本会话行。认领后或怀疑串台时调用。',
+    parameters: {},
+    output: jsonOutput(CHECK_OUTPUT_SCHEMA),
+    async execute(_args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_check')
+      return checkValue(await ctx.sceneMemory.bindingStatus(agent.id))
+    },
+  })), 'tool-memory.memory_check')
 }

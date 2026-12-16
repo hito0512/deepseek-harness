@@ -122,4 +122,40 @@ export interface HandoffSummary {
   readonly next: readonly string[]
   readonly blockers: readonly string[]
   readonly truncated: boolean
+  /** 域指纹前 12 位，注入段据此展示绑定域的可核验身份。 */
+  readonly fingerprint?: string
+  /** 当前 §〇 的年龄（毫秒），注入段据此展示新鲜度。 */
+  readonly handoffAgeMs?: number
+  /** 被抢占会话首次读到的接管提示，读出后即清除。 */
+  readonly notice?: string
+}
+
+/** 绑定表中的一行：一个会话在某一时刻只持有一个域。 */
+export interface BindingRow {
+  readonly domain: string
+  readonly boundAt: string
+  /** 绑定时的域指纹（身份卡 sha256 前 12 位，无身份卡时为域名哈希）。 */
+  readonly fingerprint: string
+}
+
+/** 一个会话当前绑定的域与 §〇 新鲜度。 */
+export interface BindingStatus {
+  readonly bound: boolean
+  readonly domain?: string
+  readonly fingerprint?: string
+  readonly handoffAgeMs?: number
+  readonly stale: boolean
+  readonly row?: BindingRow
+}
+
+/** 换会话执行结果；失败时 reason 给出原因。 */
+export interface RotateResult {
+  readonly ok: boolean
+  readonly domain?: string
+  readonly from: string
+  readonly to: string
+  readonly handoffAgeMs?: number
+  readonly stale: boolean
+  readonly fingerprint?: string
+  readonly reason?: string
 }

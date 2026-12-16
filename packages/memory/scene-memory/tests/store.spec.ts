@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -150,16 +150,17 @@ describe('SceneMemoryStore.claimBySession', () => {
     expect(service.currentSummary()?.domain).toBe('cmd')
   })
 
-  it('returns the bound domain idempotently on a second claim', async () => {
+  it('returns the bound domain idempotently on a second claim by the same session', async () => {
     const service = store()
     await service.initialize('cmd')
     await service.stamp('cmd', identity())
 
     const first = await service.claimBySession('session-cmd')
     expect(first?.claimed).toBe(true)
-    const second = await service.claimBySession('other-session')
+    const second = await service.claimBySession('session-cmd')
     expect(second?.domain).toBe('cmd')
     expect(second?.claimed).toBe(false)
+    expect(await service.claimBySession('other-session')).toBeUndefined()
   })
 
   it('returns undefined when nothing is bound and no card matches', async () => {
@@ -359,5 +360,161 @@ describe('SceneMemoryStore handoff freshness', () => {
     const bound = await service.useDomain('cmd')
     expect(bound.stale).toBe(false)
     expect(bound.handoffAgeMs).toBeLessThan(HANDOFF_FRESH_WINDOW_MS)
+  })
+})
+
+describe('SceneMemoryStore 会话级绑定表', () => {
+  const tablePath = (): string => join(home, 'data', 'memory', '_shared', 'session-bindings.json')
+
+  it('bindSession 写表、bindingFor 读回，unbindSession 只删本会话行', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('b站')
+    await service.bindSession('s1', 'cmd')
+    await service.bindSession('s2', 'b站')
+
+    expect(await service.bindingFor('s1')).toBe('cmd')
+    expect(await service.bindingFor('s2')).toBe('b站')
+    const table = JSON.parse(await readFile(tablePath(), 'utf8')) as {
+      bindings: Record<string, { domain: string; fingerprint: string }>
+    }
+    expect(Object.keys(table.bindings).sort()).toEqual(['s1', 's2'])
+    expect(table.bindings.s1?.domain).toBe('cmd')
+    expect(table.bindings.s1?.fingerprint.length).toBe(12)
+
+    await service.unbindSession('s1')
+    expect(await service.bindingFor('s1')).toBeUndefined()
+    expect(await service.bindingFor('s2')).toBe('b站')
+    const after = JSON.parse(await readFile(tablePath(), 'utf8')) as { bindings: Record<string, unknown> }
+    expect(Object.keys(after.bindings)).toEqual(['s2'])
+  })
+
+  it('并发绑定不同域不丢行', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('b站')
+    await service.initialize('oa')
+    await Promise.all([
+      service.bindSession('s1', 'cmd'),
+      service.bindSession('s2', 'b站'),
+      service.bindSession('s3', 'oa'),
+    ])
+    expect(await service.bindingFor('s1')).toBe('cmd')
+    expect(await service.bindingFor('s2')).toBe('b站')
+    expect(await service.bindingFor('s3')).toBe('oa')
+  })
+
+  it('表缺失时从 current-domain 迁移，标记文件原样保留', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    const marker = join(home, 'state', 'scene-memory', 'current-domain')
+    await mkdir(join(home, 'state', 'scene-memory'), { recursive: true })
+    await writeFile(marker, 'cmd\n', 'utf8')
+    const before = await readFile(marker, 'utf8')
+
+    expect(await service.bindingFor('session-x')).toBe('cmd')
+    const table = JSON.parse(await readFile(tablePath(), 'utf8')) as {
+      bindings: Record<string, { domain: string }>
+    }
+    expect(table.bindings['session-x']?.domain).toBe('cmd')
+    expect(await readFile(marker, 'utf8')).toBe(before)
+  })
+
+  it('抢占同域旧会话：替换绑定行、旧会话一次性提示、身份卡回写并留审计', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.writeHandoff('cmd', handoffWith('接着干'))
+    await service.bindSession('old-session', 'cmd')
+    const before = await service.readIdentity('cmd')
+
+    const result = await service.bindSession('new-session', 'cmd')
+    expect(result.takeover).toBe(true)
+    expect(result.previousSessionId).toBe('old-session')
+    expect(await service.bindingFor('old-session')).toBeUndefined()
+    expect(await service.bindingFor('new-session')).toBe('cmd')
+
+    const first = service.summaryFor('old-session')
+    expect(first?.notice).toContain('接管')
+    expect(service.summaryFor('old-session')).toBeUndefined()
+
+    const after = await service.readIdentity('cmd')
+    expect(after?.sessionId).toBe('new-session')
+    expect(after?.fingerprint).not.toBe(before?.fingerprint)
+    const audit = await readFile(join(home, 'data', 'memory', '_audit', '写入日志.jsonl'), 'utf8')
+    expect(audit).toContain('claim-takeover')
+  })
+
+  it('身份卡匹配而绑定表落在别的会话手里时，claimBySession 接管', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.bindSession('holder', 'cmd')
+    await service.stamp('cmd', identity())
+
+    const claimed = await service.claimBySession('session-cmd')
+    expect(claimed?.claimed).toBe(true)
+    expect(claimed?.takeover).toBe(true)
+    expect(claimed?.previousSessionId).toBe('holder')
+    expect(claimed?.fingerprint?.length).toBe(12)
+    expect(claimed?.boundSession).toBe('session-cmd')
+  })
+
+  it('两个会话各自读到自己的摘要投影与指纹', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('b站')
+    await service.writeHandoff('cmd', handoffWith('写命令测试'))
+    await service.writeHandoff('b站', handoffWith('看视频'))
+    await service.bindSession('s1', 'cmd')
+    await service.bindSession('s2', 'b站')
+
+    const a = await service.refreshSummaryFor('s1')
+    const b = await service.refreshSummaryFor('s2')
+    expect(a?.domain).toBe('cmd')
+    expect(a?.next).toEqual(['写命令测试'])
+    expect(a?.fingerprint?.length).toBe(12)
+    expect(a?.handoffAgeMs).toBeLessThan(HANDOFF_FRESH_WINDOW_MS)
+    expect(b?.domain).toBe('b站')
+    expect(b?.next).toEqual(['看视频'])
+  })
+})
+
+describe('SceneMemoryStore 换会话', () => {
+  it('迁移绑定行并回写身份卡的会话 id', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.bindSession('old', 'cmd')
+
+    const rotated = await service.rotateSession('old', 'new', false)
+    expect(rotated.ok).toBe(true)
+    expect(rotated.domain).toBe('cmd')
+    expect(rotated.fingerprint?.length).toBe(12)
+    expect(await service.bindingFor('old')).toBeUndefined()
+    expect(await service.bindingFor('new')).toBe('cmd')
+    expect((await service.readIdentity('cmd'))?.sessionId).toBe('new')
+    const audit = await readFile(join(home, 'data', 'memory', '_audit', '写入日志.jsonl'), 'utf8')
+    expect(audit).toContain('rotate')
+  })
+
+  it('§〇 过新鲜窗时拒绝，force 放行', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.writeHandoff('cmd', handoffWith('旧交接'))
+    const handoffPath = join(service.domainRoot('cmd'), 'handoff.json')
+    const old = new Date(Date.now() - HANDOFF_FRESH_WINDOW_MS - 60_000)
+    await utimes(handoffPath, old, old)
+    await service.bindSession('old', 'cmd')
+
+    const refused = await service.rotateSession('old', 'new', false)
+    expect(refused.ok).toBe(false)
+    expect(refused.reason).toContain('新鲜窗口')
+    expect(await service.bindingFor('old')).toBe('cmd')
+
+    const forced = await service.rotateSession('old', 'new', true)
+    expect(forced.ok).toBe(true)
+    expect(await service.bindingFor('new')).toBe('cmd')
   })
 })

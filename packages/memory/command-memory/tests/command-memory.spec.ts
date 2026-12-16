@@ -55,6 +55,16 @@ describe('parseMemoryCommand', () => {
     expect(parseMemoryCommand('check')).toEqual({ kind: 'check', target: undefined })
   })
 
+  it('parses rotate with dry-run defaults and explicit flags', () => {
+    expect(parseMemoryCommand('rotate')).toEqual({ kind: 'rotate', go: false, force: false })
+    expect(parseMemoryCommand('rotate --go --new-session session-2 --force')).toEqual({
+      kind: 'rotate',
+      go: true,
+      force: true,
+      newSessionId: 'session-2',
+    })
+  })
+
   it('parses list and rejects unknown subcommands', () => {
     expect(parseMemoryCommand('list')).toEqual({ kind: 'list' })
     expect(parseMemoryCommand('删除 cmd')).toMatchObject({ kind: 'invalid' })

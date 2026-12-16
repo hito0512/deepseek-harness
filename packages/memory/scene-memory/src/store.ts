@@ -24,6 +24,8 @@ import {
   validateWriteBack,
 } from './handoff.ts'
 import type {
+  BindingRow,
+  BindingStatus,
   CheckFinding,
   CheckReport,
   Decision,
@@ -34,6 +36,7 @@ import type {
   Identity,
   IndexEntry,
   IndexState,
+  RotateResult,
 } from './types.ts'
 import {
   HANDOFF_FILE_MAX_BYTES,
@@ -58,6 +61,7 @@ const SHARED = {
   dir: '_shared',
   notices: '跨场景通知.md',
   exceptions: '例外.json',
+  bindings: 'session-bindings.json',
 } as const
 
 const AUDIT_DIR = '_audit'
@@ -104,6 +108,12 @@ export interface UseResult {
   readonly domain: string
   readonly handoffAgeMs: number | undefined
   readonly stale: boolean
+  /** 绑定时记录的域指纹前 12 位。 */
+  readonly fingerprint?: string
+  /** true 表示这次绑定从另一个会话手里接管了域。 */
+  readonly takeover?: boolean
+  /** 被接管的旧会话 id，仅 takeover 时给出。 */
+  readonly previousSessionId?: string
 }
 
 /** Result of claiming a domain by the current session id. */
@@ -114,6 +124,14 @@ export interface ClaimResult {
   readonly stale: boolean
   /** true when this call performed the binding; false when the domain was already bound. */
   readonly claimed: boolean
+  /** 域指纹前 12 位，供验证闭环复述。 */
+  readonly fingerprint?: string
+  /** 本次完成绑定的会话 id。 */
+  readonly boundSession?: string
+  /** true 表示本次从另一个会话手里接管了域。 */
+  readonly takeover?: boolean
+  /** 被接管的旧会话 id，仅 takeover 时给出。 */
+  readonly previousSessionId?: string
 }
 
 /** One row of the aggregate identity index. */
@@ -146,6 +164,25 @@ async function atomicWrite(path: string, content: string): Promise<void> {
 /** Whether a parsed JSON value is a plain object record. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 解析绑定表；无效行跳过，坏文件按空表处理。 */
+function parseBindings(raw: string): Map<string, BindingRow> {
+  const rows = new Map<string, BindingRow>()
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    return rows
+  }
+  if (!isRecord(value) || !isRecord(value.bindings)) return rows
+  for (const [sessionId, entry] of Object.entries(value.bindings)) {
+    if (sessionId.length === 0 || !isRecord(entry)) continue
+    if (typeof entry.domain !== 'string' || !isDomainId(entry.domain)) continue
+    if (typeof entry.boundAt !== 'string' || typeof entry.fingerprint !== 'string') continue
+    rows.set(sessionId, { domain: entry.domain, boundAt: entry.boundAt, fingerprint: entry.fingerprint })
+  }
+  return rows
 }
 
 /** Whether serialized handoff text equals the empty template. */
@@ -249,12 +286,20 @@ function parseHandoff(raw: string, path: string): Handoff {
  * their handoffs, appended decisions, identity cards, indexes, and archives.
  */
 export class SceneMemoryStore extends Service {
-  /** Synchronous projection of the current §〇 summary, refreshed on write paths. */
-  private summaryCache: HandoffSummary | undefined
+  /** 按会话隔离的 §〇 摘要缓存；唯一写入者是 refreshSummaryFor。 */
+  private readonly summaryBySession = new Map<string, HandoffSummary>()
+
+  /** 被抢占会话的一次性接管提示，读出即清除。 */
+  private readonly takeoverNotices = new Map<string, string>()
+
+  /** 绑定表读-改-写的串行链；失败不污染后续操作。 */
+  private bindingsQueue: Promise<void> = Promise.resolve()
+
+  /** 进程主会话：单会话进程的首次认领者，或 useDomain 绑域身份卡声明的会话。 */
+  private primarySessionId = 'process-main'
 
   constructor(ctx: Context) {
     super(ctx, 'sceneMemory')
-    this.summaryCache = undefined
   }
 
   /** Absolute root for one domain's directory. */
@@ -301,6 +346,79 @@ export class SceneMemoryStore extends Service {
   /** Shared-layer root, holding the notice board and the exception list. */
   private sharedRoot(): string {
     return dshPath('data', 'memory', SHARED.dir)
+  }
+
+  /** 绑定表路径，位于控制层，任何域之外。 */
+  private bindingsPath(): string {
+    return join(this.sharedRoot(), SHARED.bindings)
+  }
+
+  /** 串行执行绑定表的读-改-写；单次失败不污染后续操作。 */
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.bindingsQueue.then(task, task)
+    this.bindingsQueue = result.then(() => undefined, () => undefined)
+    return result
+  }
+
+  /** 只读绑定表；表不存在返回 undefined，不触发迁移。 */
+  private async readBindingsOnly(): Promise<Map<string, BindingRow> | undefined> {
+    const raw = await readIfPresent(this.bindingsPath())
+    return raw === undefined ? undefined : parseBindings(raw)
+  }
+
+  /**
+   * 读绑定表。表不存在而 current-domain 存在时，把该域复制为当前会话的行；
+   * current-domain 原样保留，此后绑定表为唯一真相源。
+   */
+  private async loadBindings(sessionId: string): Promise<Map<string, BindingRow>> {
+    const existing = await this.readBindingsOnly()
+    if (existing !== undefined) return existing
+    const legacy = await this.currentDomain()
+    const rows = new Map<string, BindingRow>()
+    if (legacy === undefined) return rows
+    const row: BindingRow = {
+      domain: legacy,
+      boundAt: new Date().toISOString(),
+      fingerprint: await this.domainFingerprint(legacy),
+    }
+    rows.set(sessionId, row)
+    await this.persistBindings(rows)
+    return rows
+  }
+
+  /** 整表覆盖写，调用方须在 enqueue 内完成读-改-写。 */
+  private async persistBindings(rows: Map<string, BindingRow>): Promise<void> {
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.bindingsPath(), `${JSON.stringify({ bindings: Object.fromEntries(rows) }, null, 2)}\n`)
+  }
+
+  /** 域指纹：身份卡 sha256 前 12 位，无身份卡时对域名取 sha256 前 12 位。 */
+  private async domainFingerprint(domain: string): Promise<string> {
+    const identity = await this.readIdentity(domain).catch(() => undefined)
+    if (identity !== undefined && identity.fingerprint.length > 0) return identity.fingerprint.slice(0, 12)
+    return createHash('sha256').update(domain, 'utf8').digest('hex').slice(0, 12)
+  }
+
+  /** 域的 §〇 变化后，刷新所有持有该域的会话摘要。 */
+  private async refreshSessionsBoundTo(domain: string): Promise<void> {
+    for (const [sessionId, row] of await this.bindings()) {
+      if (row.domain === domain) await this.refreshSummaryFor(sessionId)
+    }
+  }
+
+  /** 把域身份卡改绑到新会话并回写，使卡上的 sessionId 与绑定表一致。 */
+  private async retargetIdentity(domain: string, sessionId: string): Promise<void> {
+    const identity = await this.readIdentity(domain).catch(() => undefined)
+    if (identity === undefined || identity.sessionId === sessionId) return
+    const input: Omit<Identity, 'fingerprint'> = {
+      id: identity.id,
+      title: identity.title,
+      duties: [...identity.duties],
+      boundaries: identity.boundaries,
+      sessionId,
+      ...(identity.cardPath === undefined ? {} : { cardPath: identity.cardPath }),
+    }
+    await this.persistIdentity(domain, await this.buildIdentity(input))
   }
 
   /** Append one line to the write audit log. Audit failures never block the write itself. */
@@ -383,7 +501,7 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(handoffPath, `${JSON.stringify(stamped, null, 2)}\n`)
     await atomicWrite(join(root, FILES.handoffView), renderHandoff(stamped, overview))
     await this.appendAudit('handoff', domain, { snapshot: snapshot ?? '' })
-    if (await this.currentDomain() === domain) this.summaryCache = summarizeHandoff(domain, stamped, INJECTION_MAX_BYTES)
+    await this.refreshSessionsBoundTo(domain)
     return { domain, snapshot, handoff: stamped }
   }
 
@@ -423,14 +541,8 @@ export class SceneMemoryStore extends Service {
     return decision
   }
 
-  /**
-   * Regenerate identity.json with fresh fingerprints. When `cardPath` points
-   * at an existing navigation card, its content hash is stamped so a later
-   * card edit makes the identity stale and `check` reports it.
-   */
-  async stamp(domain: string, input: Omit<Identity, 'fingerprint'>): Promise<Identity> {
-    await this.assertWritable(domain)
-    const root = this.domainRoot(domain)
+  /** 生成带指纹的身份卡，不写盘。 */
+  private async buildIdentity(input: Omit<Identity, 'fingerprint'>): Promise<Identity> {
     let cardFingerprint: string | undefined
     if (input.cardPath !== undefined && input.cardPath.length > 0) {
       const card = await readIfPresent(input.cardPath)
@@ -439,13 +551,27 @@ export class SceneMemoryStore extends Service {
       }
       cardFingerprint = createHash('sha256').update(card, 'utf8').digest('hex')
     }
-    const identity: Identity = {
+    return {
       ...input,
       ...(cardFingerprint === undefined ? {} : { cardFingerprint }),
       fingerprint: identityFingerprint(input),
     }
-    await atomicWrite(join(root, FILES.identity), `${JSON.stringify(identity, null, 2)}\n`)
+  }
+
+  /** 回写身份卡并记一条审计，绑定转移时复用。 */
+  private async persistIdentity(domain: string, identity: Identity): Promise<void> {
+    await atomicWrite(join(this.domainRoot(domain), FILES.identity), `${JSON.stringify(identity, null, 2)}\n`)
     await this.appendAudit('stamp', domain, { fingerprint: identity.fingerprint.slice(0, 12) })
+  }
+
+  /**
+   * 重新生成身份卡与指纹。cardPath 指向现有定位卡时把卡内容哈希一并盖章，
+   * 之后改动定位卡会让 check 报 CARD_STALE。
+   */
+  async stamp(domain: string, input: Omit<Identity, 'fingerprint'>): Promise<Identity> {
+    await this.assertWritable(domain)
+    const identity = await this.buildIdentity(input)
+    await this.persistIdentity(domain, identity)
     return identity
   }
 
@@ -611,20 +737,21 @@ export class SceneMemoryStore extends Service {
   }
 
   /**
-   * Bind the current domain for this harness process and persist the marker.
-   * Returns the age of the domain's §〇; a stale handoff means the domain was
-   * left without a fresh handover and the caller should say so.
+   * 兼容入口：把域绑定到进程主会话，并原样维护旧的 current-domain 标记。
+   * 主会话取域身份卡声明的会话 id；单会话进程即该会话。
    */
-  async useDomain(domain: string): Promise<UseResult> {
+  async useDomain(domain: string, sessionId?: string): Promise<UseResult> {
     this.domainRoot(domain)
     const handoffRaw = await readIfPresent(join(this.domainRoot(domain), FILES.handoff))
     if (handoffRaw === undefined) throw new SceneMemoryError('DOMAIN_MISSING', `domain not initialized: ${domain}`)
+    const identity = await this.readIdentity(domain).catch(() => undefined)
+    const target = sessionId
+      ?? (identity?.sessionId !== undefined && identity.sessionId.length > 0 ? identity.sessionId : this.primarySessionId)
+    if (this.primarySessionId === 'process-main') this.primarySessionId = target
+    const result = await this.bindSession(target, domain)
     await mkdir(this.controlRoot(), { recursive: true })
     await atomicWrite(join(this.controlRoot(), 'current-domain'), `${domain}\n`)
-    const bound = await this.readHandoff(domain)
-    this.summaryCache = summarizeHandoff(domain, bound, INJECTION_MAX_BYTES)
-    const age = await this.handoffAge(domain)
-    return { domain, handoffAgeMs: age, stale: age !== undefined && age > HANDOFF_FRESH_WINDOW_MS }
+    return result
   }
 
   /** Age in milliseconds of the domain's current §〇 file, or undefined when absent. */
@@ -634,32 +761,42 @@ export class SceneMemoryStore extends Service {
   }
 
   /**
-   * Claim a domain for the caller's session without a shell command: the
-   * identity card stamped with this session id wins, and the domain is bound
-   * as by `useDomain`. An already-bound process returns its domain unchanged.
-   * Returns undefined when nothing is bound and no identity card matches, so
-   * the caller can offer the domain list instead of guessing.
+   * 会话开场认领：绑定表命中则幂等返回；否则找身份卡盖着本会话 id 的域，
+   * 抢占其绑定（旧会话留一次性提示）、重盖身份卡并审计。全未命中返回 undefined。
    */
   async claimBySession(sessionId: string): Promise<ClaimResult | undefined> {
-    const current = await this.currentDomain()
-    if (current !== undefined) {
-      const use = await this.useDomain(current)
-      return {
-        domain: current,
-        identity: await this.readIdentity(current).catch(() => undefined),
-        handoff: await this.readHandoff(current),
-        stale: use.stale,
-        claimed: false,
-      }
-    }
+    if (this.primarySessionId === 'process-main') this.primarySessionId = sessionId
+    const bound = await this.bindingFor(sessionId)
+    if (bound !== undefined) return await this.claimResult(sessionId, bound, false)
+
     for (const domain of await this.domains()) {
       const identity = await this.readIdentity(domain).catch(() => undefined)
       if (identity?.sessionId !== sessionId) continue
-      const use = await this.useDomain(domain)
+      const use = await this.bindSession(sessionId, domain)
+      await this.retargetIdentity(domain, sessionId)
       await this.appendAudit('claim', domain, { sessionId })
-      return { domain, identity, handoff: await this.readHandoff(domain), stale: use.stale, claimed: true }
+      const result = await this.claimResult(sessionId, domain, true)
+      return {
+        ...result,
+        stale: use.stale,
+        ...(use.takeover === true ? { takeover: true, previousSessionId: use.previousSessionId } : {}),
+      }
     }
     return undefined
+  }
+
+  /** 拼出认领返回体，把绑定表指纹与会话 id 一并透出。 */
+  private async claimResult(sessionId: string, domain: string, claimed: boolean): Promise<ClaimResult> {
+    const row = (await this.bindings(sessionId)).get(sessionId)
+    const age = await this.handoffAge(domain)
+    return {
+      domain,
+      identity: await this.readIdentity(domain).catch(() => undefined),
+      handoff: await this.readHandoff(domain),
+      stale: age !== undefined && age > HANDOFF_FRESH_WINDOW_MS,
+      claimed,
+      ...(row === undefined ? {} : { fingerprint: row.fingerprint, boundSession: sessionId }),
+    }
   }
 
   /** Read the shared exception list; entries are data, never scattered in code. */
@@ -752,31 +889,179 @@ export class SceneMemoryStore extends Service {
     return domain === undefined || domain.length === 0 ? undefined : domain
   }
 
-  /** Synchronously readable §〇 summary for the injection layer. */
+  /** 从进程主会话的同步投影读取摘要，保留旧调用方。 */
   currentSummary(): HandoffSummary | undefined {
-    return this.summaryCache
+    return this.summaryFor(this.primarySessionId)
+  }
+
+  /** 刷新进程主会话的摘要投影。 */
+  async refreshSummary(): Promise<HandoffSummary | undefined> {
+    return this.refreshSummaryFor(this.primarySessionId)
+  }
+
+  /** 可等待的摘要读取：返回刷新后的投影。 */
+  async summary(): Promise<HandoffSummary | undefined> {
+    return this.refreshSummaryFor(this.primarySessionId)
   }
 
   /**
-   * Recompute the summary projection from disk. Call once at plugin start so a
-   * domain bound in an earlier process is visible before the first write path.
+   * 按会话同步读取摘要。被抢占会话首次读到一次性接管提示；
+   * 缓存未命中时返回 undefined 并触发一次回填，正确生效由绑定时的显式刷新保证。
    */
-  async refreshSummary(): Promise<HandoffSummary | undefined> {
-    const domain = await this.currentDomain()
+  summaryFor(sessionId: string): HandoffSummary | undefined {
+    const notice = this.takeoverNotices.get(sessionId)
+    if (notice !== undefined) {
+      this.takeoverNotices.delete(sessionId)
+      return {
+        domain: notice,
+        next: [],
+        blockers: [],
+        truncated: false,
+        notice: `域 ${notice} 已被另一个会话接管，本会话的绑定已转移。`,
+      }
+    }
+    const cached = this.summaryBySession.get(sessionId)
+    if (cached === undefined) void this.refreshSummaryFor(sessionId).catch(() => undefined)
+    return cached
+  }
+
+  /** 从磁盘重算某会话的摘要投影；绑定域不存在时清掉该会话缓存。 */
+  async refreshSummaryFor(sessionId: string): Promise<HandoffSummary | undefined> {
+    const domain = await this.bindingFor(sessionId)
     if (domain === undefined) {
-      this.summaryCache = undefined
+      this.summaryBySession.delete(sessionId)
       return undefined
     }
     const handoff = await this.readHandoff(domain).catch(() => undefined)
-    this.summaryCache = handoff === undefined
-      ? undefined
-      : summarizeHandoff(domain, handoff, INJECTION_MAX_BYTES)
-    return this.summaryCache
+    if (handoff === undefined) {
+      this.summaryBySession.delete(sessionId)
+      return undefined
+    }
+    const age = await this.handoffAge(domain)
+    const row = (await this.bindings(sessionId)).get(sessionId)
+    const summary: HandoffSummary = {
+      ...summarizeHandoff(domain, handoff, INJECTION_MAX_BYTES),
+      ...(row === undefined ? {} : { fingerprint: row.fingerprint }),
+      ...(age === undefined ? {} : { handoffAgeMs: age }),
+    }
+    this.summaryBySession.set(sessionId, summary)
+    return summary
   }
 
-  /** Short §〇 summary for callers that can await; returns the refreshed projection. */
-  async summary(): Promise<HandoffSummary | undefined> {
-    return this.refreshSummary()
+  /** 读取整张绑定表；首次读取时按 current-domain 迁移到指定会话。 */
+  async bindings(sessionId?: string): Promise<Map<string, BindingRow>> {
+    return this.enqueue(() => this.loadBindings(sessionId ?? this.primarySessionId))
+  }
+
+  /** 查询某个会话当前绑定的域名。 */
+  async bindingFor(sessionId: string): Promise<string | undefined> {
+    return (await this.bindings(sessionId)).get(sessionId)?.domain
+  }
+
+  /**
+   * 把域绑定到会话。绑定表是唯一真相：同域的旧持有者行被替换，旧会话留一次性
+   * 接管提示，随后重盖身份卡、刷新本会话摘要并记审计。
+   */
+  async bindSession(sessionId: string, domain: string): Promise<UseResult> {
+    this.domainRoot(domain)
+    const handoffRaw = await readIfPresent(join(this.domainRoot(domain), FILES.handoff))
+    if (handoffRaw === undefined) throw new SceneMemoryError('DOMAIN_MISSING', `domain not initialized: ${domain}`)
+    const fingerprint = await this.domainFingerprint(domain)
+    let takenOver: string | undefined
+
+    await this.enqueue(async () => {
+      const rows = await this.loadBindings(sessionId)
+      for (const [holder, row] of rows) {
+        if (holder === sessionId || row.domain !== domain) continue
+        takenOver = holder
+        this.takeoverNotices.set(holder, domain)
+        this.summaryBySession.delete(holder)
+        rows.delete(holder)
+        break
+      }
+      rows.set(sessionId, { domain, boundAt: new Date().toISOString(), fingerprint })
+      await this.persistBindings(rows)
+    })
+
+    await this.retargetIdentity(domain, sessionId)
+    await this.refreshSummaryFor(sessionId)
+    const age = await this.handoffAge(domain)
+    if (takenOver === undefined) {
+      await this.appendAudit('bind', domain, { sessionId, fingerprint })
+    } else {
+      await this.appendAudit('claim-takeover', domain, { sessionId, previous: takenOver, fingerprint })
+    }
+    return {
+      domain,
+      handoffAgeMs: age,
+      stale: age !== undefined && age > HANDOFF_FRESH_WINDOW_MS,
+      fingerprint,
+      ...(takenOver === undefined ? {} : { takeover: true, previousSessionId: takenOver }),
+    }
+  }
+
+  /** 只删本会话的绑定行，不触及任何域内数据。 */
+  async unbindSession(sessionId: string): Promise<void> {
+    await this.enqueue(async () => {
+      const rows = await this.readBindingsOnly()
+      if (rows === undefined || !rows.delete(sessionId)) return
+      await this.persistBindings(rows)
+    })
+    this.summaryBySession.delete(sessionId)
+    this.takeoverNotices.delete(sessionId)
+  }
+
+  /** 一个会话的绑定与 §〇 新鲜度，供验证工具与命令复用。 */
+  async bindingStatus(sessionId: string): Promise<BindingStatus> {
+    const row = (await this.bindings(sessionId)).get(sessionId)
+    if (row === undefined) return { bound: false, stale: false }
+    const age = await this.handoffAge(row.domain)
+    return {
+      bound: true,
+      domain: row.domain,
+      fingerprint: row.fingerprint,
+      ...(age === undefined ? {} : { handoffAgeMs: age }),
+      stale: age !== undefined && age > HANDOFF_FRESH_WINDOW_MS,
+      row,
+    }
+  }
+
+  /** 换会话：新鲜度闸 → 绑表迁移 → 身份卡回写 → 摘要刷新 → 审计；失败时返回原因。 */
+  async rotateSession(sessionId: string, newSessionId: string, force: boolean): Promise<RotateResult> {
+    const row = (await this.bindings(sessionId)).get(sessionId)
+    if (row === undefined) {
+      return { ok: false, from: sessionId, to: newSessionId, stale: false, reason: '当前会话没有绑定记忆域' }
+    }
+    const age = await this.handoffAge(row.domain)
+    const stale = age !== undefined && age > HANDOFF_FRESH_WINDOW_MS
+    if (stale && !force) {
+      return {
+        ok: false, domain: row.domain, from: sessionId, to: newSessionId,
+        handoffAgeMs: age, stale, reason: '§〇 已过新鲜窗口，先补交接或加 --force',
+      }
+    }
+
+    let fingerprint = row.fingerprint
+    await this.enqueue(async () => {
+      const rows = await this.loadBindings(sessionId)
+      const current = rows.get(sessionId)
+      if (current === undefined) return
+      rows.delete(sessionId)
+      fingerprint = await this.domainFingerprint(current.domain)
+      rows.set(newSessionId, { ...current, fingerprint })
+      await this.persistBindings(rows)
+    })
+    await this.retargetIdentity(row.domain, newSessionId)
+    await this.refreshSummaryFor(newSessionId)
+    this.summaryBySession.delete(sessionId)
+    this.takeoverNotices.delete(sessionId)
+    if (this.primarySessionId === sessionId) this.primarySessionId = newSessionId
+    await this.appendAudit('rotate', row.domain, { sessionId, newSessionId, fingerprint })
+    return {
+      ok: true, domain: row.domain, from: sessionId, to: newSessionId,
+      ...(age === undefined ? {} : { handoffAgeMs: age }),
+      stale, fingerprint,
+    }
   }
 }
 
