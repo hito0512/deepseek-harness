@@ -118,6 +118,8 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'webai/login': 'owner-only',
   'webai/loginState': 'owner-only', // owner opens the web AI sign-in window; the served page never reads it
   'webai/sites': 'owner-only', // owner web AI site list; the served page never reads it
+  'memory/scenes': 'owner-only', // owner scene-memory binding states; a reader never sees the binding table
+  'memory/notices': 'owner-only', // owner cross-scene notice board
   'commands/execute': 'owner-only', // owner executes a slash command
   'job/kill': 'owner-only', // owner background jobs
   'session/create': 'owner-only', // owner creates a Session
