@@ -290,6 +290,8 @@
     { "path": "./packages/webai/webai-core" },
     { "path": "./packages/webai/webai-sites" },
     { "path": "./packages/webai/webai-tools" },
+    { "path": "./packages/webai/webai-remote" },
+    { "path": "./packages/client/ui-webai" },
     { "path": "./packages/feedback/command-feedback" },
     { "path": "./packages/schedule/schedule" },
     { "path": "./packages/schedule/tool-schedule" },

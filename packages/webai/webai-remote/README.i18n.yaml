@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/webai/webai-remote/README.md
+/:
+  en: e3ce98adee9d032f
+  zh: ac6e74b90250ccbb
+/deepseek-ai-dsh-webai-remote:
+  en: df30374b20a1c96f
+  zh: f2776ac4dd155f76
+/deepseek-ai-dsh-webai-remote/summary:
+  en: 353da778f65aaa20
+  zh: 0fbdf7b30501c903
+/deepseek-ai-dsh-webai-remote/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-webai-remote/use-this-package:
+  en: 7ff181138a6af8f0
+  zh: 27b8b810fe914a5d
+/deepseek-ai-dsh-webai-remote/use-this-package/rpc-surface:
+  en: 96e68884353784db
+  zh: 6db9effc55ced708
+/deepseek-ai-dsh-webai-remote/use-this-package/compose-it:
+  en: 0343ab4bafb475ee
+  zh: 8482363de223cb32
+/deepseek-ai-dsh-webai-remote/understand-the-implementation:
+  en: 9fb78f603750b6d5
+  zh: 37cbf3055cba4ecf
+/deepseek-ai-dsh-webai-remote/understand-the-implementation/design:
+  en: 40bca2904cd2616e
+  zh: 84c93a725abbb2f1
+/deepseek-ai-dsh-webai-remote/understand-the-implementation/source-map:
+  en: cb00bf7ed65f353e
+  zh: cc9ee5c4e7211316
+/deepseek-ai-dsh-webai-remote/further-exploration:
+  en: 1de154642dfb1fa0
+  zh: f5b57292034bfae8
+/deepseek-ai-dsh-webai-remote/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-webai-remote/model-experience/web-sign-in-entry:
+  en: 7014ecb0729d889e
+  zh: 93da16e2c92e5453
+/deepseek-ai-dsh-webai-remote/model-experience/web-sign-in-entry/what-the-model-sees:
+  en: 45e9153c9a176cd5
+  zh: cade96f53c269765
+/deepseek-ai-dsh-webai-remote/model-experience/web-sign-in-entry/token-effect:
+  en: 13fb7a394b050074
+  zh: e69eff05e5c5ab38
+/deepseek-ai-dsh-webai-remote/model-experience/web-sign-in-entry/kv-cache-effect:
+  en: 026564e825160108
+  zh: f7b0da6fbb7ee9b7
+/deepseek-ai-dsh-webai-remote/known-limitations-and-deferred-work:
+  en: 200b6259c0e42aec
+  zh: 565c370d68fa8c24
+/deepseek-ai-dsh-webai-remote/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

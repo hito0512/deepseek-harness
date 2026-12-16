@@ -15,6 +15,7 @@ import z from '@deepseek-ai/schemastery'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-webai-core'
 import { stripFence, resolveTextOut } from '@deepseek-ai/dsh-webai-core/src/text.ts'
+import { PREVIEW_CHARS, TOOL_TIMEOUT_HEADROOM_MS } from './constants.ts'
 import type { SiteDescriptor } from '@deepseek-ai/dsh-webai-core/src/types.ts'
 
 /** Cordis plugin name used by loader diagnostics. */
@@ -22,12 +23,6 @@ export const name = 'webai-tools'
 
 /** Services required: the bridge, the tool registry, and the registered sites marker. */
 export const inject = ['webai', 'tools', 'webaiSites']
-
-/** How many answer characters the tool result carries; the full text goes to the file. */
-export const PREVIEW_CHARS = 600
-
-/** Headroom over a site's hard timeout that the tool budget adds. */
-export const TOOL_TIMEOUT_HEADROOM_MS = 30_000
 
 /** Plugin config: restrict per-site ask tools to a whitelist (absent = every registered site). */
 export interface Config {

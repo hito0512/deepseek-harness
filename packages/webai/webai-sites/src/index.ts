@@ -7,11 +7,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-webai-core'
-import { chatglm } from './chatglm.ts'
-import { deepseek } from './deepseek.ts'
-import { doubao } from './doubao.ts'
-import { kimi } from './kimi.ts'
-import { tongyi } from './tongyi.ts'
+import { BUILTIN_SITES } from './builtin.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -25,9 +21,6 @@ export const name = 'webai-sites'
 
 /** Services required to register descriptors. */
 export const inject = ['webai']
-
-/** Every built-in site, in registration order. */
-export const BUILTIN_SITES = [deepseek, doubao, tongyi, chatglm, kimi]
 
 /**
  * Register every built-in site descriptor on the bridge service, then mark the

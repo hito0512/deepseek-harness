@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web-AI-Anmelde-RPC",
+    "description": "Host-RPC für das Web-Modellmenü: registrierte Standorte auflisten und das Anmeldefenster öffnen; der Browserablauf bleibt in webai-core."
+  }
+}

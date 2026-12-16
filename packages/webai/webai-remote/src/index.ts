@@ -1,0 +1,63 @@
+/**
+ * Host RPC over the web AI bridge: enumerate registered sites and open the
+ * headed login window from the Web model menu. The browser flow itself stays in
+ * `dsh-webai-core`; this service only exposes the two UI operations.
+ * @module @deepseek-ai/dsh-webai-remote
+ */
+
+import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type {} from '@deepseek-ai/dsh-webai-core'
+import type { WebAiLoginResult, WebAiSiteView } from './types.ts'
+
+export type * from './types.ts'
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    /** Host RPC surface of the web AI bridge. */
+    webaiRemote: WebAiRemoteService
+  }
+}
+
+/** Host service behind `ctx.remote.webai`. */
+export class WebAiRemoteService extends TypertRemoteService {
+  /** The bridge service owns all browser state. */
+  static inject = ['webai']
+
+  /**
+   * @param ctx - Host Context carrying `ctx.webai`.
+   */
+  constructor(ctx: import('@deepseek-ai/cordis').Context) {
+    super(ctx, 'webaiRemote', { namespace: 'webai' })
+  }
+
+  /**
+   * Registered sites for the model menu, in registration order.
+   * @returns site id, display name, and specialty description; no browser state.
+   */
+  @Remote
+  sites(): WebAiSiteView[] {
+    return this.ctx.webai.siteIds().map((id) => {
+      const site = this.ctx.webai.site(id)
+      return { id: site.id, name: site.name, description: site.description }
+    })
+  }
+
+  /**
+   * Open the site's headed login window. Scan-code and captcha are completed by
+   * the human in that window; the returned promise settles when the descriptor's
+   * logged-in predicate passes or the configured login timeout expires.
+   * @param siteId - id from `sites()`.
+   * @returns whether login completed, elapsed time, and an error message on failure.
+   */
+  @Remote
+  async login(siteId: string): Promise<WebAiLoginResult> {
+    try {
+      const { ok, elapsedMs } = await this.ctx.webai.login(siteId)
+      return { ok, elapsedMs, error: ok ? '' : '登录等待超时；请在打开的窗口里完成后重试' }
+    } catch (error) {
+      return { ok: false, elapsedMs: 0, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+}
+
+export default WebAiRemoteService

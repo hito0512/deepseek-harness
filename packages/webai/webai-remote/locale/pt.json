@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "RPC de login de IA Web",
+    "description": "RPC do Host para o menu de modelos: lista sites registrados e abre a janela de login; o fluxo do navegador permanece no webai-core."
+  }
+}

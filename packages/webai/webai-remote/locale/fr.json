@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "RPC de connexion IA Web",
+    "description": "RPC Host pour le menu des modèles : liste les sites enregistrés et ouvre la fenêtre de connexion ; le flux navigateur reste dans webai-core."
+  }
+}

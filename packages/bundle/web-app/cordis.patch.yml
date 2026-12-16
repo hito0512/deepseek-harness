@@ -539,6 +539,10 @@
     - id: ui-model-selection
       name: '@deepseek-ai/dsh-client-ui-model-selection'
 
+    # 模型菜单里的网页版 AI 登录入口：列出站点、打开有头登录窗口。
+    - id: ui-webai
+      name: '@deepseek-ai/dsh-client-ui-webai'
+
     - id: ui-permission
       name: '@deepseek-ai/dsh-client-ui-permission-presets'
 

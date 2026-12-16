@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-webai/README.md
+/:
+  en: c7676211831b8d1a
+  zh: 91f9de76da18b683
+/deepseek-ai-dsh-client-ui-webai:
+  en: 7ef34dd34e4a0f0a
+  zh: cc2163b66d0bf162
+/deepseek-ai-dsh-client-ui-webai/summary:
+  en: e16affcafbf87689
+  zh: 1036f5f989f5d48c
+/deepseek-ai-dsh-client-ui-webai/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-client-ui-webai/use-this-package:
+  en: 5152b66b0e3f557e
+  zh: 1d21fd6cd7ab92a6
+/deepseek-ai-dsh-client-ui-webai/use-this-package/model-menu-entry:
+  en: 23429835fa4c1be9
+  zh: aa1a63bcc0f0b75d
+/deepseek-ai-dsh-client-ui-webai/use-this-package/compose-it:
+  en: 43510f66ced7b05c
+  zh: 9c850a1064704cbe
+/deepseek-ai-dsh-client-ui-webai/understand-the-implementation:
+  en: 06d54499b69419d4
+  zh: 156d6c38f1f40b39
+/deepseek-ai-dsh-client-ui-webai/understand-the-implementation/design:
+  en: 0d00c63b8bc0e0b3
+  zh: 4e0f1ec345c4c6c3
+/deepseek-ai-dsh-client-ui-webai/understand-the-implementation/source-map:
+  en: a19c07b35d15c109
+  zh: 77aa6c919f119a50
+/deepseek-ai-dsh-client-ui-webai/further-exploration:
+  en: aa6ec6d722970351
+  zh: bc1ab5dd35b78d16
+/deepseek-ai-dsh-client-ui-webai/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-client-ui-webai/model-experience/web-sign-in-entry:
+  en: 7014ecb0729d889e
+  zh: 93da16e2c92e5453
+/deepseek-ai-dsh-client-ui-webai/model-experience/web-sign-in-entry/what-the-model-sees:
+  en: 5168de0c4878aa48
+  zh: e9865b8ad8966244
+/deepseek-ai-dsh-client-ui-webai/model-experience/web-sign-in-entry/token-effect:
+  en: bc8d8e1d76a9453b
+  zh: 041fc482358babeb
+/deepseek-ai-dsh-client-ui-webai/model-experience/web-sign-in-entry/kv-cache-effect:
+  en: 8725c4a4f59508d7
+  zh: df58a132c35b9bac
+/deepseek-ai-dsh-client-ui-webai/known-limitations-and-deferred-work:
+  en: 966e97277c984233
+  zh: 1db15290f48dcc8b
+/deepseek-ai-dsh-client-ui-webai/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8f011b65a5fc25e

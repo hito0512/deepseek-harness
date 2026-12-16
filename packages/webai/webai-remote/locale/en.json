@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web AI sign-in RPC",
+    "description": "Host RPC for the Web model menu: list registered sites and open the headed login window; the browser flow stays in webai-core."
+  }
+}

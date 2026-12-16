@@ -22,6 +22,8 @@ export const PRODUCT_PACKAGE_POLICY: Readonly<Record<string, ProductPackagePolic
   'packages/webai/webai-core': { category: 'optional', reason: 'Web AI bridge service driving logged-in sites through Playwright profiles; mounted only by deployments composing the webai group.' },
   'packages/webai/webai-sites': { category: 'optional', reason: 'Built-in site descriptors registered only when the deployment enables the webai bridge.' },
   'packages/webai/webai-tools': { category: 'optional', reason: 'Model tools over the web AI bridge, enabled only when the deployment enables the webai group.' },
+  'packages/webai/webai-remote': { category: 'optional', reason: 'Host RPC for the Web model-menu sign-in entry, mounted only when the webai bridge is enabled.' },
+  'packages/client/ui-webai': { category: 'optional', reason: 'Browser model-menu entry for web AI site sign-in, composed only into Web profiles with the webai bridge.' },
   'packages/boot/remote-config': { category: 'optional', reason: 'Configuration retrieval shipped through the private Desktop Host, outside default CLI and Web profiles.' },
   'packages/session-query/tool-session-list': { category: 'optional', reason: 'Explicitly grants model callers read access to runtime Workspace and Session metadata.' },
   'packages/host/authentication-desktop': { category: 'optional', reason: 'Mounted by the private Desktop Host with its parent-process credential, outside default Web profiles.' },

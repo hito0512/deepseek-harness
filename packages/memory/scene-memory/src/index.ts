@@ -5,7 +5,6 @@
  */
 
 import { SceneMemoryError, SceneMemoryStore } from './store.ts'
-import { HANDOFF_FRESH_WINDOW_MS } from './types.ts'
 import type {
   DomainRow,
   HandoffWriteResult,
@@ -22,7 +21,6 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export { SceneMemoryError, SceneMemoryStore }
-export { HANDOFF_FRESH_WINDOW_MS }
 export type {
   DomainRow,
   HandoffWriteResult,

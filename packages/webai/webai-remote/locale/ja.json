@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web AI ログイン RPC",
+    "description": "Web モデルメニュー用の Host RPC：登録済みサイトの一覧とログイン画面の起動。ブラウザ処理は webai-core に残ります。"
+  }
+}

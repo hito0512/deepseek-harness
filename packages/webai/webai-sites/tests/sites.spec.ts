@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { WebAiStore } from '@deepseek-ai/dsh-webai-core/src/store.ts'
-import { apply, BUILTIN_SITES, name, inject } from '../src/index.ts'
+import { apply, name, inject } from '../src/index.ts'
+import { BUILTIN_SITES } from '../src/builtin.ts'
 import { site as template } from '../src/template.ts'
 
 describe('内置五站描述符', () => {
