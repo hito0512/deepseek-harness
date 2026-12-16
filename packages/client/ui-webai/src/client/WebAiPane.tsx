@@ -29,20 +29,23 @@ function SiteRow({ site, busy, status, login, t }: {
   t: WebAiPaneProps['t']
 }) {
   const start = useCallback(() => { login(site) }, [login, site])
+  const loggedIn = site.loggedIn === true && (status === null || status.ok)
   return (
     <li className={css.row}>
       <div className={css.meta}>
-        <span className={css.name}>{site.name}</span>
+        <span className={css.nameLine}>
+          <span className={css.name}>{site.name}</span>
+          {loggedIn && <span className={css.badge}>{t('site.loggedIn')}</span>}
+        </span>
         <span className={css.description}>{site.description}</span>
+        {site.loggedIn === null && status === null && <span className={css.checking}>{t('site.checking')}</span>}
       </div>
       <Button type="button" size="sm" disabled={busy} onClick={start}>
-        {busy ? t('site.busy') : t('site.login')}
+        {busy ? t('site.busy') : loggedIn ? t('site.relogin') : t('site.login')}
       </Button>
-      {status !== null && (
-        <span className={status.ok ? css.ok : css.failed}>
-          {status.ok
-            ? t('site.ok', { seconds: String(Math.round(status.elapsedMs / 1000)) })
-            : t('site.failed', { message: status.error })}
+      {status !== null && !status.ok && (
+        <span className={css.failed}>
+          {t('site.failed', { message: status.error })}
         </span>
       )}
     </li>

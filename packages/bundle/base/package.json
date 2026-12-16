@@ -145,6 +145,7 @@
     "@deepseek-ai/dsh-webai-core": "workspace:*",
     "@deepseek-ai/dsh-webai-sites": "workspace:*",
     "@deepseek-ai/dsh-webai-tools": "workspace:*",
+    "@deepseek-ai/dsh-webai-provider": "workspace:*",
     "@deepseek-ai/dsh-webai-remote": "workspace:*",
     "@deepseek-ai/dsh-workflow-ptc": "workspace:*",
     "@deepseek-ai/dsh-working-directory": "workspace:*",

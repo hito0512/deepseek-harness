@@ -31,15 +31,29 @@ export class WebAiRemoteService extends TypertRemoteService {
   }
 
   /**
-   * Registered sites for the model menu, in registration order.
-   * @returns site id, display name, and specialty description; no browser state.
+   * Registered sites for the model menu, in registration order. The login flag
+   * is `null` when the session has not checked the site's profile yet; the
+   * client refreshes it per row through `loginState()`.
+   * @returns site id, display name, description, and cached login state.
    */
   @Remote
   sites(): WebAiSiteView[] {
     return this.ctx.webai.siteIds().map((id) => {
       const site = this.ctx.webai.site(id)
-      return { id: site.id, name: site.name, description: site.description }
+      return { id: site.id, name: site.name, description: site.description, loggedIn: null }
     })
+  }
+
+  /**
+   * Whether one site's stored profile still passes the logged-in predicate.
+   * The first call per session opens a headless browser on the profile; later
+   * calls read the cached result until a login or a NOT_LOGGED_IN ask updates it.
+   * @param siteId - id from `sites()`.
+   * @returns the login state after any first-time check.
+   */
+  @Remote
+  async loginState(siteId: string): Promise<boolean> {
+    return await this.ctx.webai.checkLogin(siteId)
   }
 
   /**

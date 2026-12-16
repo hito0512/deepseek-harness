@@ -38,8 +38,20 @@ export function registerWebAiUi(ctx: ClientContext): void {
     scope.slots.inject('conversation.input.model.pane', () => {
       const sites = createSnapshotStore<{ rows: WebAiSiteView[]; error: string }>({ rows: [], error: '' })
       void scope.remote.webai.sites().then((result) => {
-        if (result.ok) sites.set({ rows: result.value, error: '' })
-        else sites.set({ rows: [], error: result.error.message })
+        if (!result.ok) {
+          sites.set({ rows: [], error: result.error.message })
+          return
+        }
+        const rows = result.value
+        sites.set({ rows, error: '' })
+        for (const row of rows) {
+          void scope.remote.webai.loginState(row.id).then((state) => {
+            if (!state.ok) return
+            const current = sites.getSnapshot()
+            if (current.error !== '') return
+            sites.set({ rows: current.rows.map(r => r.id === row.id ? { ...r, loggedIn: state.value } : r), error: '' })
+          }, () => undefined)
+        }
       }, (error: unknown) => {
         sites.set({ rows: [], error: error instanceof Error ? error.message : String(error) })
       })
@@ -50,6 +62,8 @@ export function registerWebAiUi(ctx: ClientContext): void {
           loginSite: async (siteId) => {
             const result = await scope.remote.webai.login(siteId)
             if (!result.ok) return { ok: false, elapsedMs: 0, error: result.error.message }
+            const current = sites.getSnapshot()
+            sites.set({ rows: current.rows.map(r => r.id === siteId ? { ...r, loggedIn: true } : r), error: current.error })
             return result.value
           },
         }),

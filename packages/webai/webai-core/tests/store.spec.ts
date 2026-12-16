@@ -316,6 +316,35 @@ describe('WebAiStore — 单飞队列与状态', () => {
     expect(page.gotoCount).toBe(0)
   }, 30_000)
 
+  it('checkLogin：首次探测后走缓存，第二次不再开 context', async () => {
+    const page = new FakePage()
+    page.urlValue = 'https://example.com/chat/'
+    let opened = 0
+    const instance = new (class extends WebAiStore {
+      protected override async openContext(): Promise<ContextLike> {
+        opened += 1
+        return new FakeContext(page)
+      }
+    })(new Context(), { channel: 'msedge', headless: true, maxAskTimeoutMs: 600_000, loginTimeoutMs: 5_000 })
+    instance.registerSite(site())
+    expect(await instance.checkLogin('test-site')).toBe(true)
+    expect(await instance.checkLogin('test-site')).toBe(true)
+    expect(opened).toBe(1)
+    expect(page.gotoCount).toBe(0)
+    await expect(instance.checkLogin('nope')).rejects.toMatchObject({ code: 'SITE_UNKNOWN' })
+  }, 30_000)
+
+  it('checkLogin：未登录探测返回 false；缓存 true 后 ask 未登录失败把缓存翻回 false', async () => {
+    const page = new FakePage()
+    const instance = storeWith(page, site())
+    page.loggedInResult = true
+    page.urlValue = 'https://example.com/chat/'
+    expect(await instance.checkLogin('test-site')).toBe(true)
+    page.loggedInResult = false
+    await expect(instance.ask('test-site', '问')).rejects.toMatchObject({ code: 'NOT_LOGGED_IN' })
+    expect(await instance.checkLogin('test-site')).toBe(false)
+  }, 30_000)
+
   it('page 导航：url 不在站点 origin 内则先 goto', async () => {
     const page = new FakePage()
     page.urlValue = 'about:blank'

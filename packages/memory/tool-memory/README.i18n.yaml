@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/memory/tool-memory/README.md
+/:
+  en: 5dce87184b1e7f0c
+  zh: 74a47a8ed43a4c14
+/deepseek-ai-dsh-tool-memory:
+  en: fd232e28c2effa41
+  zh: 01ae094a31d03f79
+/deepseek-ai-dsh-tool-memory/summary:
+  en: 4390f862c515ec79
+  zh: e28cf0f6e660a8ba
+/deepseek-ai-dsh-tool-memory/table-of-contents:
+  en: 5d02692e7fd073ee
+  zh: 8501f7baca2fbd7c
+/deepseek-ai-dsh-tool-memory/use-this-package:
+  en: 77316aaa5a63794a
+  zh: 32d6aeb1597a716f
+/deepseek-ai-dsh-tool-memory/use-this-package/tool-reference:
+  en: 4b74280563a1bf01
+  zh: 05c38ae03623deb7
+/deepseek-ai-dsh-tool-memory/use-this-package/composition:
+  en: d99261d2c8d6836d
+  zh: ec9f5a7e1d55402f
+/deepseek-ai-dsh-tool-memory/understand-the-implementation:
+  en: b470699e4482da8e
+  zh: c29944c77de013e3
+/deepseek-ai-dsh-tool-memory/understand-the-implementation/design:
+  en: 4d36406109ffaca4
+  zh: 54be8aae75673b26
+/deepseek-ai-dsh-tool-memory/understand-the-implementation/source-map:
+  en: e2295d0a48ca4ccd
+  zh: 0ce46cd5912a3ca1
+/deepseek-ai-dsh-tool-memory/further-exploration:
+  en: ea76a6dda4c8a172
+  zh: fd17449cea2f6397
+/deepseek-ai-dsh-tool-memory/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-tool-memory/model-experience/opening-claim:
+  en: 4a286ec33a5057e4
+  zh: fb177c1f800c747f
+/deepseek-ai-dsh-tool-memory/model-experience/opening-claim/what-the-model-sees:
+  en: 2f727a2be80a5a29
+  zh: 434760c0f8497daf
+/deepseek-ai-dsh-tool-memory/model-experience/opening-claim/token-effect:
+  en: 875d020e87ab743c
+  zh: bf7bd217a7264032
+/deepseek-ai-dsh-tool-memory/model-experience/opening-claim/kv-cache-effect:
+  en: 5a3a4aa45a4c620d
+  zh: 8526e241d154b059
+/deepseek-ai-dsh-tool-memory/known-limitations-and-deferred-work:
+  en: aa1066cd352685ef
+  zh: 6c677a4e5dac4b68
+/deepseek-ai-dsh-tool-memory/known-limitations-and-deferred-work/dev-note:
+  en: 4d2e6636438e49fa
+  zh: 7eabcb073793743d

@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/webai/webai-provider/README.md
+/:
+  en: 9cb507d05ddaa134
+  zh: 369678a203feaee6
+/deepseek-ai-dsh-webai-provider:
+  en: 22d3d56ab5f27cde
+  zh: 07ac4c85dad568f0
+/deepseek-ai-dsh-webai-provider/summary:
+  en: 6ca3c4bbec2f2e21
+  zh: 3263844afa15033b
+/deepseek-ai-dsh-webai-provider/use-this-package:
+  en: da1aa976c5c31747
+  zh: 7035d110f4baa5e3
+/deepseek-ai-dsh-webai-provider/understand-the-implementation:
+  en: 7e61764dd98dc4d1
+  zh: a0fabf1a025fc76e
+/deepseek-ai-dsh-webai-provider/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-webai-provider/model-experience/answering-through-a-selected-web-site:
+  en: 85c2fd515cc5c22d
+  zh: 0e7293610b874e21
+/deepseek-ai-dsh-webai-provider/model-experience/answering-through-a-selected-web-site/what-the-model-sees:
+  en: c0a2bd295d3e6721
+  zh: f8497cb5caab15b0
+/deepseek-ai-dsh-webai-provider/model-experience/answering-through-a-selected-web-site/token-effect:
+  en: 91b5a166f4bd37b9
+  zh: 2d2dd2511cc66311
+/deepseek-ai-dsh-webai-provider/model-experience/answering-through-a-selected-web-site/kv-cache-effect:
+  en: 23e6e575ab2120cc
+  zh: 74ee072ad17a41cc
+/deepseek-ai-dsh-webai-provider/known-limitations-and-deferred-work:
+  en: 2a75cafaa165250c
+  zh: d7a64cd0178d91e0

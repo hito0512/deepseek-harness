@@ -378,6 +378,11 @@
     - id: webai-remote
       name: '@deepseek-ai/dsh-webai-remote'
 
+    # 网页版 AI 作为可选模型：五个站点出现在模型目录的"网页版 AI"分组，
+    # 选中后提问直接发给对应网页站，回答原样流回，不消耗 API token。
+    - id: webai-provider
+      name: '@deepseek-ai/dsh-webai-provider'
+
     - id: goal
       name: '@deepseek-ai/dsh-goal'
 

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` matches the current session id against every domain's identity card at conversation start; the matching domain is bound as the process domain, and the model receives the identity card plus the full §〇 handoff. On a miss it returns the domain list and the identity index for the model to report, so the model never guesses scene ownership. `memory_setup` creates a domain skeleton, stamps the identity card with the current session id, and binds in one call when the user asks for a new scene; an existing domain's handoff is never overwritten. A fixed system-prompt section guides the model to claim at start. Use this in model deployments that compose `dsh-scene-memory`.
+`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` matches the current session id against every domain's identity card at conversation start; the matching domain is bound as the process domain, and the model receives the identity card plus the full §〇 handoff. On a miss it returns the domain list and the identity index for the model to report. `memory_setup` creates a domain skeleton, stamps the identity card with the current session id, and binds in one call; an existing domain's handoff is never overwritten. A fixed system-prompt section guides the model to claim at start.
 
 ## Table of Contents
 
@@ -81,7 +81,7 @@ The tools are thin adapters: the claim logic lives in `scene-memory`'s `claimByS
 -----
 
 <a id="model-experience"></a>
-## Model experience
+## Model Experience
 
 ### Opening claim
 
@@ -89,15 +89,15 @@ The tools are thin adapters: the claim logic lives in `scene-memory`'s `claimByS
 
 A fixed scene-memory guidance section in the system prompt (when to claim, what a miss means). After `memory_claim`, the model receives one JSON record: domain id, identity card (title, duties, boundaries), the full §〇 handoff, and freshness. Each following turn's injection section carries the domain's next steps and blockers.
 
-#### Token impact
+#### Token effect
 
 The guidance section is a fixed, bounded Chinese passage injected each turn. Tool results enter the context only in the calling turn; the full handoff appears once per claim, and an idempotent re-claim carries it again.
 
-#### KV Cache impact
+#### KV Cache effect
 
 The guidance text is constant and cache-friendly. Claim results participate in caching as ordinary tool results in the session log.
 
-## Known limitations and deferred work
+## Known Limitations and Deferred Work
 
 <a id="known-limitations-and-deferred-work"></a>
 

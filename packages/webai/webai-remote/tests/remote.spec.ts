@@ -21,6 +21,7 @@ interface BridgeStub {
   ids: string[]
   descriptors: Map<string, SiteDescriptor>
   login: (id: string) => Promise<{ ok: boolean; elapsedMs: number }>
+  checkLogin: (id: string) => Promise<boolean>
   calls: string[]
 }
 
@@ -39,6 +40,10 @@ function ctxWith(stub: BridgeStub): Context {
         if (!stub.descriptors.has(id)) return Promise.reject(new Error(`没有这个站点：${id}`))
         return stub.login(id)
       },
+      checkLogin: (id: string) => {
+        if (!stub.descriptors.has(id)) return Promise.reject(new Error(`没有这个站点：${id}`))
+        return stub.checkLogin(id)
+      },
     },
   })
   return ctx
@@ -46,16 +51,35 @@ function ctxWith(stub: BridgeStub): Context {
 
 function stub(): BridgeStub {
   const descriptors = new Map([[site('deepseek').id, site('deepseek')], [site('kimi').id, site('kimi')]])
-  return { ids: [...descriptors.keys()], descriptors, login: async () => ({ ok: true, elapsedMs: 4200 }), calls: [] }
+  return {
+    ids: [...descriptors.keys()],
+    descriptors,
+    login: async () => ({ ok: true, elapsedMs: 4200 }),
+    checkLogin: async () => true,
+    calls: [],
+  }
 }
 
 describe('webai-remote — Host RPC', () => {
-  it('列站点只返回身份与描述，不漏站点', () => {
+  it('列站点返回登录态占位（未检测时为 null），不漏站点', () => {
     const service = new WebAiRemoteService(ctxWith(stub()))
     expect(service.sites()).toEqual([
-      { id: 'deepseek', name: '站 deepseek', description: '测试站点' },
-      { id: 'kimi', name: '站 kimi', description: '测试站点' },
+      { id: 'deepseek', name: '站 deepseek', description: '测试站点', loggedIn: null },
+      { id: 'kimi', name: '站 kimi', description: '测试站点', loggedIn: null },
     ])
+  })
+
+  it('loginState 转发桥的 checkLogin', async () => {
+    const bridge = stub()
+    bridge.checkLogin = async (id: string) => id === 'deepseek'
+    const service = new WebAiRemoteService(ctxWith(bridge))
+    expect(await service.loginState('deepseek')).toBe(true)
+    expect(await service.loginState('kimi')).toBe(false)
+  })
+
+  it('loginState 的未知站点抛出结构化错误', async () => {
+    const service = new WebAiRemoteService(ctxWith(stub()))
+    await expect(service.loginState('nope')).rejects.toThrow('没有这个站点：nope')
   })
 
   it('登录成功返回耗时，错误字段为空', async () => {

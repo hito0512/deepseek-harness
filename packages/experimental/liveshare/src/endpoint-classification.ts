@@ -115,7 +115,8 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'account/startSignIn': 'owner-only', // owner account and sign-in; the served page never reads it
   'account/watch': 'owner-only', // owner account and sign-in; the served page never reads it
   'account/watchExpiry': 'owner-only', // owner account and sign-in; the served page never reads it
-  'webai/login': 'owner-only', // owner opens the web AI sign-in window; the served page never reads it
+  'webai/login': 'owner-only',
+  'webai/loginState': 'owner-only', // owner opens the web AI sign-in window; the served page never reads it
   'webai/sites': 'owner-only', // owner web AI site list; the served page never reads it
   'commands/execute': 'owner-only', // owner executes a slash command
   'job/kill': 'owner-only', // owner background jobs

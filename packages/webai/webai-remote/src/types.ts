@@ -11,6 +11,8 @@ export interface WebAiSiteView {
   readonly name: string
   /** Short specialty description carried in the tool description. */
   readonly description: string
+  /** Cached login state at listing time: true signed in, false signed out, null not checked yet. */
+  readonly loggedIn: boolean | null
 }
 
 /** Outcome of one headed login attempt driven from the Web UI. */

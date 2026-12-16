@@ -3297,6 +3297,9 @@ importers:
       '@deepseek-ai/dsh-webai-core':
         specifier: workspace:*
         version: link:../../webai/webai-core
+      '@deepseek-ai/dsh-webai-provider':
+        specifier: workspace:*
+        version: link:../../webai/webai-provider
       '@deepseek-ai/dsh-webai-remote':
         specifier: workspace:*
         version: link:../../webai/webai-remote
@@ -24534,6 +24537,22 @@ importers:
       '@deepseek-ai/dsh-error':
         specifier: workspace:*
         version: link:../../util/error
+
+  packages/webai/webai-provider:
+    dependencies:
+      '@deepseek-ai/dsh-webai-core':
+        specifier: workspace:*
+        version: link:../webai-core
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
 
   packages/webai/webai-remote:
     dependencies:

@@ -82,6 +82,7 @@ export class WebAiStore extends Service {
   private readonly lastOutcomes = new Map<string, AskOutcome>()
   private readonly lastErrors = new Map<string, string>()
   private readonly busy = new Set<string>()
+  private readonly loginCache = new Map<string, boolean>()
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'webai')
@@ -165,6 +166,7 @@ export class WebAiStore extends Service {
         return outcome
       } catch (error) {
         this.lastErrors.set(site.id, error instanceof Error ? error.message : String(error))
+        if (error instanceof WebAiError && error.code === 'NOT_LOGGED_IN') this.loginCache.set(site.id, false)
         throw error
       }
     })
@@ -238,14 +240,41 @@ export class WebAiStore extends Service {
     for (;;) {
       if (await site.loggedIn(page)) {
         this.lastErrors.delete(siteId)
+        this.loginCache.set(siteId, true)
         return { ok: true, elapsedMs: Date.now() - t0 }
       }
       if (Date.now() - t0 > this.config.loginTimeoutMs) {
         await this.closeContext(siteId)
+        this.loginCache.set(siteId, false)
         return { ok: false, elapsedMs: Date.now() - t0 }
       }
       await new Promise((resolve) => { setTimeout(resolve, 2_000) })
     }
+  }
+
+  /**
+   * Whether the site's stored profile still passes the logged-in predicate.
+   * Cached after the first check; login success sets true, login timeout and
+   * NOT_LOGGED_IN ask failures set false. The first check opens a headless
+   * context on the site's profile and runs on the site's serial queue.
+   */
+  async checkLogin(siteId: string): Promise<boolean> {
+    this.site(siteId)
+    const cached = this.loginCache.get(siteId)
+    if (cached !== undefined) return cached
+    return await this.enqueue(siteId, async () => {
+      const cachedNow = this.loginCache.get(siteId)
+      if (cachedNow !== undefined) return cachedNow
+      const site = this.site(siteId)
+      const context = await this.openContext(site, site.headless ?? this.config.headless)
+      const page = this.currentPage(context)
+      if (!page.url().startsWith(new URL(site.url).origin)) {
+        await page.goto(site.url, { waitUntil: 'domcontentloaded' })
+      }
+      const loggedIn = await site.loggedIn(page)
+      this.loginCache.set(siteId, loggedIn)
+      return loggedIn
+    })
   }
 
   /** Close every open browser context (teardown). */

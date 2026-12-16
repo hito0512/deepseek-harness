@@ -37,9 +37,26 @@
   min-width: 0;
 }
 
+.nameLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .name {
   font-size: 13px;
   line-height: 20px;
+}
+
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-success-bg, var(--dsw-alias-interactive-bg-hover));
+  color: var(--dsw-alias-success-text, var(--dsw-alias-label-primary));
+  font-size: 11px;
+  line-height: 18px;
 }
 
 .description {
@@ -47,6 +64,12 @@
   font-size: 11px;
   line-height: 16px;
   overflow-wrap: anywhere;
+}
+
+.checking {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
 }
 
 .ok, .failed {

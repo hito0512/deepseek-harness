@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Web AI models",
+    "description": "Registers the five web AI sites as selectable models; a selected site receives each ask directly and streams the answer back."
+  }
+}

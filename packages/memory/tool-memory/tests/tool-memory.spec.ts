@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimValue, MEMORY_POLICY, setupDuties } from '../src/index.ts'
+import { claimValue, MEMORY_POLICY, setupDuties } from '../src/internal.ts'
 import { emptyHandoff } from '@deepseek-ai/dsh-scene-memory/src/handoff.ts'
 import type { ClaimResult, Identity } from '@deepseek-ai/dsh-scene-memory'
 
