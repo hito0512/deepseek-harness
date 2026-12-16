@@ -345,6 +345,18 @@
     - id: command-feedback
       name: '@deepseek-ai/dsh-command-feedback'
 
+    # 场景记忆三件套：ctx.sceneMemory 存储服务、/memory 命令组、
+    # 系统提示词里的场景注入段。数据落在 harness home 的 data/memory，
+    # 每个域一个目录，无需配置。
+    - id: scene-memory
+      name: '@deepseek-ai/dsh-scene-memory'
+
+    - id: command-memory
+      name: '@deepseek-ai/dsh-command-memory'
+
+    - id: context-memory
+      name: '@deepseek-ai/dsh-context-memory'
+
     - id: goal
       name: '@deepseek-ai/dsh-goal'
 
