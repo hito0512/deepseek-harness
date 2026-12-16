@@ -6,7 +6,7 @@ export const NS = 'webai'
 /** Simplified Chinese dictionary and key source. */
 export const zh = {
   'menu.title': '网页版 AI 登录',
-  'menu.hint': '登录完成后，先做一次体检再问答。',
+  'menu.hint': '登录完成后，在对话里输入「跑一次网页版体检」。',
   'menu.none': '当前没有可用的网页版 AI 站点。',
   'menu.loadFailed': '读取站点失败：{message}',
   'site.login': '登录',
@@ -24,7 +24,7 @@ export type WebAiKey = keyof typeof zh
 /** English dictionary checked against the Chinese key set. */
 export const en = {
   'menu.title': 'Web AI sign-in',
-  'menu.hint': 'After signing in, run one probe before asking.',
+  'menu.hint': 'After signing in, type "Run a web AI probe" in the conversation.',
   'menu.none': 'No web AI sites are available yet.',
   'menu.loadFailed': 'Could not load sites: {message}',
   'site.login': 'Sign in',
@@ -39,7 +39,7 @@ export const en = {
 /** Japanese copy. */
 export const ja = {
   'menu.title': 'Web AI ログイン',
-  'menu.hint': 'ログイン後、質問の前に一度チェックを実行してください。',
+  'menu.hint': 'ログイン後、会話で「Web AI チェックを実行」と入力してください。',
   'menu.none': '利用できる Web AI サイトがありません。',
   'menu.loadFailed': 'サイト一覧を読み込めませんでした：{message}',
   'site.login': 'ログイン',
@@ -54,7 +54,7 @@ export const ja = {
 /** Spanish copy. */
 export const es = {
   'menu.title': 'Inicio de sesión de IA web',
-  'menu.hint': 'Tras iniciar sesión, ejecuta una prueba antes de preguntar.',
+  'menu.hint': 'Tras iniciar sesión, escribe "Ejecutar una prueba de IA web" en la conversación.',
   'menu.none': 'No hay sitios de IA web disponibles.',
   'menu.loadFailed': 'No se pudieron cargar los sitios: {message}',
   'site.login': 'Iniciar sesión',
@@ -69,7 +69,7 @@ export const es = {
 /** French copy. */
 export const fr = {
   'menu.title': 'Connexion aux IA Web',
-  'menu.hint': 'Après la connexion, lancez une vérification avant de questionner.',
+  'menu.hint': 'Après la connexion, tapez « Lancer un contrôle IA web » dans la conversation.',
   'menu.none': 'Aucun site d’IA Web disponible.',
   'menu.loadFailed': 'Impossible de charger les sites : {message}',
   'site.login': 'Se connecter',
@@ -84,7 +84,7 @@ export const fr = {
 /** German copy. */
 export const de = {
   'menu.title': 'Web-AI-Anmeldung',
-  'menu.hint': 'Nach der Anmeldung vor dem Fragen einmal prüfen.',
+  'menu.hint': 'Nach der Anmeldung „Web-AI-Prüfung ausführen" in die Konversation eingeben.',
   'menu.none': 'Keine Web-AI-Standorte verfügbar.',
   'menu.loadFailed': 'Standorte konnten nicht geladen werden: {message}',
   'site.login': 'Anmelden',
@@ -99,7 +99,7 @@ export const de = {
 /** Russian copy. */
 export const ru = {
   'menu.title': 'Вход в Web AI',
-  'menu.hint': 'После входа выполните одну проверку перед вопросами.',
+  'menu.hint': 'После входа введите в диалоге «Запустить проверку Web AI».',
   'menu.none': 'Нет доступных сайтов Web AI.',
   'menu.loadFailed': 'Не удалось загрузить сайты: {message}',
   'site.login': 'Войти',
@@ -114,7 +114,7 @@ export const ru = {
 /** Portuguese copy. */
 export const pt = {
   'menu.title': 'Login de IA Web',
-  'menu.hint': 'Após entrar, execute uma verificação antes de perguntar.',
+  'menu.hint': 'Após entrar, digite "Executar uma verificação de IA web" na conversa.',
   'menu.none': 'Nenhum site de IA Web disponível.',
   'menu.loadFailed': 'Não foi possível carregar os sites: {message}',
   'site.login': 'Entrar',
