@@ -24,6 +24,13 @@ export const zh = {
   'loadFailed': '读取场景失败：{message}',
   'unclaimed': '这个场景还未认领会话。',
   'refresh': '刷新',
+  'bound': '绑定',
+  'all': '共',
+  'expand': '展开到最高',
+  'domain': '域',
+  'chatHint': '接入 DSH 引擎后可在此对话——面板只投影绑定状态，不代写记忆。',
+  'chatPlaceholder': '接入 DSH 引擎后可对话',
+  'send': '发送',
 } satisfies Record<string, string>
 
 export type WorkbenchKey = keyof typeof zh
@@ -48,6 +55,13 @@ export const en = {
   'loadFailed': 'Could not load scenes: {message}',
   'unclaimed': 'This scene has no claimed session.',
   'refresh': 'Refresh',
+  'bound': 'Bound',
+  'all': 'of',
+  'expand': 'Expand to full',
+  'domain': 'Domain',
+  'chatHint': 'Connect the DSH engine to chat here — the panel only projects binding state.',
+  'chatPlaceholder': 'Connect the DSH engine to chat',
+  'send': 'Send',
 } satisfies Record<WorkbenchKey, string>
 
 export const ja = {
@@ -70,6 +84,13 @@ export const ja = {
   'loadFailed': 'シーンを読み込めませんでした：{message}',
   'unclaimed': 'このシーンにはセッションが割り当てられていません。',
   'refresh': '更新',
+  'bound': 'バインド',
+  'all': '全',
+  'expand': '最大化',
+  'domain': 'ドメイン',
+  'chatHint': 'DSH エンジンを接続するとここで会話できます。',
+  'chatPlaceholder': 'DSH エンジンを接続すると会話できます',
+  'send': '送信',
 } satisfies Record<WorkbenchKey, string>
 
 export const es = {
@@ -92,6 +113,13 @@ export const es = {
   'loadFailed': 'No se pudieron cargar las escenas: {message}',
   'unclaimed': 'Esta escena no tiene ninguna sesión reclamada.',
   'refresh': 'Actualizar',
+  'bound': 'Vinculadas',
+  'all': 'de',
+  'expand': 'Expandir a máximo',
+  'domain': 'Dominio',
+  'chatHint': 'Conecta el motor DSH para chatear aquí.',
+  'chatPlaceholder': 'Conecta el motor DSH para chatear',
+  'send': 'Enviar',
 } satisfies Record<WorkbenchKey, string>
 
 export const fr = {
@@ -114,6 +142,13 @@ export const fr = {
   'loadFailed': 'Impossible de charger les scènes : {message}',
   'unclaimed': 'Cette scène n’a aucune session réclamée.',
   'refresh': 'Actualiser',
+  'bound': 'Liées',
+  'all': 'sur',
+  'expand': 'Agrandir au max',
+  'domain': 'Domaine',
+  'chatHint': 'Connectez le moteur DSH pour discuter ici.',
+  'chatPlaceholder': 'Connectez le moteur DSH pour discuter',
+  'send': 'Envoyer',
 } satisfies Record<WorkbenchKey, string>
 
 export const de = {
@@ -136,6 +171,13 @@ export const de = {
   'loadFailed': 'Szenen konnten nicht geladen werden: {message}',
   'unclaimed': 'Diese Szene hat keine beanspruchte Sitzung.',
   'refresh': 'Aktualisieren',
+  'bound': 'Gebunden',
+  'all': 'von',
+  'expand': 'Vollbild',
+  'domain': 'Domäne',
+  'chatHint': 'Verbinde die DSH-Engine, um hier zu chatten.',
+  'chatPlaceholder': 'Verbinde die DSH-Engine, um hier zu chatten',
+  'send': 'Senden',
 } satisfies Record<WorkbenchKey, string>
 
 export const ru = {
@@ -158,6 +200,13 @@ export const ru = {
   'loadFailed': 'Не удалось загрузить сцены: {message}',
   'unclaimed': 'У этой сцены нет занятой сессии.',
   'refresh': 'Обновить',
+  'bound': 'Привязано',
+  'all': 'из',
+  'expand': 'Развернуть',
+  'domain': 'Домен',
+  'chatHint': 'Подключите движок DSH, чтобы общаться здесь.',
+  'chatPlaceholder': 'Подключите движок DSH, чтобы общаться здесь',
+  'send': 'Отправить',
 } satisfies Record<WorkbenchKey, string>
 
 export const pt = {
@@ -180,4 +229,11 @@ export const pt = {
   'loadFailed': 'Não foi possível carregar as cenas: {message}',
   'unclaimed': 'Esta cena não tem sessão reivindicada.',
   'refresh': 'Atualizar',
+  'bound': 'Ligadas',
+  'all': 'de',
+  'expand': 'Expandir',
+  'domain': 'Domínio',
+  'chatHint': 'Conecte o motor DSH para conversar aqui.',
+  'chatPlaceholder': 'Conecte o motor DSH para conversar aqui',
+  'send': 'Enviar',
 } satisfies Record<WorkbenchKey, string>
