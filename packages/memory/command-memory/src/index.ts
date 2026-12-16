@@ -9,13 +9,13 @@ import type { CommandDefinitionId } from '@deepseek-ai/dsh-commands/types'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import { SceneMemoryError } from '@deepseek-ai/dsh-scene-memory'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import { parseIndexStatus } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
+import { parseIndexStatus, RULE_SOURCES, ruleSourceLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
 import { parseMemoryCommand } from './grammar.ts'
 
 export const name = 'command-memory'
 export const inject = ['commands', 'sceneMemory']
 
-const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list | todo add|done|archive|list | index set <path> <活|常备|留档|待清> [备注] | index list | health | dispatch <域> <四件套> | ack <hash> <回执> | close <hash> <知悉> | inbox [<域>] | ledger'
+const USAGE = 'Usage: /memory init <domain> | use <domain> | stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C] | 交接 [--force] <文本> | notify <文本> | map | check [<domain>|--all] | rotate [--go] [--new-session <id>] [--force] | list | todo add|done|archive|list | index set <path> <活|常备|留档|待清> [备注] | index list | health | dispatch <域> <四件套> | ack <hash> <回执> | close <hash> <知悉> | inbox [<域>] | ledger | rules list | rules add <内容> --why <为什么> --source <来源> | rules confirm <id> [原话] | rules reject <id> [理由] | rings'
 
 /** Fail loudly if the locally closed union gains an unhandled member. */
 /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
@@ -226,6 +226,41 @@ async function executeMemoryCommand(ctx: Context, invocation: CommandInvocation)
         const view = await ctx.sceneMemory.ledgerFor(domain)
         const lines = [`我发出、还没人回的：${view.sentUnacked.length} 条`, ...view.sentUnacked.map(record => `  [${record.hash}] → ${record.to} · ${record.at}\n  ${record.text.replaceAll('\n', '\n  ')}`),
           `别人在等我回的：${view.receivedWaiting.length} 条`, ...view.receivedWaiting.map(record => `  [${record.hash}] ← ${record.from} · ${record.at}\n  ${record.text.replaceAll('\n', '\n  ')}`)]
+        return { kind: 'success', text: lines.join('\n') }
+      }
+      case 'rules': {
+        if (command.action === 'add') {
+          const source = RULE_SOURCES.find(candidate => candidate === command.source)
+          if (source === undefined) return errorResult(`依据来源不认识：${command.source}；用 owner/owner-approved/tool/check/subagent/peer/generated/inference`)
+          const proposed = await ctx.sceneMemory.proposeRule({ text: command.text ?? '', why: command.why ?? '', source, from: invocation.agent.id })
+          const gate = proposed.state === 'ruled' ? '机主来源，直接立为规矩' : '待机主确认；AI 不得自行升格'
+          return { kind: 'success', text: `已记入待确认清单 [${proposed.id}]：${proposed.text}\n依据来源 ${ruleSourceLabel(source)}｜${gate}` }
+        }
+        if (command.action === 'confirm' || command.action === 'reject') {
+          const decided = command.action === 'confirm'
+            ? await ctx.sceneMemory.confirmRule(command.id ?? '', command.note ?? '', invocation.agent.id)
+            : await ctx.sceneMemory.rejectRule(command.id ?? '', command.note ?? '', invocation.agent.id)
+          return { kind: 'success', text: command.action === 'confirm' ? `已立为规矩 [${decided.id}]：${decided.text}` : `已驳回 [${decided.id}]：${decided.text}` }
+        }
+        const view = await ctx.sceneMemory.rulesView()
+        const lines = [
+          `待机主确认：${view.pending.length} 条`,
+          ...view.pending.map(rule => `  [${rule.id}] ${rule.text}｜依据 ${ruleSourceLabel(rule.source)}（${rule.from}）｜为什么：${rule.why}`),
+          `已立规矩：${view.ruled.length} 条`,
+          ...view.ruled.map(rule => `  [${rule.id}] ${rule.text}${rule.decidedText === undefined ? '' : `｜机主：${rule.decidedText}`}`),
+          `已驳回：${view.rejected.length} 条`,
+        ]
+        return { kind: 'success', text: `${lines.join('\n')}\n\n只有「机主亲口说的」和「机主明确同意过的」能立成规矩；工具输出、体检结论、子代理汇报、别域建议、自动生成文件、AI 推断都只能待在待确认栏。` }
+      }
+      case 'rings': {
+        const report = await ctx.sceneMemory.ringsReport()
+        const mark = (verdict: string): string => (verdict === 'verified' ? '✅' : verdict === 'claimed' ? '🟡' : '⛔')
+        const lines = [
+          report.firstBrokenRing === undefined ? '九环全部到位。' : `⛔ 这条链断在第 ${report.firstBrokenRing} 环。`,
+          ...report.rings.map(ring => `${mark(ring.verdict)} 第 ${ring.id} 环 ${ring.name}——${ring.criterion}${ring.evidence === undefined ? '' : `\n   ${ring.evidence}`}`),
+          '事故线索：',
+          ...(report.incidents.length === 0 ? ['  （无）'] : report.incidents.map(incident => `  ${incident}`)),
+        ]
         return { kind: 'success', text: lines.join('\n') }
       }
       /* v8 ignore next 2 -- MemoryCommand is closed and every member is handled above */

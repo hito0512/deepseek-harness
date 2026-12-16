@@ -95,3 +95,107 @@ export interface LedgerView {
   /** 派出后超过该窗口（毫秒）没有回执的按「未回执」标注。 */
   readonly unackWindowMs: number
 }
+
+// ---------------------------------------------------------------------------
+// 待确认清单（淋雨家工作台移植 #22：规则只认机主）
+// ---------------------------------------------------------------------------
+
+/** 依据来源：只有 `owner` 一条能直接立规矩，其余全部停在 PENDING。 */
+export type RuleSource =
+  /** 机主亲口说的原话。 */
+  | 'owner'
+  /** 机主明确同意过的既有条款。 */
+  | 'owner-approved'
+  /** 程序或工具的输出——不算依据。 */
+  | 'tool'
+  /** 体检结论——不算依据。 */
+  | 'check'
+  /** 子代理的汇报——不算依据。 */
+  | 'subagent'
+  /** 别的场景发来的通知、派单或建议——不算依据。 */
+  | 'peer'
+  /** 自动生成的文件——不算依据。 */
+  | 'generated'
+  /** AI 自己的推断——不算依据。 */
+  | 'inference'
+
+/** 一条规矩提议的状态：待机主确认 → 已立规矩，或驳回。 */
+export type RuleState = 'pending' | 'ruled' | 'rejected'
+
+/** 待确认清单一行：内容 + 为什么 + 依据来源 + 时间，缺一不可。 */
+export interface RuleProposal {
+  readonly id: string
+  /** 想立的规矩内容本身。 */
+  readonly text: string
+  /** 为什么觉得该立。 */
+  readonly why: string
+  /** 依据来源；非机主来源只能停在 PENDING。 */
+  readonly source: RuleSource
+  /** 提出方（域 id 或 `owner`）。 */
+  readonly from: string
+  readonly at: string
+  readonly state: RuleState
+  /** 机主批准或驳回的时间。 */
+  readonly decidedAt?: string
+  /** 机主批准或驳回的原话，可空但要留痕。 */
+  readonly decidedText?: string
+}
+
+/** 待确认清单 JSON 文档形状：一行一条，永不删除。 */
+export interface RulesDocument {
+  readonly rules: readonly RuleProposal[]
+}
+
+/** 待确认清单查询结果。 */
+export interface RulesView {
+  readonly pending: readonly RuleProposal[]
+  readonly ruled: readonly RuleProposal[]
+  readonly rejected: readonly RuleProposal[]
+  /** 能直接立规矩的来源，供展示层与提示文案复用。 */
+  readonly authoritySources: readonly RuleSource[]
+}
+
+// ---------------------------------------------------------------------------
+// 消息九环自检（淋雨家工作台移植 #21）
+// ---------------------------------------------------------------------------
+
+/** 九环的环号，1–9 固定顺序。 */
+export type RingId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+
+/** 一环的到位程度：有实测依据 / 只有一句人工声明 / 空着。 */
+export type RingVerdict = 'verified' | 'claimed' | 'missing'
+
+/** 九环里的一环：判据 + 当前答案。 */
+export interface RingStatus {
+  readonly id: RingId
+  /** 环名，如「产生」「存储」。 */
+  readonly name: string
+  /** 这一环的判据（一句话）。 */
+  readonly criterion: string
+  /** 该环能否由台账/派单实测派生，不必人工填。 */
+  readonly measured: boolean
+  readonly verdict: RingVerdict
+  /** 人工填的答案；measured 为 false 时靠它给结论。 */
+  readonly answer?: string
+  /** 实测结论的说明，如「台账 3 条线，2 条已回执」。 */
+  readonly evidence?: string
+  readonly at?: string
+}
+
+/** 九环自检结果：整条链断在第几环。 */
+export interface RingsReport {
+  readonly at: string
+  readonly rings: readonly RingStatus[]
+  /** 第一个 verdict 不是 verified 的环号；全到位时为 undefined。 */
+  readonly firstBrokenRing?: RingId
+  /** 三类事故的可机检线索：A 只清不读、B 转述当真、C 送达≠知晓。 */
+  readonly incidents: readonly string[]
+}
+
+/** 九环 JSON 文档形状：只留最新一份人工判据。 */
+export interface RingsDocument {
+  readonly at: string
+  readonly from: string
+  /** 人工填的答案，按环号索引；实测环不必填。 */
+  readonly answers: Readonly<Record<string, string>>
+}

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-scene-memory` 提供 `ctx.sceneMemory`，一个在 harness 数据目录下按域保存记忆的存储。每个域含一份结构化 JSON 的 §〇 交接、只追加的决策日志、工具生成的身份卡、文件索引和归档。写入前先把当前交接复制进归档，再写新版，任何路径都不删除快照或决策行。有界摘要投影同步维护，供注入层读取。`_shared/` 共享层另有三块板（待办、总索引、体检结果）和派单体系（跨会话派单，带回执/收尾状态机与两张单的台账）。当工作会跨会话返回、需要人能直接查看和维护的持久交接时，使用这个服务。
+`dsh-scene-memory` 提供 `ctx.sceneMemory`，一个在 harness 数据目录下按域保存记忆的存储。每个域含一份结构化 JSON 的 §〇 交接、只追加的决策日志、工具生成的身份卡、文件索引和归档。写入前先把当前交接复制进归档，再写新版，任何路径都不删除快照或决策行。有界摘要投影同步维护，供注入层读取。`_shared/` 共享层另有三块板（待办、总索引、体检结果）、派单体系（跨会话派单，带回执/收尾状态机与两张单的台账）、只认机主的待确认清单，以及消息九环自检。当工作会跨会话返回、需要人能直接查看和维护的持久交接时，使用这个服务。
 
 ## Table of Contents
 
@@ -51,6 +51,14 @@ kind: "package-reference"
 
 `dispatchOrder` 把一个任务单从一个已绑定域投递给另一个域：正文必须带四件套（现象 / 照哪做 / 怎么验 / 回一句），不超过 200 字、10 行，纯确认语会被拒。台账（`_shared/dispatch/台账.json`）是唯一真相源，每个域的收件箱（`_shared/dispatch/收件箱-<域>.md`）是按它渲染的视图。状态机走 `dispatched → acknowledged → closed`：只有受单方回执，只有发起方收尾，一条线最多 3 条消息。派单超过 24 小时没回执的，在 `ledgerFor` 的两张单里按「未回执」口径列出。
 
+### 待确认清单
+
+`_shared/待确认.json` / `待确认清单.md` 强制「规则只认机主」。一条提议带三件：规矩内容、为什么、依据来源（八选一种：`owner` / `owner-approved` / `tool` / `check` / `subagent` / `peer` / `generated` / `inference`）。存储层绝不自行升格——除机主两种来源外全部落在 `pending`，只有显式调用 `confirmRule` / `rejectRule` 才能转成 `ruled` 或 `rejected`。驳回留档不删，每次拍板追加审计行。一条规矩如果说不清「是谁什么时候批准的」，它就是无效的。
+
+### 九环自检
+
+`ringsReport` 按九环审计消息链：产生 / 存储 / 推送 / 预读 / 消费 / 回执 / 归档 / 对账 / 进化。其中六环（推送到对账）由派单台账实测并给出具体证据，另外三环要人工声明，写了才算 `claimed`。报告指出断在第几环，并从台账里捞出三类事故线索：只清不读、转述当真、送达≠知晓。自检只报告，不改写台账。
+
 ### 结构检查
 
 `check` 把发现分成 `problem` 与 `warn` 两级。problem：缺文件或缺目录、§〇 超 4 KB、身份指纹与字段不一致、定位卡被改动（`CARD_STALE`）、职责不足三条。warn：§〇 还是空骨架、`decisions.md` 超 25 KB、单份项目记忆超 8 KB、项目表为空但项目记忆存在、身份卡未绑会话 id。只有 problem 会让检查不通过。
@@ -85,8 +93,8 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 服务注册与公开导出 |
-| [`src/store.ts`](src/store.ts) | 文件系统存储、身份指纹、结构检查、摘要投影、共享板与派单台账 |
-| [`src/board.ts`](src/board.ts) | 纯函数板解析、渲染与派单校验 |
+| [`src/store.ts`](src/store.ts) | 文件系统存储、身份指纹、结构检查、摘要投影、共享板、派单台账、待确认清单与九环自检 |
+| [`src/board.ts`](src/board.ts) | 纯函数板解析、渲染、派单校验、规矩来源闸与九环派生 |
 | [`src/board-types.ts`](src/board-types.ts) | 板与派单文档的形状定义 |
 | [`src/handoff.ts`](src/handoff.ts) | 纯校验、渲染与摘要函数 |
 

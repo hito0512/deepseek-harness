@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report) and the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger). Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
+`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report), the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger), an owner-only pending-rules list, and a nine-ring message-chain self-check. Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
 
 ## Table of Contents
 
@@ -51,6 +51,14 @@ Three boards sit under `$DSH_HOME/data/memory/_shared/` alongside the notice boa
 
 `dispatchOrder` delivers a task order from one bound domain to another: the text must carry the four parts (symptom / what to follow / how to verify / one-line reply), stays within 200 characters and 10 lines, and pure acknowledgements are rejected. The ledger (`_shared/dispatch/台账.json`) is the only source of truth; each recipient's inbox (`_shared/dispatch/收件箱-<域>.md`) is a rendered view. The state machine runs `dispatched → acknowledged → closed`: only the recipient may acknowledge, only the sender may close, and a thread caps at three messages. Orders dispatched but unacknowledged for more than 24 hours surface as "un-acked" in the two-list ledger (`ledgerFor`).
 
+### Owner-only rules
+
+The pending-confirmation list (`_shared/待确认.json` / `待确认清单.md`) enforces that only the machine owner may create a rule. A proposal carries its text, its reason, and one evidence source out of eight (`owner`, `owner-approved`, `tool`, `check`, `subagent`, `peer`, `generated`, `inference`). The store never promotes a proposal on its own: every source except `owner` and `owner-approved` lands in `pending`, and only an explicit `confirmRule` or `rejectRule` call moves it to `ruled` or `rejected`. Rejections are archived rather than deleted, and every decision appends an audit line. A rule that cannot name who approved it and when is invalid.
+
+### Nine-ring self-check
+
+`ringsReport` audits the message chain in nine rings: produce, store, push, pre-read, consume, receipt, archive, reconcile, evolve. Six rings (push through reconcile) are measured from the dispatch ledger and report concrete evidence; the other three require a declared answer and stay `claimed` until someone writes one. The report names the first broken ring and surfaces three incident patterns detected from the ledger: clearing without reading, treating a paraphrase as a quote, and delivery mistaken for acknowledgement. The check only reports; it never rewrites the ledger.
+
 ### Structural check
 
 `check` separates `problem` findings from `warn` findings. Problems: missing files or directories, §〇 over 4 KB, an identity fingerprint that does not match its fields, a changed navigation card (`CARD_STALE`), fewer than three duties. Warnings: an empty handoff skeleton, `decisions.md` over 25 KB, a project note over 8 KB, an empty project table while project notes exist, an identity without a bound session id. Only problems fail the gate.
@@ -85,8 +93,8 @@ The store owns one data set and exposes CRUD, snapshot, and check operations. St
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Service registration and public exports |
-| [`src/store.ts`](src/store.ts) | Filesystem-backed store, identity stamping, structural check, summary projection, shared boards and dispatch ledger |
-| [`src/board.ts`](src/board.ts) | Pure board parsing, rendering, and dispatch validation functions |
+| [`src/store.ts`](src/store.ts) | Filesystem-backed store, identity stamping, structural check, summary projection, shared boards, dispatch ledger, pending rules, and nine-ring audit |
+| [`src/board.ts`](src/board.ts) | Pure board parsing, rendering, dispatch validation, rule gating, and nine-ring derivation |
 | [`src/board-types.ts`](src/board-types.ts) | Board and dispatch document shapes |
 | [`src/handoff.ts`](src/handoff.ts) | Pure validation, rendering, and summary functions |
 

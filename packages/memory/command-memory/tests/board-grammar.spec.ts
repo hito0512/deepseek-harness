@@ -55,3 +55,37 @@ describe('共享板与派单 grammar', () => {
     expect(parseMemoryCommand('health')).toEqual({ kind: 'health' })
   })
 })
+
+describe('待确认清单与九环 grammar', () => {
+  it('parses rules add with --why and --source flags', () => {
+    expect(parseMemoryCommand('rules add 每次改完都跑体检 --why 体检脚本报过 warning --source tool')).toEqual({
+      kind: 'rules',
+      action: 'add',
+      text: '每次改完都跑体检',
+      why: '体检脚本报过 warning',
+      source: 'tool',
+    })
+    expect(parseMemoryCommand('rules add 规矩只认机主 --why 涛哥原话 --source owner')).toMatchObject({ kind: 'rules', action: 'add', source: 'owner' })
+    expect(parseMemoryCommand('rules add')).toMatchObject({ kind: 'invalid' })
+    expect(parseMemoryCommand('rules add 内容没有理由')).toMatchObject({ kind: 'invalid' })
+    expect(parseMemoryCommand('rules add 内容 --why 有理由但没来源')).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('parses rules confirm/reject with an optional note, and rules list', () => {
+    expect(parseMemoryCommand('rules confirm a1b2c3d4e5f6 涛哥：同意')).toEqual({
+      kind: 'rules',
+      action: 'confirm',
+      id: 'a1b2c3d4e5f6',
+      note: '涛哥：同意',
+    })
+    expect(parseMemoryCommand('rules reject a1b2c3d4e5f6')).toEqual({ kind: 'rules', action: 'reject', id: 'a1b2c3d4e5f6' })
+    expect(parseMemoryCommand('rules confirm')).toMatchObject({ kind: 'invalid' })
+    expect(parseMemoryCommand('rules list')).toEqual({ kind: 'rules', action: 'list' })
+    expect(parseMemoryCommand('rules')).toEqual({ kind: 'rules', action: 'list' })
+    expect(parseMemoryCommand('rules 归档 x')).toMatchObject({ kind: 'invalid' })
+  })
+
+  it('parses bare rings', () => {
+    expect(parseMemoryCommand('rings')).toEqual({ kind: 'rings' })
+  })
+})

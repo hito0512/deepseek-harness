@@ -9,8 +9,8 @@
   en: 117dfdf967e4d991
   zh: 4f77bc64cbd022f8
 /deepseek-ai-dsh-scene-memory/summary:
-  en: f90b5299ddd2536c
-  zh: 8195ccac010013a6
+  en: 89115230d66016a3
+  zh: a7ca43c90f2209ab
 /deepseek-ai-dsh-scene-memory/table-of-contents:
   en: d152484eb41ac6b4
   zh: 8501f7baca2fbd7c
@@ -35,6 +35,12 @@
 /deepseek-ai-dsh-scene-memory/use-this-package/dispatch:
   en: ebba4de70d899672
   zh: 66e963d3c32067ab
+/deepseek-ai-dsh-scene-memory/use-this-package/owner-only-rules:
+  en: a1730729da945748
+  zh: 5171c2ca03826900
+/deepseek-ai-dsh-scene-memory/use-this-package/nine-ring-self-check:
+  en: 46cb4e3c57e39262
+  zh: 98a5e1e7b13f0d97
 /deepseek-ai-dsh-scene-memory/use-this-package/structural-check:
   en: 29a0220753872cc5
   zh: baec0c1d07044746
@@ -48,8 +54,8 @@
   en: 93759c03943b3d66
   zh: 17dce8faeb1fe4da
 /deepseek-ai-dsh-scene-memory/understand-the-implementation/source-map:
-  en: 77b1c3adc8fc4d0b
-  zh: 0bb11f2aa92e8e6f
+  en: d90c02a0db5b8680
+  zh: 15ac3f3188764e88
 /deepseek-ai-dsh-scene-memory/further-exploration:
   en: 262ad996f6398c83
   zh: e61e62bce570effe

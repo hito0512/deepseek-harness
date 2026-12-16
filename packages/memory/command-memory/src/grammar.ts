@@ -23,6 +23,8 @@ export type MemoryCommand =
   | { readonly kind: 'close'; readonly hash: string; readonly text: string }
   | { readonly kind: 'inbox'; readonly domain?: string }
   | { readonly kind: 'ledger' }
+  | { readonly kind: 'rules'; readonly action: 'list' | 'add' | 'confirm' | 'reject'; readonly text?: string; readonly why?: string; readonly source?: string; readonly id?: string; readonly note?: string }
+  | { readonly kind: 'rings' }
   | { readonly kind: 'invalid'; readonly reason: string }
 
 /** First whitespace-delimited word of a string. */
@@ -36,6 +38,26 @@ function takeFlag(tokens: readonly string[], flag: string): string | undefined {
   const index = tokens.indexOf(flag)
   if (index < 0 || index + 1 >= tokens.length) return undefined
   return tokens[index + 1]
+}
+
+/**
+ * Split a command tail into flag-owned spans. Each span runs from its flag to
+ * the next flag, so a value may contain spaces. Without a flag the span is the
+ * free text before the first flag.
+ */
+function takeFlagValue(tail: string, ...flags: readonly string[]): { readonly value: string } {
+  const tokens = tail.split(/\s+/u).filter(token => token.length > 0)
+  if (flags.length === 0) {
+    const boundary = tokens.findIndex(token => token.startsWith('--'))
+    return { value: (boundary === -1 ? tokens : tokens.slice(0, boundary)).join(' ').trim() }
+  }
+  const flag = flags[0]
+  if (flag === undefined) return { value: '' }
+  const index = tokens.indexOf(flag)
+  if (index === -1) return { value: '' }
+  const rest = tokens.slice(index + 1)
+  const boundary = rest.findIndex(token => token.startsWith('--'))
+  return { value: (boundary === -1 ? rest : rest.slice(0, boundary)).join(' ').trim() }
 }
 
 /** Parse `stamp <domain> [--session <id>] [--card <path>] [职责A/职责B/职责C]`. */
@@ -116,6 +138,35 @@ function parseDispatchFamily(head: string, rest: string): MemoryCommand {
   return { kind: head as 'ack' | 'close', hash: first, text }
 }
 
+/** Parse `rules add <text> --why <为什么> --source <来源>` | `rules confirm <id> [原话]` | `rules reject <id> [理由]` | `rules list`. */
+function parseRules(rest: string): MemoryCommand {
+  const action = firstWord(rest).toLowerCase()
+  const tail = rest.slice(action.length).trim()
+  switch (action) {
+    case 'list':
+    case '':
+      return { kind: 'rules', action: 'list' }
+    case 'add': {
+      const text = takeFlagValue(tail)
+      const why = takeFlagValue(tail, '--why')
+      const source = takeFlagValue(tail, '--source')
+      if (text.value.length === 0) return { kind: 'invalid', reason: 'rules add 需要规矩内容' }
+      if (why.value.length === 0) return { kind: 'invalid', reason: 'rules add 需要 --why <为什么>；说不清理由的提议不进清单' }
+      if (source.value.length === 0) return { kind: 'invalid', reason: 'rules add 需要 --source <依据来源>：owner/owner-approved/tool/check/subagent/peer/generated/inference' }
+      return { kind: 'rules', action: 'add', text: text.value, why: why.value, source: source.value }
+    }
+    case 'confirm':
+    case 'reject': {
+      if (tail.length === 0) return { kind: 'invalid', reason: `rules ${action} 需要一个待确认 id` }
+      const id = firstWord(tail)
+      const note = tail.slice(id.length).trim()
+      return { kind: 'rules', action, id, ...(note.length === 0 ? {} : { note }) }
+    }
+    default:
+      return { kind: 'invalid', reason: `未知 rules 动作：${action}（list/add/confirm/reject）` }
+  }
+}
+
 /** Parse only the grammar owned by `/memory`. */
 export function parseMemoryCommand(rawInput: string): MemoryCommand {
   const input = rawInput.trim()
@@ -158,6 +209,10 @@ export function parseMemoryCommand(rawInput: string): MemoryCommand {
       return parseDispatchFamily(head, rest)
     case 'ledger':
       return { kind: 'ledger' }
+    case 'rules':
+      return parseRules(rest)
+    case 'rings':
+      return { kind: 'rings' }
     default:
       return { kind: 'invalid', reason: `未知子命令：${head}` }
   }

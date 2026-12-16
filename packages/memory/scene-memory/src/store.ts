@@ -27,22 +27,33 @@ import {
   BOARD_FILES,
   DISPATCH_MAX_MESSAGES,
   DISPATCH_UNACK_WINDOW_MS,
+  NINE_RINGS,
+  RULE_AUTHORITY_SOURCES,
+  buildRingsReport,
   dispatchHash,
   dispatchTextProblem,
   emptyIndexDocument,
   emptyLedgerDocument,
+  emptyRingsDocument,
+  emptyRulesDocument,
   emptyTodoDocument,
   parseHealthDocument,
   parseIndexDocument,
   parseLedgerDocument,
+  parseRingsDocument,
+  parseRulesDocument,
   parseTodoDocument,
   renderHealth,
   renderIndex,
   renderInbox,
+  renderRings,
+  renderRules,
   renderTodos,
+  ruleInitialState,
+  ruleProblem,
   todoProblem,
 } from './board.ts'
-import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, LedgerView, TodoDocument, TodoItem } from './board-types.ts'
+import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, LedgerView, RingId, RingsDocument, RingsReport, RuleProposal, RuleSource, RulesDocument, RulesView, TodoDocument, TodoItem } from './board-types.ts'
 import type {
   BindingRow,
   BindingStatus,
@@ -1157,6 +1168,144 @@ export class SceneMemoryStore extends Service {
       receivedWaiting: document.records.filter(record => record.to === domain && record.state === 'dispatched'),
       unackWindowMs: DISPATCH_UNACK_WINDOW_MS,
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // 待确认清单：规则只认机主。非机主来源的提议一律停在 pending，
+  // 只有机主拍板（confirmRule / rejectRule）才能改变状态。
+  // -------------------------------------------------------------------------
+
+  private async readRulesDocument(): Promise<RulesDocument> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.rules))
+    return raw === undefined ? emptyRulesDocument() : parseRulesDocument(raw, BOARD_FILES.rules)
+  }
+
+  private async persistRulesDocument(document: RulesDocument): Promise<void> {
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.rules), `${JSON.stringify(document, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.rulesView), renderRules(document))
+  }
+
+  /**
+   * 提一条「该立规矩」的候选。依据来源不是机主时只能进 pending——存储层
+   * 拒绝任何形式的自动升格，这是「规则只认机主」的强制力所在。
+   */
+  async proposeRule(input: {
+    readonly text: string
+    readonly why: string
+    readonly source: RuleSource
+    readonly from: string
+  }): Promise<RuleProposal> {
+    const problem = ruleProblem(input.text, input.why, input.source)
+    if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
+    const proposal: RuleProposal = {
+      id: dispatchHash(`${input.text}\n${input.why}\n${input.source}`),
+      text: input.text.trim(),
+      why: input.why.trim(),
+      source: input.source,
+      from: input.from.trim(),
+      at: new Date().toISOString(),
+      state: ruleInitialState(input.source),
+    }
+    const record = await this.enqueue(async () => {
+      const document = await this.readRulesDocument()
+      const existing = document.rules.find(rule => rule.id === proposal.id)
+      if (existing !== undefined && existing.state !== 'rejected') return existing
+      await this.persistRulesDocument({ rules: [proposal, ...document.rules] })
+      return proposal
+    })
+    await this.appendAudit('rule-propose', record.id, { source: input.source, from: input.from, state: record.state })
+    return record
+  }
+
+  /** 机主拍板：把一条 pending 升为 ruled。`by` 记机主原话，留痕不编造。 */
+  async confirmRule(id: string, decidedText: string, by: string): Promise<RuleProposal> {
+    const updated = await this.enqueue(async () => {
+      const document = await this.readRulesDocument()
+      const index = document.rules.findIndex(rule => rule.id === id)
+      const rule = document.rules[index]
+      if (rule === undefined) throw new SceneMemoryError('BOARD_INVALID', `待确认清单没有这条：${id}`)
+      if (rule.state === 'ruled') throw new SceneMemoryError('BOARD_INVALID', '这条已经是规矩了，不必重复拍板')
+      const next: RuleProposal = { ...rule, state: 'ruled', decidedAt: new Date().toISOString(), ...(decidedText.trim().length === 0 ? {} : { decidedText: decidedText.trim() }) }
+      const rules = [...document.rules]
+      rules[index] = next
+      await this.persistRulesDocument({ rules })
+      return next
+    })
+    await this.appendAudit('rule-confirm', id, { by, decidedText })
+    return updated
+  }
+
+  /** 机主驳回：留档不删，说明为什么没立。 */
+  async rejectRule(id: string, decidedText: string, by: string): Promise<RuleProposal> {
+    const updated = await this.enqueue(async () => {
+      const document = await this.readRulesDocument()
+      const index = document.rules.findIndex(rule => rule.id === id)
+      const rule = document.rules[index]
+      if (rule === undefined) throw new SceneMemoryError('BOARD_INVALID', `待确认清单没有这条：${id}`)
+      const next: RuleProposal = { ...rule, state: 'rejected', decidedAt: new Date().toISOString(), ...(decidedText.trim().length === 0 ? {} : { decidedText: decidedText.trim() }) }
+      const rules = [...document.rules]
+      rules[index] = next
+      await this.persistRulesDocument({ rules })
+      return next
+    })
+    await this.appendAudit('rule-reject', id, { by, decidedText })
+    return updated
+  }
+
+  /** 待确认清单按状态分栏；`ruled` 一栏就是当前生效的规矩集。 */
+  async rulesView(): Promise<RulesView> {
+    const document = await this.readRulesDocument()
+    return {
+      pending: document.rules.filter(rule => rule.state === 'pending'),
+      ruled: document.rules.filter(rule => rule.state === 'ruled'),
+      rejected: document.rules.filter(rule => rule.state === 'rejected'),
+      authoritySources: RULE_AUTHORITY_SOURCES,
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 消息九环自检：实测环由台账派生，人工环靠填写；只报告，不改写台账。
+  // -------------------------------------------------------------------------
+
+  private async readRingsDocument(): Promise<RingsDocument> {
+    const raw = await readIfPresent(this.boardPath(BOARD_FILES.rings))
+    return raw === undefined ? emptyRingsDocument() : parseRingsDocument(raw, BOARD_FILES.rings)
+  }
+
+  /** 补写人工环的判据答案；实测环的答案写进来也不采信，只留档。 */
+  async writeRingsAnswer(input: { readonly ring: RingId; readonly answer: string; readonly from: string }): Promise<RingsDocument> {
+    const definition = NINE_RINGS.find(candidate => candidate.id === input.ring)
+    if (definition === undefined) throw new SceneMemoryError('BOARD_INVALID', `九环只有 1–9，收到 ${input.ring}`)
+    if (input.answer.trim().length === 0) throw new SceneMemoryError('BOARD_INVALID', '答案不能为空；说不清就是这一环还没到位')
+    if (definition.measured) throw new SceneMemoryError('BOARD_INVALID', `第 ${input.ring} 环 ${definition.name} 由台账实测，不接受人工答案`)
+    const document = await this.readRingsDocument()
+    const next: RingsDocument = {
+      at: new Date().toISOString(),
+      from: input.from,
+      answers: { ...document.answers, [String(input.ring)]: input.answer.trim() },
+    }
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.rings), `${JSON.stringify(next, null, 2)}\n`)
+    await atomicWrite(this.boardPath(BOARD_FILES.ringsView), renderRings(await this.ringsReport()))
+    await this.appendAudit('rings-answer', String(input.ring), { from: input.from })
+    return next
+  }
+
+  /** 九环自检报告：实测环按台账、人工环按已填答案，指出断在第几环。 */
+  async ringsReport(): Promise<RingsReport> {
+    const document = await this.readRingsDocument()
+    const records = (await this.readLedgerDocument()).records
+    return buildRingsReport(new Date().toISOString(), document.answers, records)
+  }
+
+  /** 把最新一次自检结果落盘成可读视图。 */
+  async writeRingsView(): Promise<RingsReport> {
+    const report = await this.ringsReport()
+    await mkdir(this.sharedRoot(), { recursive: true })
+    await atomicWrite(this.boardPath(BOARD_FILES.ringsView), renderRings(report))
+    await this.appendAudit('rings-check', String(report.firstBrokenRing ?? 'ok'))
+    return report
   }
 
   /**

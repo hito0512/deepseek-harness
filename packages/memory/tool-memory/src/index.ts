@@ -11,6 +11,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
 import { MIN_CORE_DUTIES } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
+import { RULE_SOURCES, ruleSourceLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
 import type { BoardAction, ReplyAction } from './internal.ts'
 import {
   BOARD_ACTIONS,
@@ -195,15 +196,17 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'memory_board',
     host: 'independent',
-    description: '读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账。',
+    description: '读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账、待确认清单（规则只认机主）、消息九环自检。',
     parameters: {
       action: { type: 'string', required: true, description: `动作枚举：${BOARD_ACTIONS.join(' / ')}` },
-      text: { type: 'string', description: 'todo_add 的待办一行、health_write 的问题清单等' },
-      id: { type: 'string', description: 'todo_done / todo_archive 的待办 id' },
+      text: { type: 'string', description: 'todo_add 的待办一行、rule_propose 的规矩内容、health_write 的问题清单等' },
+      id: { type: 'string', description: 'todo_done / rule_confirm / rule_reject 的行 id' },
       path: { type: 'string', description: 'index_set 的文档路径' },
       status: { type: 'string', description: 'index_set 的状态：活/常备/留档/待清' },
       ok: { type: 'boolean', description: 'health_write 的体检结论' },
       warnings: { type: 'array', items: { type: 'string' }, description: 'health_write 的警告清单' },
+      why: { type: 'string', description: 'rule_propose 的「为什么觉得该立这条」，必填；说不清理由的提议不进清单' },
+      source: { type: 'string', description: 'rule_propose 的依据来源：owner（机主原话）/ owner-approved（机主同意过的既有条款）/ tool / check / subagent / peer / generated / inference；非机主来源只能停在待确认' },
     },
     output: jsonOutput(BOARD_OUTPUT_SCHEMA),
     async execute(args, exec) {
@@ -268,6 +271,43 @@ export function apply(ctx: Context): void {
           return {
             message: `我发出没回的 ${view.sentUnacked.length} 条；在等我回的 ${view.receivedWaiting.length} 条（超过 24 小时没有回执按未回执处理）`,
             rows: [...view.sentUnacked, ...view.receivedWaiting].map(record => ({ hash: record.hash, direction: record.from === domain ? '发出' : '收到', peer: record.from === domain ? record.to : record.from, at: record.at, state: record.state })),
+          }
+        }
+        case 'rule_propose': {
+          const source = RULE_SOURCES.find(candidate => candidate === args.source)
+          if (source === undefined) throw new ToolArgsError([`source 必须是：${RULE_SOURCES.join(' / ')}`])
+          const proposed = await ctx.sceneMemory.proposeRule({ text: args.text ?? '', why: args.why ?? '', source, from: agent.id })
+          const gate = proposed.state === 'ruled' ? '机主来源，直接立为规矩' : '已记入待确认清单；AI 不得自行升格，等机主拍板'
+          return { message: `待确认清单 [${proposed.id}]：${proposed.text}｜依据 ${ruleSourceLabel(source)}｜${gate}` }
+        }
+        case 'rule_list': {
+          const view = await ctx.sceneMemory.rulesView()
+          return {
+            message: `待机主确认 ${view.pending.length} 条；已立规矩 ${view.ruled.length} 条；已驳回 ${view.rejected.length} 条。只有机主亲口说的或机主同意过的才能立成规矩`,
+            rows: view.pending.map(rule => ({ id: rule.id, kind: '待确认', text: rule.text, why: rule.why, source: rule.source, from: rule.from, at: rule.at })),
+          }
+        }
+        case 'rule_confirm':
+        case 'rule_reject': {
+          const decided = action === 'rule_confirm'
+            ? await ctx.sceneMemory.confirmRule(args.id ?? '', args.text ?? '', agent.id)
+            : await ctx.sceneMemory.rejectRule(args.id ?? '', args.text ?? '', agent.id)
+          return { message: action === 'rule_confirm' ? `已立为规矩 [${decided.id}]：${decided.text}` : `已驳回 [${decided.id}]：${decided.text}` }
+        }
+        case 'rings': {
+          const report = await ctx.sceneMemory.ringsReport()
+          return {
+            message: report.firstBrokenRing === undefined
+              ? '九环全部到位'
+              : `⛔ 这条链断在第 ${report.firstBrokenRing} 环；事故线索 ${report.incidents.length} 条`,
+            rows: report.rings.flatMap(ring => [{
+              ring: ring.id,
+              name: ring.name,
+              verdict: ring.verdict,
+              criterion: ring.criterion,
+              ...(ring.evidence === undefined ? {} : { evidence: ring.evidence }),
+              ...(ring.answer === undefined ? {} : { answer: ring.answer }),
+            }]),
           }
         }
         /* v8 ignore next 2 -- BoardAction is closed and every member is handled above */

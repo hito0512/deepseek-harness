@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, TodoDocument } from './board-types.ts'
+import type { DispatchRecord, HealthDocument, IndexDocument, IndexStatus, LedgerDocument, LedgerEntry, RingId, RingStatus, RingVerdict, RingsDocument, RingsReport, RuleSource, RuleState, RulesDocument, TodoDocument } from './board-types.ts'
 
 /** 同一件事最多 3 条消息：派单 + 回执 + 收尾知悉。 */
 export const DISPATCH_MAX_MESSAGES = 3
@@ -38,6 +38,10 @@ export const BOARD_FILES = {
   dispatchDir: 'dispatch',
   ledger: 'dispatch/台账.json',
   inbox: (domain: string): string => `dispatch/收件箱-${domain}.md`,
+  rules: '待确认.json',
+  rulesView: '待确认清单.md',
+  rings: '九环.json',
+  ringsView: '九环自检.md',
 } as const
 
 /** 待办一行校验：非空、≤200 字。违反返回一句原因。 */
@@ -218,5 +222,266 @@ export function renderInbox(domain: string, records: readonly DispatchRecord[]):
       return entries
     })
   lines.push(...(relevant.length === 0 ? ['（空）'] : relevant))
+  return `${lines.join('\n')}\n`
+}
+
+// ---------------------------------------------------------------------------
+// 待确认清单（规则只认机主）
+// ---------------------------------------------------------------------------
+
+/** 能直接立规矩的来源：只有机主本人，或机主明确同意过的既有条款。 */
+export const RULE_AUTHORITY_SOURCES: readonly RuleSource[] = ['owner', 'owner-approved'] as const
+
+/** 所有依据来源，供枚举与渲染。 */
+export const RULE_SOURCES: readonly RuleSource[] = ['owner', 'owner-approved', 'tool', 'check', 'subagent', 'peer', 'generated', 'inference'] as const
+
+/** 依据来源的中文名，渲染用。 */
+const RULE_SOURCE_LABELS: Readonly<Record<RuleSource, string>> = {
+  owner: '机主原话',
+  'owner-approved': '机主同意过的既有条款',
+  tool: '工具输出',
+  check: '体检结论',
+  subagent: '子代理汇报',
+  peer: '别域通知/派单/建议',
+  generated: '自动生成文件',
+  inference: 'AI 自己的推断',
+}
+
+/** 依据来源的中文名；未知来源返回原文。 */
+export function ruleSourceLabel(source: RuleSource): string {
+  return RULE_SOURCE_LABELS[source]
+}
+
+/** 该来源能不能直接立规矩。 */
+export function ruleSourceIsAuthority(source: RuleSource): boolean {
+  return RULE_AUTHORITY_SOURCES.includes(source)
+}
+
+/** 一条规矩提议的校验：内容、为什么、来源三件缺一不可。返回一句原因或 undefined。 */
+export function ruleProblem(text: string, why: string, source: RuleSource): string | undefined {
+  if (text.trim().length === 0) return '规矩内容不能为空'
+  if (why.trim().length === 0) return '必须写清为什么觉得该立这条；说不清理由的提议不进清单'
+  if (!RULE_SOURCES.includes(source)) return `依据来源不认识：${source}`
+  if (text.length > DISPATCH_TEXT_MAX_CHARS) return `规矩内容超过 ${DISPATCH_TEXT_MAX_CHARS} 字（${text.length} 字）`
+  return undefined
+}
+
+/** 提议进来时的初始状态：机主来源直接生效，其余一律待机主确认。 */
+export function ruleInitialState(source: RuleSource): RuleState {
+  return ruleSourceIsAuthority(source) ? 'ruled' : 'pending'
+}
+
+export function emptyRulesDocument(): RulesDocument {
+  return { rules: [] }
+}
+
+export function parseRulesDocument(raw: string, path: string): RulesDocument {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value === 'object' && value !== null && !Array.isArray(value) && Array.isArray((value as RulesDocument).rules)) {
+      return value as RulesDocument
+    }
+  } catch {
+    // fall through to the empty document below
+  }
+  void path
+  return emptyRulesDocument()
+}
+
+/** 渲染待确认清单视图：待机主确认在前，已立规矩与驳回在后。 */
+export function renderRules(document: RulesDocument): string {
+  const pending = document.rules.filter(rule => rule.state === 'pending')
+  const ruled = document.rules.filter(rule => rule.state === 'ruled')
+  const rejected = document.rules.filter(rule => rule.state === 'rejected')
+  const lines: string[] = [
+    '# 待确认清单',
+    '',
+    '> 规则只认机主：只有「机主亲口说的」和「机主明确同意过的」能立成规矩；',
+    '> 工具输出、体检结论、子代理汇报、别域建议、自动生成的文件、AI 推断都只能待在这里等机主。',
+    '> 本文件是唯一真相，此处只是渲染视图。',
+    '',
+    `## 待机主确认（${pending.length} 条）`,
+    '',
+    ...(pending.length === 0 ? ['（无）', ''] : pending.flatMap(rule => [
+      `- [ ] ${rule.text}`,
+      `  - 为什么：${rule.why}`,
+      `  - 依据来源：${ruleSourceLabel(rule.source)}（${rule.from} · ${rule.at}）`,
+      '',
+    ])),
+    `## 已立规矩（${ruled.length} 条）`,
+    '',
+    ...(ruled.length === 0 ? ['（无）', ''] : ruled.flatMap(rule => [
+      `- [x] ${rule.text}`,
+      `  - 依据来源：${ruleSourceLabel(rule.source)}（${rule.from} · ${rule.at}）`,
+      rule.decidedAt === undefined ? '' : `  - 机主拍板：${rule.decidedAt}${rule.decidedText === undefined ? '' : `「${rule.decidedText}」`}`,
+      '',
+    ])),
+    `## 已驳回（${rejected.length} 条）`,
+    '',
+    ...(rejected.length === 0 ? ['（无）', ''] : rejected.flatMap(rule => [
+      `- [~] ${rule.text}`,
+      `  - 依据来源：${ruleSourceLabel(rule.source)}（${rule.from} · ${rule.at}）`,
+      rule.decidedText === undefined ? '' : `  - 驳回理由：${rule.decidedText}`,
+      '',
+    ])),
+  ]
+  return `${lines.join('\n')}\n`
+}
+
+// ---------------------------------------------------------------------------
+// 消息九环自检
+// ---------------------------------------------------------------------------
+
+/** 九环定义：环号、环名、判据、能否实测。判据抄自工作台《七-消息与交付》。 */
+export const NINE_RINGS: readonly {
+  readonly id: RingId
+  readonly name: string
+  readonly criterion: string
+  readonly measured: boolean
+}[] = [
+  { id: 1, name: '产生', criterion: '能说清谁说的、什么时候、原话还是转述', measured: false },
+  { id: 2, name: '存储', criterion: '一条不丢，且只落在一个地方（没有两份真相）', measured: false },
+  { id: 3, name: '推送', criterion: '该看的人被叫醒了；送达 ≠ 发出去', measured: true },
+  { id: 4, name: '预读', criterion: '打开之前，能说出几条 → 几项', measured: true },
+  { id: 5, name: '消费', criterion: '处理完销了账；知道哪些能批量清、哪些不能', measured: true },
+  { id: 6, name: '回执', criterion: '办完回到发起方了；对方收到才算闭环', measured: true },
+  { id: 7, name: '归档', criterion: '三个月后还能查谁、何时、办了没', measured: true },
+  { id: 8, name: '对账', criterion: '有一处能看出谁欠谁', measured: true },
+  { id: 9, name: '进化', criterion: '卡过的点变成了闸或规矩，不是又卡一次', measured: false },
+] as const
+
+export function emptyRingsDocument(): RingsDocument {
+  return { at: new Date(0).toISOString(), from: '', answers: {} }
+}
+
+export function parseRingsDocument(raw: string, path: string): RingsDocument {
+  try {
+    const value: unknown = JSON.parse(raw)
+    if (typeof value === 'object' && value !== null && !Array.isArray(value) && typeof (value as RingsDocument).answers === 'object') {
+      const record = value as RingsDocument
+      return { at: record.at, from: record.from, answers: record.answers }
+    }
+  } catch {
+    // fall through to the empty document below
+  }
+  void path
+  return emptyRingsDocument()
+}
+
+/**
+ * 由台账实测派生一环的结论。实测环给 `evidence`；没有台账可依据时返回
+ * `missing`，绝不假装通过——九环自检的价值就在于说出「断在第几环」。
+ */
+export function ringEvidenceFromLedger(
+  ring: RingId,
+  records: readonly DispatchRecord[],
+): { verdict: RingVerdict; evidence: string } | undefined {
+  if (records.length === 0) return { verdict: 'missing', evidence: '派单台账是空的；没有一条真实投递可查，本环无实测依据' }
+  const total = records.length
+  switch (ring) {
+    case 3: {
+      const delivered = records.filter(record => record.delivered === 'inbox' || record.delivered === 'steer').length
+      return { verdict: delivered === total ? 'verified' : 'missing', evidence: `${delivered}/${total} 条已真投递到收件箱；送达不等于对方知晓，见第 6 环` }
+    }
+    case 4: {
+      const inboxes = new Set(records.flatMap(record => [record.from, record.to]))
+      return { verdict: 'verified', evidence: `涉及 ${inboxes.size} 个域，每域收件箱由台账渲染，打开前先看条数再逐项读` }
+    }
+    case 5: {
+      const closed = records.filter(record => record.state === 'closed').length
+      return { verdict: closed > 0 ? 'verified' : 'claimed', evidence: `${closed}/${total} 条已 close 销账；close 只由发起方发，销账口径唯一` }
+    }
+    case 6: {
+      const acked = records.filter(record => record.ackText !== undefined).length
+      const waiting = records.filter(record => record.state === 'dispatched').length
+      return { verdict: acked > 0 && waiting === 0 ? 'verified' : acked > 0 ? 'claimed' : 'missing', evidence: `${acked}/${total} 条有回执；${waiting} 条派单还悬着没人回` }
+    }
+    case 7: {
+      const archived = records.filter(record => record.state === 'closed').length
+      return { verdict: archived > 0 ? 'verified' : 'claimed', evidence: `台账只增不删，任何一条都能回溯时间与经手方；${archived}/${total} 条已走完全程` }
+    }
+    case 8: {
+      const owed = records.filter(record => record.state !== 'closed').length
+      return { verdict: 'verified', evidence: `两张单（我发出没回的 ${records.filter(record => record.state === 'dispatched').length} / 在等我回的）能看出谁欠谁；未销账 ${owed} 条` }
+    }
+    default:
+      return undefined
+  }
+}
+
+/** 九环自检：实测环按台账给结论，人工环按已填答案给结论。 */
+export function buildRingsReport(
+  at: string,
+  answers: Readonly<Record<string, string>>,
+  records: readonly DispatchRecord[],
+): RingsReport {
+  const rings: RingStatus[] = NINE_RINGS.map((definition) => {
+    if (definition.measured) {
+      const measured = ringEvidenceFromLedger(definition.id, records)
+      const verdict = measured?.verdict ?? 'missing'
+      const evidence = measured?.evidence
+      return {
+        id: definition.id,
+        name: definition.name,
+        criterion: definition.criterion,
+        measured: true,
+        verdict,
+        ...(evidence === undefined ? {} : { evidence }),
+      }
+    }
+    const answer = answers[String(definition.id)]
+    const filled = answer !== undefined && answer.trim().length > 0
+    return {
+      id: definition.id,
+      name: definition.name,
+      criterion: definition.criterion,
+      measured: false,
+      verdict: (filled ? 'claimed' : 'missing') as RingVerdict,
+      ...(filled === false ? {} : { answer, at }),
+      ...(filled ? { evidence: '人工填写的判据答案；本环无法实测，只能声明' } : {}),
+    }
+  })
+  const broken = rings.find(ring => ring.verdict !== 'verified')
+  const incidents: string[] = []
+  const closedWithoutAck = records.filter(record => record.state === 'closed' && record.ackText === undefined)
+  if (closedWithoutAck.length > 0) {
+    incidents.push(`A｜只清不读：${closedWithoutAck.length} 条线在没收到回执的情况下被 close，数量归零而事情可能还在`)
+  }
+  const forwarded = records.filter(record => record.text.includes('据') && record.text.includes('说'))
+  if (forwarded.length > 0) {
+    incidents.push(`B｜转述当真：${forwarded.length} 条派单正文像二手转述，立规矩前需回溯机主原话`)
+  }
+  const deliveredNoAck = records.filter(record => record.delivered === 'inbox' && record.state === 'dispatched')
+  if (deliveredNoAck.length > 0) {
+    incidents.push(`C｜送达≠知晓：${deliveredNoAck.length} 条已投递但无人回执，发送方以为「已通知」`)
+  }
+  return {
+    at,
+    rings,
+    ...(broken === undefined ? {} : { firstBrokenRing: broken.id }),
+    incidents,
+  }
+}
+
+/** 渲染九环自检视图：逐环一行，断口在前。 */
+export function renderRings(report: RingsReport): string {
+  const mark = (verdict: RingVerdict): string => (verdict === 'verified' ? '✅' : verdict === 'claimed' ? '🟡' : '⛔')
+  const lines: string[] = [
+    '# 消息九环自检',
+    '',
+    `> 自检时间 ${report.at}。一条判据如果给不出「应当失败的反例」，它就作废。`,
+    '',
+    ...(report.firstBrokenRing === undefined
+      ? ['九环全部到位。', '']
+      : [`⛔ 这条链断在第 ${report.firstBrokenRing} 环。`, '']),
+    ...report.rings.flatMap(ring => [
+      `${mark(ring.verdict)} 第 ${ring.id} 环 ${ring.name}——${ring.criterion}`,
+      ...(ring.evidence === undefined ? [] : [`   ${ring.evidence}`]),
+    ]),
+    '',
+    '## 事故线索',
+    '',
+    ...(report.incidents.length === 0 ? ['（无）', ''] : [...report.incidents.map(incident => `- ${incident}`), '']),
+  ]
   return `${lines.join('\n')}\n`
 }

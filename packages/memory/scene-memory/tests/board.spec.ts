@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { SceneMemoryStore } from '../src/store.ts'
-import { BOARD_FILES, dispatchHash, dispatchTextProblem, parseIndexStatus, todoProblem } from '../src/board.ts'
+import { BOARD_FILES, dispatchHash, dispatchTextProblem, NINE_RINGS, parseIndexStatus, ruleSourceIsAuthority, ruleSourceLabel, todoProblem } from '../src/board.ts'
 
 let home: string
 let previousHome: string | undefined
@@ -160,5 +160,140 @@ describe('派单体系', () => {
     expect(fromApollo.receivedWaiting).toHaveLength(1)
     expect(fromApollo.receivedWaiting[0]?.from).toBe('织女')
     expect(fromApollo.unackWindowMs).toBe(24 * 60 * 60 * 1000)
+  })
+})
+
+describe('待确认清单：规则只认机主', () => {
+  it('非机主来源只能停在 pending，机主来源直接生效', async () => {
+    const service = store()
+    const fromTool = await service.proposeRule({ text: '每次改完都跑体检', why: '体检脚本报过 warning', source: 'tool', from: '阿波罗' })
+    expect(fromTool.state).toBe('pending')
+    const fromPeer = await service.proposeRule({ text: '派单必须带四件套', why: '织女建议', source: 'peer', from: '阿波罗' })
+    expect(fromPeer.state).toBe('pending')
+    const fromOwner = await service.proposeRule({ text: '规矩只认机主', why: '涛哥原话', source: 'owner', from: 'owner' })
+    expect(fromOwner.state).toBe('ruled')
+    const view = await service.rulesView()
+    expect(view.pending).toHaveLength(2)
+    expect(view.ruled).toHaveLength(1)
+    expect(view.authoritySources).toEqual(['owner', 'owner-approved'])
+  })
+
+  it('存储层不自动升格：只有机主拍板才能转 ruled，且重复拍板被拒', async () => {
+    const service = store()
+    const peer = await service.proposeRule({ text: '派单必须带四件套', why: '织女建议', source: 'peer', from: '阿波罗' })
+    const confirmed = await service.confirmRule(peer.id, '涛哥：同意', 'owner')
+    expect(confirmed.state).toBe('ruled')
+    expect(confirmed.decidedAt).toBeDefined()
+    expect(confirmed.decidedText).toBe('涛哥：同意')
+    await expect(service.confirmRule(peer.id, '再批一次', 'owner')).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.confirmRule('不存在', '拍板', 'owner')).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    const audit = await readFile(join(home, 'data', 'memory', '_audit', '写入日志.jsonl'), 'utf8')
+    expect(audit).toContain('rule-propose')
+    expect(audit).toContain('rule-confirm')
+  })
+
+  it('驳回留档不删；空内容与超长内容拒绝', async () => {
+    const service = store()
+    const candidate = await service.proposeRule({ text: 'AI 自创规矩', why: '推断出来的', source: 'inference', from: '织女' })
+    const rejected = await service.rejectRule(candidate.id, '不立', 'owner')
+    expect(rejected.state).toBe('rejected')
+    const document = JSON.parse(await readFile(join(home, 'data', 'memory', '_shared', BOARD_FILES.rules), 'utf8')) as { rules: unknown[] }
+    expect(document.rules).toHaveLength(1)
+    await expect(service.proposeRule({ text: '', why: '空内容', source: 'tool', from: '阿波罗' })).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.proposeRule({ text: '规矩', why: '', source: 'tool', from: '阿波罗' })).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.proposeRule({ text: '规'.repeat(201), why: '超长', source: 'tool', from: '阿波罗' })).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    const view = await readFile(join(home, 'data', 'memory', '_shared', BOARD_FILES.rulesView), 'utf8')
+    expect(view).toContain('规则只认机主')
+    expect(view).toContain('AI 自创规矩')
+  })
+
+  it('同一提议重复提交幂等，不重复登记', async () => {
+    const service = store()
+    const input = { text: '体检必须落盘', why: '体检结论重复出现', source: 'check' as const, from: '阿波罗' }
+    const first = await service.proposeRule(input)
+    const second = await service.proposeRule(input)
+    expect(second.id).toBe(first.id)
+    const view = await service.rulesView()
+    expect(view.pending).toHaveLength(1)
+  })
+
+  it('来源标签与权限判定', () => {
+    expect(ruleSourceIsAuthority('owner')).toBe(true)
+    expect(ruleSourceIsAuthority('owner-approved')).toBe(true)
+    for (const source of ['tool', 'check', 'subagent', 'peer', 'generated', 'inference'] as const) {
+      expect(ruleSourceIsAuthority(source)).toBe(false)
+    }
+    expect(ruleSourceLabel('peer')).toBe('别域通知/派单/建议')
+  })
+})
+
+describe('消息九环自检', () => {
+  it('九环定义齐全，实测环与人工环划分正确', () => {
+    expect(NINE_RINGS).toHaveLength(9)
+    expect(NINE_RINGS.map(ring => ring.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(NINE_RINGS.every(ring => ring.criterion.length > 0)).toBe(true)
+    const measured = NINE_RINGS.filter(ring => ring.measured).map(ring => ring.id)
+    expect(measured).toEqual([3, 4, 5, 6, 7, 8])
+  })
+
+  it('空台账时如实说「无实测依据」，并指出断在第 1 环', async () => {
+    const service = store()
+    const report = await service.ringsReport()
+    expect(report.firstBrokenRing).toBe(1)
+    expect(report.rings[0]?.verdict).toBe('missing')
+    const receipt = report.rings[5]
+    expect(receipt?.verdict).toBe('missing')
+    expect(receipt?.evidence).toContain('台账是空的')
+    expect(report.incidents).toHaveLength(0)
+  })
+
+  it('派单与回执后，实测环转 verified，人工环仍是 claimed', async () => {
+    const service = await twoDomains()
+    const record = await service.dispatchOrder('阿波罗', '织女', '索引缺 3 条登记。照规范补行，补完跑体检应 ⛔0。我在等你的回执。')
+    await service.acknowledgeDispatch(record.hash, '结论：补齐。证据：⛔0。落盘：_shared/总索引.md', '织女')
+    const report = await service.ringsReport()
+    const push = report.rings[2]
+    const receipt = report.rings[5]
+    expect(push?.verdict).toBe('verified')
+    expect(receipt?.verdict).toBe('verified')
+    expect(report.rings[0]?.verdict).toBe('missing')
+    expect(report.firstBrokenRing).toBe(1)
+  })
+
+  it('实测环拒收人工答案，人工环填写后转 claimed', async () => {
+    const service = store()
+    await expect(service.writeRingsAnswer({ ring: 6, answer: '人工答案', from: '阿波罗' })).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.writeRingsAnswer({ ring: 9, answer: '   ', from: '阿波罗' })).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await service.writeRingsAnswer({ ring: 9, answer: '卡过的点已变成 BOARD_INVALID 闸', from: '阿波罗' })
+    const report = await service.ringsReport()
+    expect(report.rings[8]?.verdict).toBe('claimed')
+    expect(report.rings[8]?.answer).toContain('BOARD_INVALID')
+  })
+
+  it('走完回执的线不留事故线索，悬着未回的派单报「送达≠知晓」', async () => {
+    const service = await twoDomains()
+    const record = await service.dispatchOrder('阿波罗', '织女', '帮我跑一遍结构检查')
+    await service.acknowledgeDispatch(record.hash, '结论：通过。证据：⛔0', '织女')
+    await service.closeDispatch(record.hash, '知悉【结束】', '阿波罗')
+    const clean = await service.ringsReport()
+    expect(clean.incidents).toHaveLength(0)
+    expect(clean.rings[4]?.verdict).toBe('verified')
+
+    const stranded = await service.dispatchOrder('阿波罗', '织女', '第二件事也要办，跑完回我')
+    expect(stranded.state).toBe('dispatched')
+    const strandedReport = await service.ringsReport()
+    const incidentC = strandedReport.incidents.find(incident => incident.startsWith('C｜'))
+    expect(incidentC).toBeDefined()
+    expect(incidentC).toContain('送达≠知晓')
+  })
+
+  it('writeRingsView 落盘可读视图并指出断环', async () => {
+    const service = store()
+    const report = await service.writeRingsView()
+    expect(report.firstBrokenRing).toBe(1)
+    const view = await readFile(join(home, 'data', 'memory', '_shared', BOARD_FILES.ringsView), 'utf8')
+    expect(view).toContain('消息九环自检')
+    expect(view).toContain('断在第 1 环')
+    expect(view).toContain('第 6 环 回执')
   })
 })

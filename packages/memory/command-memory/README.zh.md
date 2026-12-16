@@ -52,10 +52,14 @@ kind: "package-reference"
 | `/memory close <hash> <知悉>` | 以发起域名义收尾销账；每条线最多一条收尾 |
 | `/memory inbox [<域>]` | 渲染一个域的收件箱（派给我的、我发出的回执、我收到的知悉） |
 | `/memory ledger` | 显示两张单台账：我发出没回的 / 在等我回的 |
+| `/memory rules add <内容> --why <为什么> --source <来源>` | 把一条规矩提议记入待确认清单；只有机主来源立即生效 |
+| `/memory rules confirm <id> [原话]` / `rules reject <id> [理由]` | 机主拍板：把待确认升为规矩，或带理由驳回 |
+| `/memory rules list` | 分栏列出待确认 / 已立规矩 / 已驳回 |
+| `/memory rings` | 跑消息九环自检，指出断在第几环 |
 
 ### 输入语法
 
-子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。`todo`、`index`、`dispatch`、`ack`、`close`、`inbox` 在子命令后取一个动作或目标词；`dispatch`、`ack`、`close` 以调用会话绑定的域名义执行。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
+子命令不区分大小写。`init`、`use`、`stamp` 的第一个词是域 id；`stamp` 后面用斜杠分隔的列表作为职责，并接受 `--session <id>` / `--card <path>` 标志。`交接` 原样取剩余文本，可带前置 `--force`。`check` 可带一个域 id 或 `--all`，不带参数时检查所有域。`todo`、`index`、`dispatch`、`ack`、`close`、`inbox`、`rules`、`rings` 在子命令后取一个动作或目标词；`dispatch`、`ack`、`close`、`rules add` 以调用会话绑定的域名义执行。`rules add` 的标志值取到下一个标志为止，因此可以带空格。无法识别的子命令和缺少必填参数会返回带用法行的直接错误。
 
 ### 组合
 
