@@ -106,6 +106,16 @@ export interface UseResult {
   readonly stale: boolean
 }
 
+/** Result of claiming a domain by the current session id. */
+export interface ClaimResult {
+  readonly domain: string
+  readonly identity: Identity | undefined
+  readonly handoff: Handoff
+  readonly stale: boolean
+  /** true when this call performed the binding; false when the domain was already bound. */
+  readonly claimed: boolean
+}
+
 /** One row of the aggregate identity index. */
 export interface IdentityMapRow {
   readonly domain: string
@@ -621,6 +631,35 @@ export class SceneMemoryStore extends Service {
   async handoffAge(domain: string): Promise<number | undefined> {
     const info = await stat(join(this.domainRoot(domain), FILES.handoff)).catch(() => undefined)
     return info === undefined ? undefined : Date.now() - info.mtimeMs
+  }
+
+  /**
+   * Claim a domain for the caller's session without a shell command: the
+   * identity card stamped with this session id wins, and the domain is bound
+   * as by `useDomain`. An already-bound process returns its domain unchanged.
+   * Returns undefined when nothing is bound and no identity card matches, so
+   * the caller can offer the domain list instead of guessing.
+   */
+  async claimBySession(sessionId: string): Promise<ClaimResult | undefined> {
+    const current = await this.currentDomain()
+    if (current !== undefined) {
+      const use = await this.useDomain(current)
+      return {
+        domain: current,
+        identity: await this.readIdentity(current).catch(() => undefined),
+        handoff: await this.readHandoff(current),
+        stale: use.stale,
+        claimed: false,
+      }
+    }
+    for (const domain of await this.domains()) {
+      const identity = await this.readIdentity(domain).catch(() => undefined)
+      if (identity?.sessionId !== sessionId) continue
+      const use = await this.useDomain(domain)
+      await this.appendAudit('claim', domain, { sessionId })
+      return { domain, identity, handoff: await this.readHandoff(domain), stale: use.stale, claimed: true }
+    }
+    return undefined
   }
 
   /** Read the shared exception list; entries are data, never scattered in code. */

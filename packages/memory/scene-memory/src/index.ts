@@ -6,6 +6,7 @@
 
 import { SceneMemoryError, SceneMemoryStore } from './store.ts'
 import type {
+  ClaimResult,
   DomainRow,
   HandoffWriteResult,
   IdentityMapRow,
@@ -22,6 +23,7 @@ declare module '@deepseek-ai/cordis' {
 
 export { SceneMemoryError, SceneMemoryStore }
 export type {
+  ClaimResult,
   DomainRow,
   HandoffWriteResult,
   IdentityMapRow,

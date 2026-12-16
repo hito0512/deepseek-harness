@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Scene-memory tools",
+    "description": "Model-facing scene-memory tools: per-session domain claim and one-call domain setup."
+  }
+}

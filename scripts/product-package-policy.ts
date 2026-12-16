@@ -19,6 +19,7 @@ export const PRODUCT_PACKAGE_POLICY: Readonly<Record<string, ProductPackagePolic
   'packages/memory/scene-memory': { category: 'optional', reason: 'Per-domain scene-memory store mounted by deployments that enable durable cross-session handoffs.' },
   'packages/memory/command-memory': { category: 'optional', reason: 'Human /memory command family mounted only by interactive deployments with a command adapter.' },
   'packages/memory/context-memory': { category: 'optional', reason: 'System-prompt handoff section enabled by deployments composing scene memory into model context.' },
+  'packages/memory/tool-memory': { category: 'optional', reason: 'Model-facing scene-memory tools enabled by deployments that let the agent claim and set up domains.' },
   'packages/webai/webai-core': { category: 'optional', reason: 'Web AI bridge service driving logged-in sites through Playwright profiles; mounted only by deployments composing the webai group.' },
   'packages/webai/webai-sites': { category: 'optional', reason: 'Built-in site descriptors registered only when the deployment enables the webai bridge.' },
   'packages/webai/webai-tools': { category: 'optional', reason: 'Model tools over the web AI bridge, enabled only when the deployment enables the webai group.' },

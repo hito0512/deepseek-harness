@@ -31,7 +31,7 @@ Every package lives in exactly one group; new packages join existing groups, and
 | [`core/`](core/README.md) | Product API spine: sessions, prompts, tools, agent services, and the concrete loop |
 | [`api/`](api/README.md) | Remote BFF assembly and Typert RPC gateway |
 | [`typert/`](typert/README.md) | Type graph generation, artifact loading, and runtime registry |
-| [`memory/`](memory/README.md) | Per-domain durable scene memory: handoff store, human command, bounded injection |
+| [`memory/`](memory/README.md) | Per-domain durable scene memory: handoff store, human command, bounded injection, model tools |
 | [`webai/`](webai/README.md) | Free web-AI bridge: logged-in site driving, per-site tools, markdown output |
 | [`goal/`](goal/README.md) | Same-session goal persistence and lifecycle |
 | [`schedule/`](schedule/README.md) | Host-owned scheduled follow-ups |

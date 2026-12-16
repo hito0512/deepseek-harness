@@ -287,6 +287,7 @@
     { "path": "./packages/memory/scene-memory" },
     { "path": "./packages/memory/command-memory" },
     { "path": "./packages/memory/context-memory" },
+    { "path": "./packages/memory/tool-memory" },
     { "path": "./packages/webai/webai-core" },
     { "path": "./packages/webai/webai-sites" },
     { "path": "./packages/webai/webai-tools" },

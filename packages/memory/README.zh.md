@@ -27,6 +27,7 @@ memory 组为会跨会话返回的工作保存持久交接。存储在 harness �
 | [`scene-memory`](scene-memory/README.zh.md) | 按域存储：交接、决策、身份、索引、归档、摘要投影 | `ctx.sceneMemory` |
 | [`command-memory`](command-memory/README.zh.md) | 人工 `/memory` 命令族 | 注册到 `ctx.commands` |
 | [`context-memory`](context-memory/README.zh.md) | 系统提示中的有界 §〇 摘要 | 注册到 `ctx.systemPrompt` |
+| [`tool-memory`](tool-memory/README.zh.md) | 面向模型的工具：按会话认领、一次调用建域 | 注册到 `ctx.tools` |
 
 -----
 

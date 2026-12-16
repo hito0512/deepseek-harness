@@ -134,6 +134,43 @@ describe('SceneMemoryStore.appendDecision', () => {
   })
 })
 
+describe('SceneMemoryStore.claimBySession', () => {
+  it('claims the domain whose identity card carries the session id and refreshes the summary', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.writeHandoff('cmd', handoffWith('写测试到一半'))
+
+    const claimed = await service.claimBySession('session-cmd')
+    expect(claimed).not.toBeUndefined()
+    expect(claimed?.domain).toBe('cmd')
+    expect(claimed?.claimed).toBe(true)
+    expect(claimed?.identity?.title).toBe('命令场景')
+    expect(claimed?.handoff.next[0]?.text).toBe('写测试到一半')
+    expect(service.currentSummary()?.domain).toBe('cmd')
+  })
+
+  it('returns the bound domain idempotently on a second claim', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+
+    const first = await service.claimBySession('session-cmd')
+    expect(first?.claimed).toBe(true)
+    const second = await service.claimBySession('other-session')
+    expect(second?.domain).toBe('cmd')
+    expect(second?.claimed).toBe(false)
+  })
+
+  it('returns undefined when nothing is bound and no card matches', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+
+    expect(await service.claimBySession('session-nobody')).toBeUndefined()
+  })
+})
+
 describe('SceneMemoryStore.stamp and check', () => {
   it('stamps a valid identity and check passes', async () => {
     const service = store()

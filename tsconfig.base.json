@@ -673,6 +673,7 @@
       "@deepseek-ai/dsh-sandbox-ssh": ["./packages/ssh/sandbox-ssh/src"],
       "@deepseek-ai/dsh-sandbox-windows-acl": ["./packages/sandbox/sandbox-windows-acl/src"],
       "@deepseek-ai/dsh-scene-memory": ["./packages/memory/scene-memory/src"],
+      "@deepseek-ai/dsh-tool-memory": ["./packages/memory/tool-memory/src"],
       "@deepseek-ai/dsh-schedule": ["./packages/schedule/schedule/src"],
       "@deepseek-ai/dsh-scope": ["./packages/core/scope/src"],
       "@deepseek-ai/dsh-sdk-app": ["./packages/bundle/sdk-app/src"],

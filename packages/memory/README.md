@@ -27,6 +27,7 @@ The memory group keeps a durable handoff for work that returns across sessions. 
 | [`scene-memory`](scene-memory/README.md) | Per-domain store: handoff, decisions, identity, index, archive, summary projection | `ctx.sceneMemory` |
 | [`command-memory`](command-memory/README.md) | Human `/memory` command family | registers on `ctx.commands` |
 | [`context-memory`](context-memory/README.md) | Bounded §〇 summary in the system prompt | registers on `ctx.systemPrompt` |
+| [`tool-memory`](tool-memory/README.md) | Model-facing tools: per-session claim and one-call setup | registers on `ctx.tools` |
 
 -----
 

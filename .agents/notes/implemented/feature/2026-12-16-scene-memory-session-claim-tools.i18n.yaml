@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-16-scene-memory-session-claim-tools.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-16-scene-memory-session-claim-tools.md
+/agent-note-scene-memory-session-claim-tools:
+  en: 3f912ca0a17415b8
+  zh: b668f528813ed7ee
+/agent-note-scene-memory-session-claim-tools/problem:
+  en: 424516569c7442fd
+  zh: a969ea0c370aa96f
+/agent-note-scene-memory-session-claim-tools/decision:
+  en: f35e77d17d9e3d1f
+  zh: 68f29730e7d69625
+/agent-note-scene-memory-session-claim-tools/alternatives-considered:
+  en: 5d4ac78f159f8505
+  zh: 703ebf25b0d1fcaa
+/agent-note-scene-memory-session-claim-tools/consequences:
+  en: 7135004093613b5a
+  zh: 1d8ff0bcc144b184
