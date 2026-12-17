@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
+import type { BuiltinView } from './mount.ts'
 import type { NS } from './locales.ts'
+import { CommandView, PlanningView, MemoryView } from './SceneViews.tsx'
 import css from './WorkbenchPage.module.css'
 
 /** Snapshot supplied to the page by the plugin's store. */
@@ -20,6 +22,14 @@ export interface WorkbenchInjected {
   refresh: () => void
   /** Layout face: the page reports full-window ownership while mounted. */
   layout: ILayout
+  /** Domain selected on the home toolbar; empty means the Home scene. */
+  selectedDomain: string
+  /** Report the domain the user switches to inside the workbench. */
+  onSelectDomain: (domain: string) => void
+  /** Built-in view open in the workbench; empty means the domain launcher. */
+  view: BuiltinView | ''
+  /** Switch to a built-in view from inside the workbench. */
+  onSelectView: (view: BuiltinView) => void
 }
 
 export type WorkbenchPageProps = PropsRuntime<'main'> & PropsLocale<typeof NS> & WorkbenchInjected
@@ -31,6 +41,13 @@ export function ageLabel(age: number | null, t: WorkbenchPageProps['t']): string
   if (minutes < 60) return t('age.minutes', { n: String(minutes) })
   return t('age.hours', { n: String(Math.floor(minutes / 60)) })
 }
+
+/** Built-in views on the toolbar, ahead of the memory domains. */
+const BUILTINS: readonly { id: BuiltinView; glyph: string; key: 'nav.command' | 'nav.planning' | 'nav.memory' }[] = [
+  { id: 'command', glyph: '⌘', key: 'nav.command' },
+  { id: 'planning', glyph: '🗺', key: 'nav.planning' },
+  { id: 'memory', glyph: '🧠', key: 'nav.memory' },
+]
 
 /** Diagnostic state to its locale key; a literal map keeps `t` keys type-checked. */
 const STATE_KEY = {
@@ -94,7 +111,6 @@ function SceneOverview({ scene, t }: { scene: SceneView; t: WorkbenchPageProps['
           ? <div className={css.claimEmpty}>
             <span className={css.glyph}>◈</span>
             <p>{t('unclaimed')}</p>
-            <span className={css.hint}>/memory init {scene.domain}</span>
           </div>
           : <div className={css.fields}>
             <div className={css.field}>
@@ -175,13 +191,31 @@ function ChatPanel({ t }: { t: WorkbenchPageProps['t'] }) {
  * and a click opens that scene's dashboard.
  */
 export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
-  const { scenes, notices, error, refresh, layout, t } = props
-  const [active, setActive] = useState<number | null>(null)
+  const { scenes, notices, error, refresh, layout, selectedDomain, onSelectDomain, view, onSelectView, t } = props
+  const selectedIndex = scenes.findIndex(scene => scene.domain === selectedDomain)
+  const [active, setActive] = useState<number | null>(selectedIndex >= 0 ? selectedIndex : null)
   const onRefresh = useCallback(() => { refresh() }, [refresh])
-  const onPick = useCallback((index: number) => { setActive(index) }, [])
+  const onBuiltin = useCallback((next: BuiltinView) => {
+    setActive(null)
+    onSelectView(next)
+  }, [onSelectView])
+  const builtinView = (): ReactNode => {
+    if (view === 'command') return <CommandView />
+    if (view === 'planning') return <PlanningView />
+    if (view === 'memory') return <MemoryView />
+    return null
+  }
+  const onPick = useCallback((index: number) => {
+    setActive(index)
+    onSelectDomain(scenes[index]?.domain ?? '')
+  }, [onSelectDomain, scenes])
   const onIconToggle = useCallback((index: number) => {
-    setActive(current => current === index ? null : index)
-  }, [])
+    setActive((current) => {
+      const next = current === index ? null : index
+      onSelectDomain(next === null ? '' : scenes[next]?.domain ?? '')
+      return next
+    })
+  }, [onSelectDomain, scenes])
   const onHome = useCallback(() => { layout.selectPanel(null) }, [layout])
 
   useEffect(() => {
@@ -193,6 +227,66 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
   const bound = scenes.filter(scene => scene.state !== 'err').length
   const noticeCount = splitNotices(notices).entries.length
 
+  const renderStage = (): ReactNode => {
+    const builtin = builtinView()
+    if (builtin !== null) return <main className={css.stage}>{builtin}</main>
+    if (scenes.length === 0) return <p className={css.emptyLarge}>{t('noScenes')}</p>
+    if (activeScene === undefined) {
+      return (
+        <main className={css.stage}>
+          <div className={css.launcher}>
+            <p className={css.pickHint}>{t('pickHint')}</p>
+            <div className={css.iconGrid}>
+              <button type="button" className={`${css.launcherCell} ${css.launcherCellHome}`} onClick={onHome}>
+                <span className={css.launcherIcon}><FishLogo size={30} /></span>
+                <span className={css.launcherLabel}>{t('brand')}</span>
+                <span className={css.launcherDomain}>{t('homeSub')}</span>
+              </button>
+              {scenes.map((scene, index) => (
+                <button
+                  key={scene.domain}
+                  type="button"
+                  className={css.launcherCell}
+                  style={{ '--scene-hue': String(sceneHue(scene.domain)) } as CSSProperties}
+                  onClick={() => { onPick(index) }}
+                >
+                  <span className={css.launcherIcon}>
+                    {sceneGlyph(scene)}
+                    <span className={`${css.sceneIconDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
+                  </span>
+                  <span className={css.launcherLabel}>{scene.title}</span>
+                  <span className={css.launcherDomain}>{scene.domain}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </main>
+      )
+    }
+    return (
+      <main className={css.stage}>
+        <div className={css.panelGrid}>
+          <SceneOverview scene={activeScene} t={t} />
+          <section className={`${css.panel} ${css.noticePanel} ${css.span4}`} style={{ animationDelay: '45ms' }}>
+            <PanelHead no="02" title={t('notices')} sub={String(noticeCount)} />
+            <div className={css.listBody}>
+              {noticeCount === 0
+                ? <p className={css.claimHint}>{t('noNotices')}</p>
+                : splitNotices(notices).entries.map((entry, index) => (
+                  <div key={`${entry}-${index}`} className={css.noticeItem}>
+                    <span className={css.noticeSrc}>{t('notices')}</span>
+                    <span className={css.noticeText}>{entry}</span>
+                  </div>
+                ))}
+            </div>
+          </section>
+          <SceneList scenes={scenes} active={active ?? 0} onSelect={onPick} t={t} />
+          <ChatPanel t={t} />
+        </div>
+      </main>
+    )
+  }
+
   return (
     <div className={css.page}>
       <header className={css.topbar}>
@@ -200,17 +294,28 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
         <nav className={css.sceneTabs}>
           <button
             type="button"
-            className={`${css.sceneIcon} ${css.homeIcon} ${active === null ? css.sceneIconActive : ''}`}
+            className={`${css.sceneIcon} ${css.homeIcon} ${view === '' && active === null ? css.sceneIconActive : ''}`}
             onClick={onHome}
             title={t('back')}
           >
-            DSH
+            <FishLogo size={17} />
           </button>
+          {BUILTINS.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              className={`${css.sceneIcon} ${view === item.id ? css.sceneIconActive : ''}`}
+              onClick={() => { onBuiltin(item.id) }}
+              title={t(item.key)}
+            >
+              {item.glyph}
+            </button>
+          ))}
           {scenes.map((scene, index) => (
             <button
               key={scene.domain}
               type="button"
-              className={`${css.sceneIcon} ${index === active ? css.sceneIconActive : ''}`}
+              className={`${css.sceneIcon} ${view === '' && index === active ? css.sceneIconActive : ''}`}
               style={{ '--scene-hue': String(sceneHue(scene.domain)) } as CSSProperties}
               onClick={() => { onIconToggle(index) }}
               title={scene.title}
@@ -227,57 +332,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
 
       {error !== '' && <p className={css.error}>{t('loadFailed', { message: error })}</p>}
 
-      {scenes.length === 0
-        ? <p className={css.emptyLarge}>{t('noScenes')}</p>
-        : activeScene === undefined
-          ? <main className={css.stage}>
-            <div className={css.launcher}>
-              <p className={css.pickHint}>{t('pickHint')}</p>
-              <div className={css.iconGrid}>
-                <button type="button" className={`${css.launcherCell} ${css.launcherCellHome}`} onClick={onHome}>
-                  <span className={css.launcherIcon}>DSH</span>
-                  <span className={css.launcherLabel}>DeepSeek Harness</span>
-                  <span className={css.launcherDomain}>{t('homeSub')}</span>
-                </button>
-                {scenes.map((scene, index) => (
-                  <button
-                    key={scene.domain}
-                    type="button"
-                    className={css.launcherCell}
-                    style={{ '--scene-hue': String(sceneHue(scene.domain)) } as CSSProperties}
-                    onClick={() => { onPick(index) }}
-                  >
-                    <span className={css.launcherIcon}>
-                      {sceneGlyph(scene)}
-                      <span className={`${css.sceneIconDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
-                    </span>
-                    <span className={css.launcherLabel}>{scene.title}</span>
-                    <span className={css.launcherDomain}>{scene.domain}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </main>
-          : <main className={css.stage}>
-            <div className={css.panelGrid}>
-              <SceneOverview scene={activeScene} t={t} />
-              <section className={`${css.panel} ${css.noticePanel} ${css.span4}`} style={{ animationDelay: '45ms' }}>
-                <PanelHead no="02" title={t('notices')} sub={String(noticeCount)} />
-                <div className={css.listBody}>
-                  {noticeCount === 0
-                    ? <p className={css.claimHint}>{t('noNotices')}</p>
-                    : splitNotices(notices).entries.map((entry, index) => (
-                      <div key={`${entry}-${index}`} className={css.noticeItem}>
-                        <span className={css.noticeSrc}>通知</span>
-                        <span className={css.noticeText}>{entry}</span>
-                      </div>
-                    ))}
-                </div>
-              </section>
-              <SceneList scenes={scenes} active={active ?? 0} onSelect={onPick} t={t} />
-              <ChatPanel t={t} />
-            </div>
-          </main>}
+      {renderStage()}
 
       <footer className={css.statusBar}>
         <span>{t('statusScenes')} <b className={css.num}>{scenes.length}</b></span>

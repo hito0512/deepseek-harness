@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DSH · 场景工作台</title>
+<style>
+:root{
+  --bg:#ffffff; --bg2:#f7f8fa; --panel:#ffffff; --panel2:#f5f6f8;
+  --line:#e8eaed; --line2:#dcdfe3;
+  --text:#1f2329; --text2:#646a73; --text3:#8f959e;
+  --accent:#3370ff; --accent-soft:rgba(51,112,255,.09);
+  --green:#34b37e; --orange:#e8912d;
+  --mono:ui-monospace,'SF Mono',Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text); height:100vh; overflow:hidden;
+  display:flex; flex-direction:column;
+  font:13px/1.5 -apple-system,'Segoe UI','Microsoft YaHei',sans-serif;
+}
+/* ── 顶部场景工具栏：五个按钮同样大小 ── */
+.toolbar{
+  height:46px; flex:none; display:flex; align-items:center; gap:10px;
+  padding:0 16px; background:#fff; border-bottom:1px solid var(--line);
+}
+.toolbar-label{font-size:12px;color:var(--text2);white-space:nowrap;padding-right:12px;border-right:1px solid var(--line)}
+.strip{display:flex;align-items:center;gap:6px;flex:1}
+.sc{
+  width:32px;height:32px;flex:none;border-radius:8px;cursor:pointer;
+  border:1px solid var(--line);background:var(--panel2);color:var(--text2);
+  display:grid;place-items:center;font-size:16px;position:relative;
+  transition:background .15s,border-color .15s;
+}
+.sc:hover{background:#eef1f5}
+.sc.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.sc .badge{position:absolute;right:-2px;top:-2px;width:7px;height:7px;border-radius:50%;background:var(--green);border:1px solid #fff}
+.sc .cnt{position:absolute;right:-5px;top:-5px;min-width:16px;height:16px;border-radius:8px;
+  background:var(--orange);color:#fff;font-size:9px;font-weight:600;display:grid;place-items:center;padding:0 3px;border:1px solid #fff}
+.ttools{display:flex;align-items:center;gap:10px;flex:none;color:var(--text2);font-size:14px}
+.tool{width:26px;height:26px;display:grid;place-items:center;border-radius:6px;cursor:pointer}
+.tool:hover{background:var(--panel2)}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font-size:10px;color:#fff}
+/* ── 场景信息条 ── */
+.infobar{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;background:var(--bg2);border-bottom:1px solid var(--line);font-size:11px;color:var(--text3)}
+.conn{display:flex;align-items:center;gap:6px;color:var(--green)}
+.conn i{width:6px;height:6px;border-radius:50%;background:var(--green);display:block}
+/* ══ 主页面：DSH 启动后的样子 ══ */
+.homeview{flex:1;min-height:0;display:flex;background:#fff}
+.sidebar{width:232px;flex:none;border-right:1px solid var(--line);background:#fbfbfc;
+  display:flex;flex-direction:column;padding:10px 8px;overflow:auto}
+.side-nav{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+.nav-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;
+  font-size:13px;color:var(--text2);cursor:pointer}
+.nav-item .ni{width:18px;text-align:center;font-size:14px;color:var(--text3)}
+.nav-item:hover{background:var(--panel2);color:var(--text)}
+.ws-head{display:flex;align-items:center;justify-content:space-between;padding:2px 10px 8px;font-size:12px;color:var(--text3)}
+.ws-head .wa{display:flex;gap:10px;font-size:13px;cursor:pointer}
+.ws-list{display:flex;flex-direction:column;gap:2px}
+.ws-item{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;
+  font-size:13px;color:var(--text2);cursor:pointer}
+.ws-item .fi{width:18px;text-align:center;font-size:14px;color:#9aa7b5}
+.ws-item:hover{background:var(--panel2);color:var(--text)}
+.home-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px 60px}
+.home-brand{display:flex;align-items:center;gap:10px;margin-bottom:26px}
+.home-brand .hlogo{width:34px;height:34px;display:grid;place-items:center;font-size:26px}
+.home-brand h1{font-size:24px;font-weight:600;color:#1f2329;letter-spacing:.5px}
+.home-brand .preview{font-size:11px;color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:5px}
+.ctx-row{display:flex;align-items:center;gap:16px;margin-bottom:14px;color:var(--text2);font-size:12px}
+.ctx-row span{display:flex;align-items:center;gap:5px;cursor:pointer}
+.home-composer{width:min(660px,100%);min-height:104px;border:1px solid var(--line2);border-radius:14px;background:#fff;
+  display:flex;flex-direction:column;justify-content:space-between;padding:14px 16px;
+  box-shadow:0 4px 24px rgba(31,35,41,.06)}
+.home-composer .hc-ph{color:var(--text3);font-size:13px;line-height:1.7}
+.home-composer .hc-bottom{display:flex;align-items:center;justify-content:space-between}
+.hc-plus{width:26px;height:26px;border:1px solid var(--line2);border-radius:7px;display:grid;place-items:center;
+  color:var(--text2);font-size:16px;cursor:pointer}
+.hc-model{font-size:12px;color:var(--text2)}
+/* ── 通用面板 ── */
+.grid{flex:1;min-height:0;display:grid;gap:10px;padding:10px;
+  grid-template-columns:minmax(0,1.15fr) minmax(240px,.85fr);
+  grid-template-rows:minmax(0,1fr) minmax(0,.85fr)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.phead{height:32px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 11px;border-bottom:1px solid var(--line);font-size:12px;color:var(--text2)}
+.phead .acts{display:flex;gap:10px;font-size:10px;color:var(--text3);align-items:center}
+.pbody{flex:1;min-height:0;overflow:auto;padding:10px}
+.empty{color:var(--text3);text-align:center;margin-top:40px}
+/* 派单 / 通知 / 卡片 */
+.dispatch{border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:9px 11px;margin-bottom:8px}
+.dispatch .dh{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.dispatch .dt{font-size:12px;color:var(--text)}
+.dispatch .st{font-size:10px;padding:2px 7px;border-radius:4px;flex:none}
+.st.run{background:rgba(51,112,255,.12);color:var(--accent)}
+.st.wait{background:rgba(232,145,45,.12);color:var(--orange)}
+.st.done{background:rgba(52,179,126,.12);color:var(--green)}
+.dispatch .dl{font-family:var(--mono);font-size:10px;color:var(--text3);line-height:1.7}
+.dispatch .dl b{color:var(--text2);font-weight:400}
+.notice{display:flex;gap:8px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line);font-size:11px;color:var(--text2)}
+.notice .tm{color:var(--text3);font-family:var(--mono);flex:none}
+.notice .x{flex:1}
+.leftcol{display:flex;flex-direction:column;gap:10px;min-height:0}
+.leftcol>.panel{flex:1}
+.card{display:flex;gap:9px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);margin-bottom:7px}
+.thumb{width:34px;height:34px;border-radius:7px;flex:none;background:#e8edf5;display:grid;place-items:center;font-size:15px}
+.card .info{flex:1;min-width:0}
+.card .t{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{font-size:10px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:10px;padding:2px 6px;border-radius:4px;flex:none}
+.tag.on,.tag.wait{background:rgba(232,145,45,.12);color:var(--orange)}
+/* AI 对话区 */
+.chat{display:flex;flex-direction:column;height:100%}
+.chatfill{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:0 20px}
+.bubble{max-width:82%;padding:9px 12px;border-radius:9px;font-size:12px;line-height:1.7}
+.bubble.me{align-self:flex-end;background:var(--accent);color:#fff}
+.bubble.ai{align-self:flex-start;background:var(--panel2);color:var(--text2);border:1px solid var(--line)}
+.bubble.ai b{color:var(--accent);font-weight:500}
+.composer{flex:none;border:1px solid var(--line2);border-radius:8px;background:#fff;margin:0 10px 6px;padding:9px 11px}
+.composer .row{display:flex;align-items:center;gap:9px}
+.composer .ph{flex:1;color:var(--text3);font-size:12px}
+.composer .model{font-size:11px;color:var(--text2)}
+.composer .send{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:14px}
+.composer .hint{font-size:10px;color:var(--accent);margin-top:6px;font-family:var(--mono)}
+.chatmeta{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);padding:0 11px 8px}
+/* ── 记忆图谱 ── */
+.graph-grid{flex:1;min-height:0;display:flex;padding:10px;gap:10px}
+.graph-grid>.panel{flex:1}
+.graph-wrap{position:relative;width:100%;height:100%;background:radial-gradient(circle at 50% 48%,#f4f7fb,#eef1f5 72%);overflow:hidden}
+.graph-wrap svg{width:100%;height:100%;display:block}
+.g-halo{opacity:.16}
+.g-core{stroke:#fff;stroke-width:1.5}
+.g-label{fill:#4a5566;font-size:11px;font-family:var(--mono);paint-order:stroke;stroke:#fff;stroke-width:3px}
+.g-label-core{fill:#1f4fd0;font-size:14px;font-weight:500;paint-order:stroke;stroke:#fff;stroke-width:4px}
+.g-legend{position:absolute;left:12px;bottom:10px;display:flex;gap:14px;font-size:10px;color:var(--text2);
+  background:rgba(255,255,255,.85);padding:5px 9px;border-radius:6px;border:1px solid var(--line)}
+.g-legend span{display:flex;align-items:center;gap:5px}
+.g-legend i{width:7px;height:7px;border-radius:50%;display:block}
+.g-chips{height:34px;flex:none;display:flex;align-items:center;gap:5px;padding:0 11px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.g-chips::-webkit-scrollbar{display:none}
+.g-chip{font-size:10px;color:var(--text2);border:1px solid var(--line2);border-radius:11px;padding:3px 9px;cursor:pointer;white-space:nowrap;flex:none}
+.g-chip:hover{border-color:var(--accent);color:var(--text)}
+.g-chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.g-node.dim{opacity:.12;pointer-events:none}
+.mem-split{display:flex;gap:10px;min-height:0;flex:1}
+.mem-split>.panel:first-child{flex:1.35;min-width:0}
+.mem-detail{flex:1;min-width:260px;display:flex;flex-direction:column}
+.mem-detail .pbody{font-family:var(--mono);font-size:11px;line-height:1.75;color:var(--text2)}
+.mem-detail .path{color:var(--accent);font-size:10px;margin-bottom:10px;word-break:break-all}
+.mem-detail pre{white-space:pre-wrap;word-break:break-word;margin:0;color:var(--text)}
+.mem-detail .empty{color:var(--text3);text-align:center;margin-top:40px}
+.mem-detail .stat{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+/* ── 规划台 ── */
+.plan-batch{margin-bottom:13px}
+.plan-batch .bh{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--accent);margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.plan-batch .bn{font-family:var(--mono);font-size:10px;background:var(--accent-soft);border:1px solid var(--accent);border-radius:4px;padding:1px 5px;flex:none}
+.plan-batch .bt{color:var(--text2)}
+.plan-item{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:11px;align-items:baseline}
+.plan-item:last-child{border-bottom:0}
+.plan-item .no{font-family:var(--mono);color:var(--text3);flex:none;width:16px}
+.plan-item .tt{color:var(--text);flex:1;line-height:1.55}
+.plan-item .pt{font-size:10px;color:var(--text3);flex:none}
+.gate{display:flex;gap:8px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid var(--line);font-size:11px;color:var(--text2)}
+.gate:last-child{border-bottom:0}
+.gate .gk{font-family:var(--mono);font-size:10px;flex:none;color:var(--text3)}
+.gate .gx{flex:1;line-height:1.55}
+.gate .gok{color:var(--green);flex:none;font-size:10px}
+.gate .gwait{color:var(--orange);flex:none;font-size:10px}
+.ptr{border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:9px 11px;margin-bottom:8px}
+.ptr .pp{font-family:var(--mono);font-size:10px;color:var(--accent);word-break:break-all;line-height:1.6}
+.ptr .pd{font-size:11px;color:var(--text2);margin-top:5px;line-height:1.6}
+/* ── 行情盯盘 ── */
+.hq-grid{flex:1;min-height:0;display:grid;gap:10px;padding:10px;grid-template-columns:1fr 1fr}
+.hq-kv{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px;align-items:baseline}
+.hq-kv .k{color:var(--text3);width:82px;flex:none;font-family:var(--mono);font-size:10px}
+.hq-kv .v{color:var(--text);flex:1;line-height:1.6;word-break:break-all}
+</style>
+</head>
+<body>
+
+<!-- 顶部场景工具栏：五个按钮同样大小，鲸鱼=主页面场景 -->
+<div class="toolbar">
+  <span class="toolbar-label">工作台</span>
+  <div class="strip" id="strip">
+    <div class="sc active" data-scene="主页面">🐋</div>
+    <div class="sc" data-scene="命令台">⌘<span class="badge"></span></div>
+    <div class="sc" data-scene="规划台">🗺<span class="cnt">12</span></div>
+    <div class="sc" data-scene="记忆库">🧠</div>
+    <div class="sc" data-scene="行情盯盘">📈</div>
+  </div>
+  <div class="ttools">
+    <span class="tool">⟳</span><span class="tool">⋯</span><span class="avatar">DS</span>
+  </div>
+</div>
+
+<div class="infobar">
+  <span id="curScene">主页面 · DSH 已启动</span>
+  <span class="conn"><i></i>Harness 已连接</span>
+</div>
+
+<!-- 主页面场景：DSH 启动后的样子 -->
+<div class="homeview" id="homeGrid">
+  <aside class="sidebar">
+    <div class="side-nav">
+      <div class="nav-item"><span class="ni">🧩</span>插件</div>
+      <div class="nav-item"><span class="ni">🏪</span>插件市场</div>
+      <div class="nav-item"><span class="ni">⏰</span>自动化任务</div>
+      <div class="nav-item"><span class="ni">◈</span>上下文洞察</div>
+      <div class="nav-item"><span class="ni">⋯</span>更多</div>
+    </div>
+    <div class="ws-head"><span>工作区</span><span class="wa"><span>🔍</span><span>⚙</span><span>▢＋</span></span></div>
+    <div class="ws-list">
+      <div class="ws-item"><span class="fi">📁</span>插件</div>
+      <div class="ws-item"><span class="fi">📁</span>TA的房间</div>
+      <div class="ws-item"><span class="fi">📁</span>工作笔记</div>
+      <div class="ws-item"><span class="fi">📁</span>未分组</div>
+    </div>
+  </aside>
+  <div class="home-main">
+    <div class="home-brand">
+      <span class="hlogo">🐋</span>
+      <h1>探索未至之境</h1>
+      <span class="preview">预览版</span>
+    </div>
+    <div class="ctx-row">
+      <span>📁 插件 ⌄</span>
+      <span>☁ 标准模式 ⌄</span>
+    </div>
+    <div class="home-composer">
+      <div class="hc-ph">描述你想要构建的内容，/ 调用指令，@ 文件或者对话</div>
+      <div class="hc-bottom"><span class="hc-plus">＋</span><span class="hc-model">qwen</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 命令台场景面板 -->
+<div class="grid" id="cmdGrid" style="display:none">
+  <div class="panel">
+    <div class="phead"><span>派单板 · 我发出的</span><span class="acts">进行 1 · 待接 1 · 已回执 1</span></div>
+    <div class="pbody">
+      <div class="dispatch">
+        <div class="dh"><span class="dt">→ 记忆库 · 归档 A 方案要点</span><span class="st run">进行</span></div>
+        <div class="dl"><b>判据</b> 结论+数字+风险齐全　<b>落盘</b> projects/A方案-要点.md<br><b>回执</b> 写完调 ack 附路径</div>
+      </div>
+      <div class="dispatch">
+        <div class="dh"><span class="dt">→ 行情盯盘 · 核对今日涨跌口径</span><span class="st wait">待接</span></div>
+        <div class="dl"><b>判据</b> 涨红跌绿　<b>落盘</b> projects/涨跌口径.md<br><b>回执</b> 核对后 ack 附结论</div>
+      </div>
+      <div class="dispatch">
+        <div class="dh"><span class="dt">→ 记忆库 · 通知模板归档</span><span class="st done">已回执</span></div>
+        <div class="dl"><b>回执</b> 已归档至 交接.md 并附路径　<b>状态</b> closed</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>通知板 · 共享层</span><span class="acts">只落盘</span></div>
+    <div class="pbody">
+      <div class="notice"><span class="tm">10:42</span><span class="x">行情盯盘：今日盯盘结论已写入交接区</span></div>
+      <div class="notice"><span class="tm">09:58</span><span class="x">记忆库：A 方案要点已归档</span></div>
+      <div class="notice"><span class="tm">09:30</span><span class="x">系统：会话绑定刷新完成</span></div>
+    </div>
+  </div>
+  <div class="leftcol">
+    <div class="panel">
+      <div class="phead"><span>收件箱</span><span class="acts">2 待回</span></div>
+      <div class="pbody">
+        <div class="card"><div class="thumb">🧠</div><div class="info"><div class="t">记忆库 · 回执</div><div class="s">A 方案要点已归档，待 ack</div></div><span class="tag wait">待回</span></div>
+        <div class="card"><div class="thumb">📈</div><div class="info"><div class="t">行情盯盘 · 派单</div><div class="s">请求核对涨跌口径</div></div><span class="tag wait">待回</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="phead"><span>待确认 · 规则只认机主</span><span class="acts">1 待确认</span></div>
+      <div class="pbody">
+        <div class="card"><div class="thumb">📜</div><div class="info"><div class="t">派单回执需附落盘路径</div><div class="s">pending · 等机主升格为 ruled</div></div><span class="tag wait">待确认</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>AI · 命令台</span><span class="acts">command 域 · 已绑定</span></div>
+    <div class="pbody" style="padding:0">
+      <div class="chat">
+        <div class="chatfill">
+          <div class="bubble me">通知所有场景，让他们收到回复</div>
+          <div class="bubble ai"><b>路由结果</b><br>通知走 notify 落共享层，只落盘、无回执。要回执得改成逐域派单：现有派单一次只能发一个域，逐个发。</div>
+        </div>
+        <div class="composer">
+          <div class="row"><span>＋</span><span class="ph">说一句要办的事，我路由到对应场景（派单 / 通知 / 查收件箱）</span><span class="model">DeepSeek-V4-Flash ⌄</span><span class="send">↑</span></div>
+          <div class="hint">「通知所有场景，让他们收到回复」</div>
+        </div>
+        <div class="chatmeta"><span>◌ 只读 + 路由 · 不写其他域记忆</span><span>command</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 记忆库场景 -->
+<div class="graph-grid" id="memGrid" style="display:none">
+  <div class="mem-split">
+    <div class="panel">
+      <div class="phead"><span>记忆库 · 全部已保存记忆</span><span class="acts" id="graphStat">节点 — · 来源 —</span></div>
+      <div class="g-chips" id="memChips"></div>
+      <div class="pbody" style="padding:0">
+        <div class="graph-wrap">
+          <svg id="memGraph" viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="g-legend" id="memLegend"></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel mem-detail">
+      <div class="phead"><span>记忆内容</span><span class="acts">点节点看原文</span></div>
+      <div class="pbody" id="memDetail"><div class="empty">点一个节点，看它真实保存的内容</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 规划台场景 -->
+<div class="grid" id="planGrid" style="display:none">
+  <div class="panel">
+    <div class="phead"><span>待实现清单 · 按批次</span><span class="acts">12 项 · six 组 · 取自 proposed note</span></div>
+    <div class="pbody">
+      <div class="plan-batch">
+        <div class="bh"><span class="bn">批次 1</span><span class="bt">共享层补齐 + 场景骨架（地基）</span></div>
+        <div class="plan-item"><span class="no">1</span><span class="tt">areas 场景区域表</span><span class="pt">_shared/areas/</span></div>
+        <div class="plan-item"><span class="no">2</span><span class="tt">宿主画像</span><span class="pt">_shared/宿主画像.md</span></div>
+        <div class="plan-item"><span class="no">3</span><span class="tt">§一 §二 骨架与注入</span><span class="pt">定位段</span></div>
+        <div class="plan-item"><span class="no">4</span><span class="tt">专属技能入口</span><span class="pt">Identity.skill</span></div>
+      </div>
+      <div class="plan-batch">
+        <div class="bh"><span class="bn">并行</span><span class="bt">宪法机制（独立）</span></div>
+        <div class="plan-item"><span class="no">7</span><span class="tt">宪法版本与留档</span><span class="pt">待确认.json + version</span></div>
+      </div>
+      <div class="plan-batch">
+        <div class="bh"><span class="bn">批次 2</span><span class="bt">归档与审计</span></div>
+        <div class="plan-item"><span class="no">5</span><span class="tt">归档恢复</span><span class="pt">restoreFromArchive</span></div>
+        <div class="plan-item"><span class="no">6</span><span class="tt">审计覆盖面</span><span class="pt">check 扩三类</span></div>
+      </div>
+      <div class="plan-batch">
+        <div class="bh"><span class="bn">批次 3</span><span class="bt">跨场景广播</span></div>
+        <div class="plan-item"><span class="no">8</span><span class="tt">广播派单与汇总回执</span><span class="pt">dispatchBroadcast</span></div>
+      </div>
+      <div class="plan-batch">
+        <div class="bh"><span class="bn">批次 4</span><span class="bt">授权与订阅</span></div>
+        <div class="plan-item"><span class="no">9</span><span class="tt">授权强度分级与 observe 观察模式</span><span class="pt">strength</span></div>
+        <div class="plan-item"><span class="no">10</span><span class="tt">规则变更在途工单与复检</span><span class="pt">Policy version</span></div>
+        <div class="plan-item"><span class="no">11</span><span class="tt">工单按「在等谁」分 stage</span><span class="pt">七类 stage</span></div>
+        <div class="plan-item"><span class="no">12</span><span class="tt">订阅扇出：来源线程后续消息到工单</span><span class="pt">Subscription</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>验收 / 门禁动态</span><span class="acts">取自 Acceptance criteria</span></div>
+    <div class="pbody">
+      <div class="gate"><span class="gk">T1</span><span class="gx">第 1–12 项各自验收通过行为测试，含 4 条负向路径</span><span class="gwait">未跑</span></div>
+      <div class="gate"><span class="gk">T2</span><span class="gx">npx vitest run packages/memory 全绿</span><span class="gwait">未跑</span></div>
+      <div class="gate"><span class="gk">T3</span><span class="gx">pnpm run verify-agent-note-format 通过</span><span class="gwait">未跑</span></div>
+      <div class="gate"><span class="gk">T4</span><span class="gx">契约不变：域布局 / 审计 / check 分级 / 只增历史兼容</span><span class="gwait">未跑</span></div>
+      <div class="gate"><span class="gk">T5</span><span class="gx">不新增删除用户数据路径；归档只复制或回写正本</span><span class="gok">铁律</span></div>
+      <div class="gate"><span class="gk">G1</span><span class="gx">verify-translation-pairing 会拦单中文笔记，处理方式待机主定</span><span class="gwait">待定</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>清单指针 · preview</span><span class="acts">详细决策留 Agent Note</span></div>
+    <div class="pbody">
+      <div class="ptr"><div class="pp">.agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md</div><div class="pd">清单全文：每项的图上出处、DSH 现状、实现、落点、验收、风险。</div></div>
+      <div class="ptr"><div class="pp">.agents/notes/proposed/feature/2026-12-17-plan-scene-for-roadmap-injection.md</div><div class="pd">规划台交接：清单不自动进上下文，靠 planning 域把 next / blockers 注入开场。</div></div>
+      <div class="gate"><span class="gk">注入</span><span class="gx">§〇 只放「当前批次 + 下一步指针」；注入上限 512 B，超长按条截断。</span></div>
+      <div class="gate"><span class="gk">域</span><span class="gx">planning 域按场景主权隔离；认领后开场可见，其他域看不到。</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>AI · 规划台</span><span class="acts">planning 域 · 待绑定</span></div>
+    <div class="pbody" style="padding:0">
+      <div class="chat">
+        <div class="chatfill">
+          <div class="bubble me">按批次列出待实现项</div>
+          <div class="bubble ai"><b>实施顺序</b><br>1→2→3→4 是地基；7 并行；5→6 归档审计；8 广播；9→10、11→12 依次为授权与订阅。</div>
+        </div>
+        <div class="composer">
+          <div class="row"><span>＋</span><span class="ph">问规划：进展、批次、某项验收口径</span><span class="model">DeepSeek-V4-Flash ⌄</span><span class="send">↑</span></div>
+          <div class="hint">「按批次列出待实现项」</div>
+        </div>
+        <div class="chatmeta"><span>◌ §〇 的 next / blockers 进开场注入 · 待补写入口</span><span>planning</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 行情盯盘场景 -->
+<div class="hq-grid" id="hqGrid" style="display:none">
+  <div class="panel">
+    <div class="phead"><span>行情盯盘 · 职责卡</span><span class="acts">identity.json · 已盖章</span></div>
+    <div class="pbody">
+      <div class="hq-kv"><span class="k">title</span><span class="v">行情盯盘职责卡</span></div>
+      <div class="hq-kv"><span class="k">duties</span><span class="v">盯盘上证与深证收盘 / 异常波动时推送提醒 / 每早归档昨日行情</span></div>
+      <div class="hq-kv"><span class="k">sessionId</span><span class="v">demo-session-hq</span></div>
+      <div class="hq-kv"><span class="k">fingerprint</span><span class="v">0a3966b8f444f26da5fceceb8ef601f041f0bf3f00d91cf61e4418b6959ec5a8</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="phead"><span>行情盯盘 · 交接</span><span class="acts">handoff.json · 空模板</span></div>
+    <div class="pbody">
+      <div class="hq-kv"><span class="k">lastHandover</span><span class="v">（空）</span></div>
+      <div class="hq-kv"><span class="k">projects</span><span class="v">[]</span></div>
+      <div class="hq-kv"><span class="k">changes</span><span class="v">[]</span></div>
+      <div class="hq-kv"><span class="k">next</span><span class="v">[]</span></div>
+      <div class="hq-kv"><span class="k">blockers</span><span class="v">[]</span></div>
+      <div class="gate"><span class="gx">现有 /memory handover 只写 changes，不写 next / blockers——规划台的写入口待补。</span></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var strip=document.getElementById('strip');
+  var cur=document.getElementById('curScene');
+  var icons=Array.prototype.slice.call(strip.querySelectorAll('.sc'));
+
+  var VIEWS={
+    '主页面':{panel:'homeGrid', info:'主页面 · DSH 已启动'},
+    '命令台':{panel:'cmdGrid',  info:'命令台 · 只读 + 路由'},
+    '规划台':{panel:'planGrid', info:'规划台 · 待实现清单按批次'},
+    '记忆库':{panel:'memGrid',  info:'记忆库 · 已保存记忆可视化'},
+    '行情盯盘':{panel:'hqGrid', info:'行情盯盘 · 真实域记忆'}
+  };
+  var allPanels=['cmdGrid','memGrid','homeGrid','planGrid','hqGrid'];
+  function activate(name){
+    var view=VIEWS[name]||{panel:'homeGrid',info:name+' · 场景'};
+    allPanels.forEach(function(id){
+      var node=document.getElementById(id);
+      if(node) node.style.display=(id===view.panel?'':'none');
+    });
+    cur.textContent=view.info;
+    icons.forEach(function(x){x.classList.toggle('active',x.getAttribute('data-scene')===name)});
+    if(name==='记忆库') renderGraph();
+  }
+  icons.forEach(function(el){
+    el.addEventListener('click',function(){ activate(el.getAttribute('data-scene')) });
+  });
+
+  // 真实记忆来源：本机四处落盘，七类。节点=真实文件/记录；点开右侧看原文。
+  var ROOT={label:'DSH 记忆',path:'（四处落盘）',size:'7 类 · 16 份',
+    text:'DSH 已保存的记忆分散在四处：\n\n1. 域记忆  C:\\Users\\hito\\.dsh\\data\\memory\\<域>\\\n2. 项目笔记  G:\\deepseek-harness\\.agents\\notes\\\n3. 执行总结  G:\\deepseek-harness\\.workbuddy\\memory\\\n4. 会话记录  session_projcache\\sessions\\\n\n点任一节点查看它真实保存的内容。',color:'#3370ff',core:true};
+
+  var GROUPS=[
+    {id:'proj',label:'项目笔记',color:'#8b6ff0',
+      summary:'路径：G:\\deepseek-harness\\.agents\\notes\\\n方案、评估、待实现清单按状态分 proposed / implemented / archived / rejected，中英双语成对。',
+      files:[
+        {label:'场景记忆剩余待实现清单',path:'.agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md',size:'16 312 B · 节选',
+          text:['# Agent Note: 场景记忆剩余待实现清单','','Status: proposed','','## Problem','','拓扑总纲画了六层与 C1~C10 连线。DSH 已按移植评估笔记完成 #1~#22，并落了会话级绑定。拿这张总纲图逐节点对照当前代码后，还有若干节点没有对应实现；这些项不在已完成的 25 项清单覆盖范围内，需要一个明确的待实现清单，避免散落在对话里丢失。','','本清单只列未实现项。已实现项与明确不移植项不在本文范围。'].join('\n')},
+        {label:'会话级绑定 · 跨机交接',path:'.agents/notes/proposed/feature/2026-12-16-scene-memory-session-binding-implementation.md',size:'11 201 B · 节选',
+          text:['# Agent Note: 场景记忆会话级绑定与换会话协议 · 跨机实现交接','','Status: proposed','','## Problem','','场景记忆三包与认领工具已落地，但绑定是进程级：useDomain 把域名写进标记文件，summaryCache 全进程单份。一个服务进程跑多条会话时必然串台。','','机主已拍板：绑定改会话级。本笔记是完整交接——任何一台机器 clone 本仓库后，只读这一篇即可独立实现。'].join('\n')},
+        {label:'工作台机制移植评估',path:'.agents/notes/proposed/feature/2026-12-16-workbench-mechanism-porting-assessment.md',size:'8 273 B · 节选',
+          text:['# Agent Note: 工作台机制移植评估','','Status: proposed','','## Problem','','原工作台运行在 DSH 引擎之上，其机制沉淀在部署层的外壳脚本与规矩文档中。机主要求把可移植的机制移植进 DSH，移植前逐项评估。','','## Proposal','','逐项清单如下。状态含义：✅ 已移植　⬜ 未移植（建议移植）　❓ 讨论后定　⛔ 不移植。'].join('\n')}
+      ]},
+    {id:'session',label:'会话记录',color:'#3370ff',
+      summary:'路径：C:\\Users\\hito\\.dsh\\storages\\session_projcache\\sessions\\每场会话一份 JSON，版本 7，记录 identity 与 rows。',
+      files:[
+        {label:'session-050ab2e7',path:'.dsh/storages/session_projcache/sessions/session-050ab2e7-f363-4705-8b64-4608dbed4a1e.json',size:'5 931 B · 节选',
+          text:['{','  "version": 7,','  "record": {','    "identity": {','      "formatVersion": 4,','      "createdAt": 1791600339909,','      "isSeeded": false,','    },','    "rows": {','      "title": { "ver": 1, "seq": 2, "val": null },','      "sandboxMode": { "ver": 1, "seq": 2, "val": "workspace-write" },','      …'].join('\n')},
+        {label:'session-99109c78',path:'.dsh/storages/session_projcache/sessions/session-99109c78-be37-4844-88f6-6f495f8cf360.json',size:'37 576 B · 节选',
+          text:['{','  "version":7,','  "record": {','    "identity": {','      "formatVersion": 4,','      "createdAt": 1797413802043,','      "isSeeded": false,','    },','    "rows": {','      "turnBoundary": { "ver": 2, "seq": 322, "val": { "lastTurn": 2 } },','      "sandboxMode": { "ver": 1, "seq": 322, "val": "danger-full-access" },','      …'].join('\n')}
+      ]},
+    {id:'summary',label:'执行总结',color:'#34b37e',
+      summary:'路径：G:\\deepseek-harness\\.workbuddy\\memory\\长期备注 MEMORY.md 按主题积累；YYYY-MM-DD.md 是每日工作日志。',
+      files:[
+        {label:'MEMORY.md · 项目长期备注',path:'.workbuddy/memory/MEMORY.md',size:'6 363 B · 节选',
+          text:['# deepseek-harness 项目长期备注','','## 仓库语言：双语（2026-12-16 涛哥改口）','','文档、README、locale、注释恢复按仓库既有双语规范产出，verify-translation-pairing 等门禁照常通过。','','## 场景概念辨析（2026-12-17）','','场景 = 一类会反复回来的活，不是工作台、不是文件夹、不是标签页。DSH 代码里场景 = domain，落盘 data/memory/<域>/；项目是域内部的档案。'].join('\n')},
+        {label:'2026-12-16 · 工作日志',path:'.workbuddy/memory/2026-12-16.md',size:'25 191 B · 节选',
+          text:['# 2026-12-16 工作日志','','## 本地运行环境启动（Web）','','Node 环境坑：WorkBuddy shell 自带 Node v22.23.4；项目要求 Node ≥24.22.3；用户已装系统 Node v26.15.0。','','流程：pnpm install（1513 包）→ pnpm run build → pnpm dsh web。','','## 场景记忆骨架移植实现（已完成，未 push）','新建 packages/memory/ 组，三个包：scene-memory、command-memory、context-memory。门禁全通过；单测 39/39。'].join('\n')},
+        {label:'2026-12-17 · 工作日志',path:'.workbuddy/memory/2026-12-17.md',size:'14 688 B · 节选',
+          text:['# 2026-12-17 工作日志','','## 场景记忆：拓扑总纲对照与剩余待实现清单','','核对结论（以代码为准）：按移植评估清单 #1~#22 + 会话级绑定都已实现；按全景图还差七块，另加一块 C10 广播派单。','','## 16:07 场景总览 HTML 原型','新建 design/scene-toolbar.html（单文件零依赖）：顶部场景工具栏 + 面板网格。'].join('\n')}
+      ]},
+    {id:'handoff',label:'任务交接',color:'#e8912d',
+      summary:'路径：data/memory/<域>/handoff.json + 交接.md。记录 lastHandover、projects、changes、next、blockers。',
+      files:[
+        {label:'行情盯盘 · handoff.json',path:'data/memory/行情盯盘/handoff.json',size:'92 B',
+          text:'{\n  "lastHandover": "",\n  "projects": [],\n  "changes": [],\n  "next": [],\n  "blockers": []\n}'},
+        {label:'行情盯盘 · 交接.md',path:'data/memory/行情盯盘/交接.md',size:'26 B',text:'# 交接\n\n上次交接：'}
+      ]},
+    {id:'domain',label:'场景域记忆',color:'#34b37e',
+      summary:'路径：C:\\Users\\hito\\.dsh\\data\\memory\\<域>\\。域 = 一类反复回来的活；一个域内可装多个项目。当前真实域：行情盯盘。',
+      files:[
+        {label:'identity.json · 职责卡',path:'data/memory/行情盯盘/identity.json',size:'278 B',
+          text:'{\n  "title": "行情盯盘职责卡",\n  "duties": [\n    "盯盘上证与深证收盘",\n    "异常波动时推送提醒",\n    "每早归档昨日行情"\n  ],\n  "sessionId": "demo-session-hq",\n  "fingerprint": "0a3966b8f444f26da5f…"\n}'},
+        {label:'index.md · 文件索引',path:'data/memory/行情盯盘/index.md',size:'15 B',text:'# 文件索引'},
+        {label:'decisions.md · 决策',path:'data/memory/行情盯盘/decisions.md',size:'0 B',text:'（空文件，尚未写入决策）'}
+      ]},
+    {id:'shared',label:'共享层',color:'#ff8a65',
+      summary:'路径：data/memory/_shared\\。跨场景的通知与会话绑定表都落在这里；一个域不写另一个域的记忆。',
+      files:[
+        {label:'session-bindings.json',path:'data/memory/_shared/session-bindings.json',size:'694 B · 节选',
+          text:['{','    "bindings":  {','                     "demo-session-hq":  {','                                             "domain":  "行情盯盘",','                                             "boundAt":  "2026-12-16T14:08:37.992Z",','                                             "fingerprint":  "0a3966b8f444"','                                         }','                 }','}'].join('\n')},
+        {label:'跨场景通知.md',path:'data/memory/_shared/跨场景通知.md',size:'134 B · 历史行已过滤',
+          text:'# 跨场景通知\n\n- 2026-12-16T14:08:23.455Z（来自 行情盯盘）：派单演示，等回执。'}
+      ]},
+    {id:'audit',label:'写入审计',color:'#e8912d',
+      summary:'路径：data/memory/_audit\\写入日志.jsonl。每行一条，记 ts、action、domain、fingerprint / sessionId。',
+      files:[
+        {label:'写入日志.jsonl',path:'data/memory/_audit/写入日志.jsonl',size:'9 条 · 展示 6 条',
+          text:['{"ts":"2026-12-16T14:08:23.452Z","action":"stamp","domain":"行情盯盘","fingerprint":"8d463ef97107"}','{"ts":"2026-12-16T14:08:23.456Z","action":"notice","domain":"行情盯盘"}','{"ts":"2026-12-16T14:08:37.994Z","action":"stamp","domain":"行情盯盘","fingerprint":"0a3966b8f444"}','{"ts":"2026-12-16T14:08:37.997Z","action":"bind","domain":"行情盯盘","sessionId":"demo-session-hq"}','{"ts":"2026-12-17T02:35:32.439Z","action":"bind","domain":"command","sessionId":"session-99109c78"}','{"ts":"2026-12-17T02:35:32.453Z","action":"stamp","domain":"command"}'].join('\n')}
+      ]}
+  ];
+
+  var graphReady=false;
+  function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+  function renderGraph(){
+    if(graphReady) return;
+    graphReady=true;
+    var svg=document.getElementById('memGraph');
+    var NS='http://www.w3.org/2000/svg';
+    function mk(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
+    var g=mk('g',{}); var nodes=[]; var CX=450,CY=300;
+    var root={x:CX,y:CY,color:ROOT.color,data:ROOT,gid:'all',core:true}; nodes.push(root);
+    var R=190;
+    GROUPS.forEach(function(group,i){
+      var a=(i/GROUPS.length)*Math.PI*2 - Math.PI/2;
+      var bx=CX+Math.cos(a)*R, by=CY+Math.sin(a)*R;
+      var gn={x:bx,y:by,color:group.color,gid:group.id,
+        data:{label:group.label,path:group.summary.split('\n')[0],size:group.files.length+' 份真实文件',text:group.summary}};
+      nodes.push(gn);
+      g.appendChild(mk('line',{x1:CX,y1:CY,x2:bx,y2:by,stroke:group.color,'stroke-opacity':'.5','stroke-width':'1.2'}));
+      group.files.forEach(function(f,j){
+        var ang=(j/group.files.length)*Math.PI*2 + a;
+        var fx=bx+Math.cos(ang)*78, fy=by+Math.sin(ang)*68;
+        var fn={x:fx,y:fy,color:group.color,gid:group.id,small:true,data:f};
+        nodes.push(fn);
+        g.appendChild(mk('line',{x1:bx,y1:by,x2:fx,y2:fy,stroke:group.color,'stroke-opacity':'.35','stroke-width':'.9'}));
+      });
+    });
+    var detail=document.getElementById('memDetail');
+    function show(n){var d=n.data;
+      detail.innerHTML='<div class="path"></div><pre></pre><div class="stat"></div>';
+      detail.querySelector('.path').textContent=d.path;
+      detail.querySelector('pre').textContent=d.text;
+      detail.querySelector('.stat').textContent=d.size;
+    }
+    function drawNode(n){
+      var node=mk('g',{style:'cursor:pointer'});
+      var r=n.core?18:(n.small?5:10);
+      node.appendChild(mk('circle',{cx:n.x,cy:n.y,r:r+11,fill:n.color,class:'g-halo'}));
+      node.appendChild(mk('circle',{cx:n.x,cy:n.y,r:r,fill:n.color,class:'g-core'}));
+      var t=mk('text',{x:n.x+(n.core||n.small?0:r+8),y:n.y-(n.core?20:r+2),class:n.core?'g-label-core':'g-label'});
+      if(n.core||n.small) t.setAttribute('text-anchor','middle');
+      t.textContent=n.data.label; node.appendChild(t);
+      node.addEventListener('click',function(){show(n)});
+      g.appendChild(node);
+    }
+    nodes.forEach(drawNode); svg.appendChild(g);
+    var fileCount=GROUPS.reduce(function(s,x){return s+x.files.length},0);
+    document.getElementById('graphStat').textContent='记忆节点 '+nodes.length+' · 文件 '+fileCount+' · 来源 '+GROUPS.length+' 类';
+    var legend=document.getElementById('memLegend');
+    legend.innerHTML=GROUPS.map(function(x){return '<span><i style="background:'+x.color+'"></i>'+esc(x.label)+'</span>'}).join('');
+    var chips=document.getElementById('memChips');
+    var opts=[{id:'all',label:'全部'}].concat(GROUPS.map(function(x){return {id:x.id,label:x.label}}));
+    chips.innerHTML=opts.map(function(o,i){return '<span class="g-chip'+(i===0?' on':'')+'" data-g="'+o.id+'">'+esc(o.label)+'</span>'}).join('');
+    chips.addEventListener('click',function(e){
+      var c=e.target.closest('.g-chip'); if(!c) return;
+      var id=c.getAttribute('data-g');
+      Array.prototype.forEach.call(chips.querySelectorAll('.g-chip'),function(x){x.classList.toggle('on',x===c)});
+      var drawn=svg.querySelectorAll('g > g');
+      Array.prototype.forEach.call(drawn,function(el,i){var n=nodes[i];
+        el.classList.toggle('dim', id!=='all' && n.gid!==id && n.gid!=='all')});
+    });
+  }
+})();
+</script>
+</body>
+</html>

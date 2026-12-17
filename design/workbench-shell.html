@@ -268,6 +268,12 @@ body{
   color:var(--accent); background:var(--accent-soft);
   border-radius:6px; padding:3px 10px;
 }
+.chat-hint{ flex:none; padding:8px 12px 0; }
+.chat-hint span{
+  font-family:var(--mono); font-size:var(--step--2);
+  color:var(--accent); background:var(--accent-soft);
+  border-radius:6px; padding:3px 10px;
+}
 
 /* ============ 清单面板（待办 / 派单） ============ */
 .list-body{ flex:1; min-height:0; overflow-y:auto; padding:6px 8px; }
@@ -359,6 +365,39 @@ body{
  * AI 面板（harness）多三个字段：sessionTitle/sessionId/pinTarget
  * ================================================== */
 const SCENARIOS = [
+  {
+    id: 'command',
+    name: '命令台',
+    panels: [
+      { id:'cmd-ai',      title:'AI · 命令台', type:'harness', col:1, row:1, w:6, h:6,
+        sessionTitle:'命令台', sessionId:'session-99109c78', pinTarget:['命令台','路由'],
+        bind:{ state:'ok', domain:'command', age:'§〇 刚更新' },
+        command:true,
+        hint:'「通知所有场景，让他们收到回复」',
+        chat:[
+          { who:'命令台', text:'我是路由，不写别的场景记忆。宿主一句话进来，我判断该派给谁、发什么通知、查哪份收件箱。' },
+          { who:'机主',   text:'通知所有场景，让他们收到回复。' },
+          { who:'命令台', text:'这条要回执，得走派单——但派单一次只能发一个域。写作工坊、行情盯盘我各发一单，回执进收件箱；另在通知板落一条公告。' },
+        ] },
+      { id:'cmd-dispatch',title:'派单板', type:'dispatch', col:7, row:1, w:6, h:3,
+        items:[
+          { title:'回执 · 本周 §〇 刷新', state:'run',   meta:'派给 · 写作工坊 / 进行 12 分钟' },
+          { title:'回执 · 自选破位标观察', state:'wait', meta:'派给 · 行情盯盘 / 待接' },
+          { title:'同步移植清单批注', state:'done',  meta:'派给 · 开发值班 / 已回执' },
+        ] },
+      { id:'cmd-notice',  title:'通知板', type:'notice', col:7, row:4, w:4, h:3,
+        items:[
+          { src:'系统', text:'场景「行情盯盘」§〇 已刷新', time:'10:31' },
+          { src:'体检', text:'command 域骨架完整，无缺口', time:'10:30' },
+          { src:'派单', text:'「同步移植清单批注」已回执：【结束】', time:'10:28' },
+        ] },
+      { id:'cmd-inbox',   title:'收件箱', type:'inbox', col:11, row:4, w:2, h:3,
+        items:[
+          { text:'「写日报」已回执', meta:'来自 行情盯盘', state:'ack' },
+          { text:'查蜀道交通资料', meta:'来自 写作工坊', state:'wait' },
+        ] },
+    ],
+  },
   {
     id: 'hangqing',
     name: '行情盯盘',
@@ -464,8 +503,9 @@ const RENDERERS = {
             <div class="msg-bubble">${m.text}</div>
           </div>`).join('')}
       </div>
+      ${p.hint ? `<div class="chat-hint"><span>${p.hint}</span></div>` : ''}
       <div class="chat-input">
-        <input type="text" placeholder="接入 DSH 引擎后可对话" data-flow="flow-${p.id}">
+        <input type="text" placeholder="${p.command ? '说一句要办的事，我路由到对应场景' : '接入 DSH 引擎后可对话'}" data-flow="flow-${p.id}"${p.command ? ' data-command' : ''}>
         <button data-send="flow-${p.id}">发送</button>
       </div>`;
     body.innerHTML = bar;
@@ -493,6 +533,17 @@ const RENDERERS = {
           <span class="dispatch-title">${d.title}</span>
           <span class="dispatch-state ${d.state === 'run' ? 'run' : d.state === 'done' ? 'done' : ''}">
             ${d.state === 'run' ? '进行' : d.state === 'done' ? '已回执' : '待接'}</span>
+        </div>
+        <div class="dispatch-meta">${d.meta}</div>
+      </div>`).join('') + `</div>`;
+  },
+  inbox(body, p){
+    body.innerHTML = `<div class="list-body">` + p.items.map(d => `
+      <div class="dispatch-card">
+        <div class="dispatch-head">
+          <span class="dispatch-title">${d.text}</span>
+          <span class="dispatch-state ${d.state === 'ack' ? 'done' : ''}">
+            ${d.state === 'ack' ? '已回' : '待回'}</span>
         </div>
         <div class="dispatch-meta">${d.meta}</div>
       </div>`).join('') + `</div>`;
@@ -538,6 +589,7 @@ function switchScene(id){
   scene.panels.forEach((p, i) => {
     const el = document.createElement('section');
     el.className = 'panel';
+    el.dataset.panelId = p.id;
     el.style.gridColumn = `${p.col} / span ${p.w}`;
     el.style.gridRow = `${p.row} / span ${p.h}`;
     el.style.animationDelay = `${i * 45}ms`;
@@ -584,11 +636,58 @@ function wireChat(){
       flow.appendChild(div);
       flow.scrollTop = flow.scrollHeight;
       inp.value = '';
+      if (inp.hasAttribute('data-command')) commandRoute(v, flow);
     };
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     const btn = gridEl.querySelector(`[data-send="${inp.dataset.flow}"]`);
     if (btn) btn.addEventListener('click', send);
   });
+}
+
+/* 命令台路由演示：一句话 → 判定归属 → 派单/通知面板同步冒出反馈 */
+function commandRoute(text, flow){
+  const reply = document.createElement('div');
+  reply.className = 'msg ai';
+  reply.innerHTML = `<div class="msg-who">命令台</div><div class="msg-bubble"></div>`;
+  const wantsBroadcast = /所有场景|全部|广播|everyone/i.test(text);
+  const wantsReply = /回复|回执|收到/.test(text);
+  let answer;
+  if (wantsBroadcast && wantsReply){
+    answer = '这条要广播 + 回执。现有派单一次只能发一个域，我逐个发：写作工坊、行情盯盘各一单，回执进收件箱。另在通知板落一条公告。';
+  } else if (wantsBroadcast){
+    answer = '广播类——落通知板，所有场景可见。只落盘，没有回执；要回执得改成逐域派单。';
+  } else if (/查|看|收件箱|ledger/.test(text)){
+    answer = '收件箱有两件等你回：写作工坊「查蜀道交通资料」、行情盯盘「写日报」已回执。';
+  } else {
+    answer = '收到。按归属路由：能自己答的答，要别人干的派单，改记忆的只发请求不代写。';
+  }
+  reply.querySelector('.msg-bubble').textContent = answer;
+  flow.appendChild(reply);
+  flow.scrollTop = flow.scrollHeight;
+
+  if (wantsBroadcast){
+    const notice = gridEl.querySelector('[data-panel-id="cmd-notice"] .list-body');
+    if (notice){
+      const row = document.createElement('div');
+      row.className = 'notice-item';
+      row.innerHTML = `<span class="notice-src">广播</span><span class="notice-text">${escapeHtml(text)}<br><span class="notice-time">刚刚</span></span>`;
+      notice.insertBefore(row, notice.firstChild);
+    }
+  }
+  if (wantsReply && wantsBroadcast){
+    const dispatch = gridEl.querySelector('[data-panel-id="cmd-dispatch"] .list-body');
+    if (dispatch){
+      ['写作工坊','行情盯盘'].forEach(domain => {
+        const card = document.createElement('div');
+        card.className = 'dispatch-card';
+        card.innerHTML = `<div class="dispatch-head"><span class="dispatch-title">回执 · 广播确认</span><span class="dispatch-state">待接</span></div><div class="dispatch-meta">派给 · ${domain} / 刚发出</div>`;
+        dispatch.insertBefore(card, dispatch.firstChild);
+      });
+    }
+  }
+}
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
 /* ============ 主题切换 ============ */

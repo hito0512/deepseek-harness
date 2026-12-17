@@ -7,7 +7,7 @@ export { inject } from './mount.ts'
 export type { WorkbenchKey } from './locales.ts'
 
 /**
- * Register the workbench locale dictionaries, main panel, and sidebar entry.
+ * Register the workbench locale dictionaries, main panel, and blank-home entry.
  * @param ctx - Client Context with the declared `inject` services available.
  */
 export function apply(ctx: ClientContext): void {

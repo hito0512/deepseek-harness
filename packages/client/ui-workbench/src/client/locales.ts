@@ -43,6 +43,16 @@ export const zh = {
   'back': '返回对话',
   'homeSub': '对话主页',
   'pickHint': '点击图标打开对应的工作台',
+  'open': '进入工作台',
+  'homeScene': '主页面',
+  'nav.command': '命令台',
+  'nav.planning': '规划台',
+  'nav.memory': '记忆库',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': '命令台 · 只读 + 路由',
+  'view.planning': '规划台 · 待实现清单按批次',
+  'view.memory': '记忆库 · 已保存记忆可视化',
 } satisfies Record<string, string>
 
 export type WorkbenchKey = keyof typeof zh
@@ -86,6 +96,16 @@ export const en = {
   'back': 'Back to conversation',
   'homeSub': 'Conversation home',
   'pickHint': 'Click an icon to open its workbench',
+  'open': 'Open workbench',
+  'homeScene': 'Home',
+  'nav.command': 'Command',
+  'nav.planning': 'Planning',
+  'nav.memory': 'Memory',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Command · read-only + routing',
+  'view.planning': 'Planning · worklist by batch',
+  'view.memory': 'Memory · saved memory visualization',
 } satisfies Record<WorkbenchKey, string>
 
 export const ja = {
@@ -127,6 +147,16 @@ export const ja = {
   'back': '会話に戻る',
   'homeSub': '会話ホーム',
   'pickHint': 'アイコンをクリックしてワークベンチを開く',
+  'open': 'ワークベンチを開く',
+  'homeScene': 'ホーム',
+  'nav.command': 'コマンド',
+  'nav.planning': 'プランニング',
+  'nav.memory': 'メモリ',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'コマンド · 読み取り専用 + ルーティング',
+  'view.planning': 'プランニング · 未実装リストをバッチ別に',
+  'view.memory': 'メモリ · 保存済みメモリの可視化',
 } satisfies Record<WorkbenchKey, string>
 
 export const es = {
@@ -168,6 +198,16 @@ export const es = {
   'back': 'Volver a la conversación',
   'homeSub': 'Inicio de conversación',
   'pickHint': 'Haz clic en un icono para abrir su banco de trabajo',
+  'open': 'Abrir el banco de trabajo',
+  'homeScene': 'Inicio',
+  'nav.command': 'Comando',
+  'nav.planning': 'Planificación',
+  'nav.memory': 'Memoria',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Comando · solo lectura + enrutado',
+  'view.planning': 'Planificación · lista de tareas por lotes',
+  'view.memory': 'Memoria · visualización de memoria guardada',
 } satisfies Record<WorkbenchKey, string>
 
 export const fr = {
@@ -209,6 +249,16 @@ export const fr = {
   'back': 'Retour à la conversation',
   'homeSub': 'Accueil de la conversation',
   'pickHint': 'Cliquez sur une icône pour ouvrir son atelier',
+  'open': "Ouvrir l'atelier",
+  'homeScene': 'Accueil',
+  'nav.command': 'Commande',
+  'nav.planning': 'Planification',
+  'nav.memory': 'Mémoire',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Commande · lecture seule + routage',
+  'view.planning': 'Planification · liste des tâches par lot',
+  'view.memory': 'Mémoire · visualisation de la mémoire enregistrée',
 } satisfies Record<WorkbenchKey, string>
 
 export const de = {
@@ -250,6 +300,16 @@ export const de = {
   'back': 'Zurück zur Unterhaltung',
   'homeSub': 'Unterhaltungs-Startseite',
   'pickHint': 'Klicke auf ein Symbol, um seinen Arbeitsplatz zu öffnen',
+  'open': 'Arbeitsplatz öffnen',
+  'homeScene': 'Startseite',
+  'nav.command': 'Kommando',
+  'nav.planning': 'Planung',
+  'nav.memory': 'Gedächtnis',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Kommando · schreibgeschützt + Routing',
+  'view.planning': 'Planung · Aufgabenliste nach Stapel',
+  'view.memory': 'Gedächtnis · gespeicherte Gedächtnisse visualisiert',
 } satisfies Record<WorkbenchKey, string>
 
 export const ru = {
@@ -291,6 +351,16 @@ export const ru = {
   'back': 'Вернуться к беседе',
   'homeSub': 'Домашняя беседа',
   'pickHint': 'Нажмите на значок, чтобы открыть его рабочее место',
+  'open': 'Открыть рабочее место',
+  'homeScene': 'Главная',
+  'nav.command': 'Команда',
+  'nav.planning': 'Планирование',
+  'nav.memory': 'Память',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Команда · только чтение + маршрутизация',
+  'view.planning': 'Планирование · список задач по пакетам',
+  'view.memory': 'Память · визуализация сохранённой памяти',
 } satisfies Record<WorkbenchKey, string>
 
 export const pt = {
@@ -332,4 +402,14 @@ export const pt = {
   'back': 'Voltar à conversa',
   'homeSub': 'Início da conversa',
   'pickHint': 'Clique em um ícone para abrir seu banco de trabalho',
+  'open': 'Abrir o banco de trabalho',
+  'homeScene': 'Início',
+  'nav.command': 'Comando',
+  'nav.planning': 'Planejamento',
+  'nav.memory': 'Memória',
+  'brand': 'DeepSeek Harness',
+  'tabTag': 'TAB',
+  'view.command': 'Comando · somente leitura + roteamento',
+  'view.planning': 'Planejamento · lista de tarefas por lote',
+  'view.memory': 'Memória · visualização da memória salva',
 } satisfies Record<WorkbenchKey, string>
