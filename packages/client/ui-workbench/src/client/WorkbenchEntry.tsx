@@ -1,12 +1,14 @@
-/** The blank-home top toolbar: a scene strip in which Home (the whale) is itself a scene. */
+/** The blank-home top toolbar: a full-width scene strip matching the HTML prototype. */
 
-import type { CSSProperties, ReactNode } from 'react'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HeroFrameOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import type { BuiltinView } from './mount.ts'
 import type { NS } from './locales.ts'
+import { CommandView, MemoryView, PlanningView } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
 
 /** Built-in views shown before the memory domains on the toolbar. */
@@ -16,7 +18,7 @@ const BUILTINS: readonly { id: BuiltinView; glyph: string; key: 'nav.command' | 
   { id: 'memory', glyph: '🧠', key: 'nav.memory' },
 ]
 
-/** Injected face: the scene strip data and its two navigation actions. */
+/** Injected face: scene data; navigation stays local so clicks always switch the strip's own content. */
 export interface WorkbenchEntryFace {
   /** Scenes from the Host binding table. */
   scenes: readonly SceneView[]
@@ -37,39 +39,43 @@ export type WorkbenchEntryProps = HeroFrameOwnerProps & PropsLocale<typeof NS> &
   children: ReactNode
 }
 
-/** Title shown on the toolbar tab: the active built-in view, domain, or Home. */
-function tabTitle(
-  view: BuiltinView | '',
-  selectedDomain: string,
-  activeTitle: string,
-  t: WorkbenchEntryProps['t'],
-): string {
-  if (view !== '') return t(`view.${view}`)
-  return selectedDomain === '' ? t('homeScene') : activeTitle
-}
-
 /** First glyph of a scene title, falling back to its domain. */
 function glyph(scene: SceneView): string {
   return Array.from(scene.title.trim())[0] ?? Array.from(scene.domain.trim())[0] ?? '◇'
 }
 
-/** Stable decorative hue for a scene icon. */
-function hue(domain: string): number {
-  let hash = 0
-  for (const ch of domain) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) % 360
-  return hash
-}
-
 /**
- * Wrap the Conversation scroll body; on the blank home only, render the top
- * scene toolbar. The whale is the Home scene; each domain is another scene.
- * @param props - blank-home flag, scenes, navigation face, locale, wrapped body.
+ * Wrap the Conversation scroll body; on the blank home render the top scene
+ * strip. Clicking a scene switches the strip's own content in place, exactly
+ * like the standalone prototype — no main-panel navigation involved.
+ * @param props - blank-home flag, scenes, locale, wrapped body.
  * @returns a layout-neutral layer around the children.
  */
-export function WorkbenchEntry({
-  hero, scenes, selectedDomain, view, onHome, onOpenScene, onOpenView, t, children,
-}: WorkbenchEntryProps): ReactNode {
-  const activeTitle = scenes.find(scene => scene.domain === selectedDomain)?.title ?? ''
+export function WorkbenchEntry({ hero, scenes, t, children }: WorkbenchEntryProps): ReactNode {
+  const [active, setActive] = useState<string>('')
+
+  const stage = (): ReactNode => {
+    if (active === 'command') return <CommandView />
+    if (active === 'planning') return <PlanningView />
+    if (active === 'memory') return <MemoryView />
+    if (active !== '') {
+      const scene = scenes.find(item => item.domain === active)
+      return (
+        <div className={css.frameStage}>
+          <div className={css.frameHead}>
+            <span className={css.frameGlyph}>{scene === undefined ? '◇' : glyph(scene)}</span>
+            <div>
+              <h2>{scene?.title ?? active}</h2>
+              <p>{active}</p>
+            </div>
+          </div>
+          <p className={css.frameNote}>{t('readonly')}</p>
+        </div>
+      )
+    }
+    return null
+  }
+
   return (
     <>
       {hero && (
@@ -78,8 +84,8 @@ export function WorkbenchEntry({
           <nav className={css.strip} aria-label={t('panel')}>
             <button
               type="button"
-              className={`${css.sceneBtn} ${css.homeBtn} ${view === '' && selectedDomain === '' ? css.active : ''}`}
-              onClick={onHome}
+              className={`${css.sceneBtn} ${css.homeBtn} ${active === '' ? css.active : ''}`}
+              onClick={() => { setActive('') }}
               title={t('homeScene')}
               aria-label={t('homeScene')}
             >
@@ -89,8 +95,8 @@ export function WorkbenchEntry({
               <button
                 key={item.id}
                 type="button"
-                className={`${css.sceneBtn} ${view === item.id ? css.active : ''}`}
-                onClick={() => { onOpenView(item.id) }}
+                className={`${css.sceneBtn} ${active === item.id ? css.active : ''}`}
+                onClick={() => { setActive(item.id) }}
                 title={t(item.key)}
                 aria-label={t(item.key)}
               >
@@ -101,9 +107,8 @@ export function WorkbenchEntry({
               <button
                 key={scene.domain}
                 type="button"
-                className={css.sceneBtn}
-                style={{ '--scene-hue': String(hue(scene.domain)) } as CSSProperties}
-                onClick={() => { onOpenScene(scene.domain) }}
+                className={`${css.sceneBtn} ${active === scene.domain ? css.active : ''}`}
+                onClick={() => { setActive(scene.domain) }}
                 title={scene.title}
                 aria-label={scene.title}
               >
@@ -112,13 +117,9 @@ export function WorkbenchEntry({
               </button>
             ))}
           </nav>
-          <span className={css.tab}>
-            {tabTitle(view, selectedDomain, activeTitle, t)}
-            <span className={css.tabTag}>{t('tabTag')}</span>
-          </span>
         </div>
       )}
-      {children}
+      {active === '' ? children : <div className={css.viewStage}>{stage()}</div>}
     </>
   )
 }
