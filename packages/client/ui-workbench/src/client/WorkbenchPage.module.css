@@ -14,6 +14,27 @@
 
 /* ============ 顶栏 ============ */
 
+.backBtn {
+  flex: none;
+  width: 40px;
+  border: none;
+  border-right: 1px solid var(--dsw-alias-bg-layer-2);
+  background: none;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 20px;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s, background 0.2s;
+}
+
+.backBtn:hover {
+  color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
 .topbar {
   flex: none;
   height: 50px;
@@ -156,17 +177,30 @@
 
 .panelGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 10px;
   height: 100%;
   min-height: 0;
+}
+
+.span8 {
+  grid-column: span 8;
+}
+
+.span4 {
+  grid-column: span 4;
 }
 
 @media (max-width: 900px) {
   .panelGrid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
+  }
+
+  .span8,
+  .span4 {
+    grid-column: auto;
   }
 }
 
@@ -248,11 +282,6 @@
 .panelBtn:hover {
   color: var(--dsw-alias-brand-primary);
   background: var(--dsw-alias-bg-layer-2);
-}
-
-.panelExpanded {
-  grid-column: 1 / -1;
-  grid-row: 1 / -1;
 }
 
 .panelBody {
@@ -512,6 +541,106 @@
   font-size: 12px;
   color: var(--dsw-alias-label-secondary);
   text-align: center;
+}
+
+/* ============ 场景列表 ============ */
+
+.sceneRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.sceneRow:hover {
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.sceneRowActive {
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-border-default, var(--dsw-alias-bg-layer-2));
+}
+
+.sceneRowText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sceneRowTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sceneRowDomain {
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sceneRowState {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  white-space: nowrap;
+}
+
+/* ============ 模型标签 ============ */
+
+.modelPill {
+  flex: none;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-default, var(--dsw-alias-bg-layer-2));
+  border-radius: 8px;
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+/* ============ 底部状态条 ============ */
+
+.statusBar {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px;
+  background: var(--dsw-alias-bg-layer-1);
+  border-top: 1px solid var(--dsw-alias-bg-layer-2);
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.statusSpacer {
+  flex: 1;
+}
+
+.statusReadonly {
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  letter-spacing: 0.04em;
 }
 
 .noticePanel .listBody {

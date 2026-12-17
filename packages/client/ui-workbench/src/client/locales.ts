@@ -31,6 +31,16 @@ export const zh = {
   'chatHint': '接入 DSH 引擎后可在此对话——面板只投影绑定状态，不代写记忆。',
   'chatPlaceholder': '接入 DSH 引擎后可对话',
   'send': '发送',
+  'overview': '场景总览',
+  'sceneList': '场景列表',
+  'chat': '对话',
+  'engine': 'DSH 引擎',
+  'previewHint': '会话接入引擎后，这里显示该场景的交接与对话。',
+  'statusScenes': '域',
+  'statusBound': '已绑定',
+  'statusNotices': '通知',
+  'readonly': '场景记忆 · 只读投影',
+  'back': '返回对话',
 } satisfies Record<string, string>
 
 export type WorkbenchKey = keyof typeof zh
@@ -62,6 +72,16 @@ export const en = {
   'chatHint': 'Connect the DSH engine to chat here — the panel only projects binding state.',
   'chatPlaceholder': 'Connect the DSH engine to chat',
   'send': 'Send',
+  'overview': 'Scene overview',
+  'sceneList': 'Scene list',
+  'chat': 'Conversation',
+  'engine': 'DSH engine',
+  'previewHint': 'Once a session is connected, the handoff and conversation appear here.',
+  'statusScenes': 'domains',
+  'statusBound': 'bound',
+  'statusNotices': 'notices',
+  'readonly': 'Scene memory · read-only projection',
+  'back': 'Back to conversation',
 } satisfies Record<WorkbenchKey, string>
 
 export const ja = {
@@ -91,6 +111,16 @@ export const ja = {
   'chatHint': 'DSH エンジンを接続するとここで会話できます。',
   'chatPlaceholder': 'DSH エンジンを接続すると会話できます',
   'send': '送信',
+  'overview': 'シーン概要',
+  'sceneList': 'シーン一覧',
+  'chat': '会話',
+  'engine': 'DSH エンジン',
+  'previewHint': 'セッション接続後、ここに引き継ぎと会話が表示されます。',
+  'statusScenes': 'ドメイン',
+  'statusBound': 'バインド済み',
+  'statusNotices': '通知',
+  'readonly': 'シーンメモリ · 読み取り専用',
+  'back': '会話に戻る',
 } satisfies Record<WorkbenchKey, string>
 
 export const es = {
@@ -120,6 +150,16 @@ export const es = {
   'chatHint': 'Conecta el motor DSH para chatear aquí.',
   'chatPlaceholder': 'Conecta el motor DSH para chatear',
   'send': 'Enviar',
+  'overview': 'Resumen de escenas',
+  'sceneList': 'Lista de escenas',
+  'chat': 'Conversación',
+  'engine': 'Motor DSH',
+  'previewHint': 'Tras conectar la sesión, aquí se muestran el traspaso y la conversación.',
+  'statusScenes': 'dominios',
+  'statusBound': 'vinculadas',
+  'statusNotices': 'avisos',
+  'readonly': 'Memoria de escenas · proyección de solo lectura',
+  'back': 'Volver a la conversación',
 } satisfies Record<WorkbenchKey, string>
 
 export const fr = {
@@ -149,6 +189,16 @@ export const fr = {
   'chatHint': 'Connectez le moteur DSH pour discuter ici.',
   'chatPlaceholder': 'Connectez le moteur DSH pour discuter',
   'send': 'Envoyer',
+  'overview': 'Aperçu des scènes',
+  'sceneList': 'Liste des scènes',
+  'chat': 'Conversation',
+  'engine': 'Moteur DSH',
+  'previewHint': 'Une fois la session connectée, la passation et la conversation s’affichent ici.',
+  'statusScenes': 'domaines',
+  'statusBound': 'liées',
+  'statusNotices': 'notifications',
+  'readonly': 'Mémoire de scènes · projection en lecture seule',
+  'back': 'Retour à la conversation',
 } satisfies Record<WorkbenchKey, string>
 
 export const de = {
@@ -178,6 +228,16 @@ export const de = {
   'chatHint': 'Verbinde die DSH-Engine, um hier zu chatten.',
   'chatPlaceholder': 'Verbinde die DSH-Engine, um hier zu chatten',
   'send': 'Senden',
+  'overview': 'Szenenübersicht',
+  'sceneList': 'Szenenliste',
+  'chat': 'Unterhaltung',
+  'engine': 'DSH-Engine',
+  'previewHint': 'Nach der Sitzungsverbindung erscheinen Übergabe und Unterhaltung hier.',
+  'statusScenes': 'Domänen',
+  'statusBound': 'gebunden',
+  'statusNotices': 'Meldungen',
+  'readonly': 'Szenengedächtnis · schreibgeschützte Projektion',
+  'back': 'Zurück zur Unterhaltung',
 } satisfies Record<WorkbenchKey, string>
 
 export const ru = {
@@ -207,6 +267,16 @@ export const ru = {
   'chatHint': 'Подключите движок DSH, чтобы общаться здесь.',
   'chatPlaceholder': 'Подключите движок DSH, чтобы общаться здесь',
   'send': 'Отправить',
+  'overview': 'Обзор сцены',
+  'sceneList': 'Список сцен',
+  'chat': 'Беседа',
+  'engine': 'Движок DSH',
+  'previewHint': 'После подключения сессии здесь появятся передача и беседа.',
+  'statusScenes': 'домены',
+  'statusBound': 'привязано',
+  'statusNotices': 'уведомления',
+  'readonly': 'Память сцен · проекция только для чтения',
+  'back': 'Вернуться к беседе',
 } satisfies Record<WorkbenchKey, string>
 
 export const pt = {
@@ -236,4 +306,14 @@ export const pt = {
   'chatHint': 'Conecte o motor DSH para conversar aqui.',
   'chatPlaceholder': 'Conecte o motor DSH para conversar aqui',
   'send': 'Enviar',
+  'overview': 'Resumo das cenas',
+  'sceneList': 'Lista de cenas',
+  'chat': 'Conversa',
+  'engine': 'Motor DSH',
+  'previewHint': 'Após conectar a sessão, a passagem e a conversa aparecem aqui.',
+  'statusScenes': 'domínios',
+  'statusBound': 'ligadas',
+  'statusNotices': 'avisos',
+  'readonly': 'Memória de cenas · projeção somente leitura',
+  'back': 'Voltar à conversa',
 } satisfies Record<WorkbenchKey, string>

@@ -51,6 +51,12 @@ export interface ILayout {
   openRightbar(track: boolean, fullscreen: boolean): void
   /** Report the right panel as hidden: no track, no handle. */
   closeRightbar(): void
+  /**
+   * Report whether the active main panel owns the whole window. While set the
+   * frame hides the left sidebar without touching its width preference.
+   * @param flag - true while a full-window panel is active.
+   */
+  setFullWindowPanel(flag: boolean): void
 }
 
 /** Cross-plugin panel-action face (ctx.layout). */
@@ -102,5 +108,10 @@ export class LayoutController implements ILayout {
   /** Report the right panel as hidden: no track, no handle. */
   closeRightbar(): void {
     this.panels.closeRightbar()
+  }
+
+  /** Report whether the active main panel owns the whole window. */
+  setFullWindowPanel(flag: boolean): void {
+    this.panels.setFullWindowPanel(flag)
   }
 }

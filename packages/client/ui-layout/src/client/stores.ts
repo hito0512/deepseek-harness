@@ -54,6 +54,12 @@ type LayoutInfo = {
   rightbarFullscreen: boolean
   /** Suppress transitions for a fullscreen exit until another geometry action. */
   rightbarInstant: boolean
+  /**
+   * Whether the active main panel asked for the whole window. Presentation
+   * only: the sidebar's width preference is untouched, so leaving the panel
+   * restores the prior layout without a save.
+   */
+  fullWindowPanel: boolean
 }
 
 /**
@@ -69,6 +75,7 @@ type LayoutActions = {
   setRightbar: (draft: LayoutState, px: number) => void
   openRightbar: (draft: LayoutState, track: boolean, fullscreen: boolean) => void
   closeRightbar: (draft: LayoutState) => void
+  setFullWindowPanel: (draft: LayoutState, flag: boolean) => void
 }
 
 /** The width preferences saved across reloads. */
@@ -120,6 +127,7 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
         rightbarTrack: false,
         rightbarFullscreen: false,
         rightbarInstant: false,
+        fullWindowPanel: false,
       },
     }),
     actions: {
@@ -173,6 +181,9 @@ export function createLayoutStore(saved?: unknown): EngineStoreHandle<LayoutStat
         d.layoutInfo.rightbarShown = false
         d.layoutInfo.rightbarTrack = false
         d.layoutInfo.rightbarFullscreen = false
+      },
+      setFullWindowPanel: (d, flag: boolean) => {
+        d.layoutInfo.fullWindowPanel = flag
       },
     },
   })

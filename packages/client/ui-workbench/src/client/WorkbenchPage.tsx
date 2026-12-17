@@ -1,6 +1,7 @@
-/** Scene workbench: scene tabs over a panel grid, styled after the shell prototype. */
+/** Scene workbench: full-window dashboard styled after the workbench overview reference. */
 
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
@@ -17,6 +18,8 @@ export interface WorkbenchInjected {
   error: string
   /** Reload scenes and notices from the Host. */
   refresh: () => void
+  /** Layout face: the page reports full-window ownership while mounted. */
+  layout: ILayout
 }
 
 export type WorkbenchPageProps = PropsRuntime<'main'> & PropsLocale<typeof NS> & WorkbenchInjected
@@ -47,25 +50,23 @@ export function splitNotices(text: string): { heading: string; entries: readonly
   return { heading, entries }
 }
 
-/** One scene card inside the grid: breathing binding bar plus session diagnostics. */
-function SceneCard({ scene, index, expanded, onToggle, t }: {
-  scene: SceneView
-  index: number
-  expanded: boolean
-  onToggle: () => void
-  t: WorkbenchPageProps['t']
-}) {
+/** Shared panel chrome: numbered head with a title and a right-aligned sub. */
+function PanelHead({ no, title, sub }: { no: string; title: string; sub?: string }) {
+  return (
+    <div className={css.panelHead}>
+      <span className={css.panelNo}>{no}</span>
+      <span className={css.panelTitle}>{title}</span>
+      {sub !== undefined && <span className={css.panelSub}>{sub}</span>}
+    </div>
+  )
+}
+
+/** Panel 01: the selected scene's binding bar plus session diagnostics. */
+function SceneOverview({ scene, t }: { scene: SceneView; t: WorkbenchPageProps['t'] }) {
   const bar = `${css.bindBar} ${css['bind_' + scene.state]}`
   return (
-    <section className={`${css.panel} ${expanded ? css.panelExpanded : ''}`} style={{ animationDelay: `${index * 45}ms` }}>
-      <div className={css.panelHead}>
-        <span className={css.panelNo}>{String(index + 1).padStart(2, '0')}</span>
-        <span className={css.panelTitle}>{scene.title}</span>
-        <span className={css.panelSub}>{t('age')} · {ageLabel(scene.handoffAgeMs, t)}</span>
-        <button type="button" className={css.panelBtn} onClick={onToggle} title={t('expand')}>
-          {expanded ? '▼' : '▲'}
-        </button>
-      </div>
+    <section className={`${css.panel} ${css.span8}`}>
+      <PanelHead no="01" title={t('overview')} sub={`${t('age')} · ${ageLabel(scene.handoffAgeMs, t)}`} />
       <div className={bar}>
         <span className={css.bindLamp} aria-hidden="true" />
         <span className={css.bindDomain}>{t(STATE_KEY[scene.state])}</span>
@@ -83,49 +84,104 @@ function SceneCard({ scene, index, expanded, onToggle, t }: {
             <p>{t('unclaimed')}</p>
             <span className={css.hint}>/memory init {scene.domain}</span>
           </div>
-          : <>
-            <div className={css.fields}>
-              <div className={css.field}>
-                <span className={css.fieldLabel}>{t('session')}</span>
-                <span className={css.fieldValue}>{scene.sessionId || '—'}</span>
-              </div>
-              <div className={css.field}>
-                <span className={css.fieldLabel}>{t('fingerprint')}</span>
-                <span className={css.fieldValue}>{scene.fingerprint || '—'}</span>
-              </div>
-              <div className={css.field}>
-                <span className={css.fieldLabel}>{t('domain')}</span>
-                <span className={css.fieldValue}>{scene.domain}</span>
-              </div>
+          : <div className={css.fields}>
+            <div className={css.field}>
+              <span className={css.fieldLabel}>{t('session')}</span>
+              <span className={css.fieldValue}>{scene.sessionId || '—'}</span>
+            </div>
+            <div className={css.field}>
+              <span className={css.fieldLabel}>{t('fingerprint')}</span>
+              <span className={css.fieldValue}>{scene.fingerprint || '—'}</span>
+            </div>
+            <div className={css.field}>
+              <span className={css.fieldLabel}>{t('domain')}</span>
+              <span className={css.fieldValue}>{scene.domain}</span>
             </div>
             <div className={css.chatPlaceholder}>
               <span className={css.glyph}>▦</span>
-              <p>{t('chatHint')}</p>
+              <p>{t('previewHint')}</p>
             </div>
-            <div className={css.chatInput}>
-              <input type="text" placeholder={t('chatPlaceholder')} readOnly />
-              <button type="button" disabled>{t('send')}</button>
-            </div>
-          </>}
+          </div>}
       </div>
     </section>
   )
 }
 
-/** Full workbench page: scene tabs, panel grid, and the cross-scene notice board. */
+/** Panel 03: every scene as a selectable row; clicking switches the overview. */
+function SceneList({ scenes, active, onSelect, t }: {
+  scenes: readonly SceneView[]
+  active: number
+  onSelect: (index: number) => void
+  t: WorkbenchPageProps['t']
+}) {
+  return (
+    <section className={`${css.panel} ${css.span4}`} style={{ animationDelay: '90ms' }}>
+      <PanelHead no="03" title={t('sceneList')} sub={String(scenes.length)} />
+      <div className={css.listBody}>
+        {scenes.map((scene, index) => (
+          <button
+            key={scene.domain}
+            type="button"
+            className={`${css.sceneRow} ${index === active ? css.sceneRowActive : ''}`}
+            onClick={() => { onSelect(index) }}
+          >
+            <span className={`${css.tabDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
+            <span className={css.sceneRowText}>
+              <span className={css.sceneRowTitle}>{scene.title}</span>
+              <span className={css.sceneRowDomain}>{scene.domain}</span>
+            </span>
+            <span className={css.sceneRowState}>{t(STATE_KEY[scene.state])}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Panel 04: conversation placeholder with the input skeleton and engine pill. */
+function ChatPanel({ t }: { t: WorkbenchPageProps['t'] }) {
+  return (
+    <section className={`${css.panel} ${css.span8}`} style={{ animationDelay: '135ms' }}>
+      <PanelHead no="04" title={t('chat')} sub={t('engine')} />
+      <div className={css.chatPlaceholder}>
+        <span className={css.glyph}>◈</span>
+        <p>{t('chatHint')}</p>
+      </div>
+      <div className={css.chatInput}>
+        <span className={css.modelPill}>{t('engine')}</span>
+        <input type="text" placeholder={t('chatPlaceholder')} readOnly />
+        <button type="button" disabled>{t('send')}</button>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Full workbench page. While mounted it owns the whole window: the frame
+ * hides the left sidebar for the duration (reported through ctx.layout).
+ */
 export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
-  const { scenes, notices, error, refresh, t } = props
+  const { scenes, notices, error, refresh, layout, t } = props
   const [active, setActive] = useState(0)
-  const [expanded, setExpanded] = useState(false)
   const onRefresh = useCallback(() => { refresh() }, [refresh])
-  const onToggle = useCallback(() => { setExpanded(value => !value) }, [])
+  const onSelect = useCallback((index: number) => { setActive(index) }, [])
+
+  useEffect(() => {
+    layout.setFullWindowPanel(true)
+    return () => { layout.setFullWindowPanel(false) }
+  }, [layout])
 
   const activeScene = scenes[active] ?? scenes[0]
+  const activeIndex = activeScene === undefined ? 0 : Math.max(0, scenes.indexOf(activeScene))
   const bound = scenes.filter(scene => scene.state !== 'err').length
+  const noticeCount = splitNotices(notices).entries.length
 
   return (
     <div className={css.page}>
       <header className={css.topbar}>
+        <button type="button" className={css.backBtn} onClick={() => { layout.selectPanel(null) }} title={t('back')}>
+          ›
+        </button>
         <div className={css.brand}>
           <span className={css.brandSeal}>DSH</span>
           <span className={css.brandName}>
@@ -138,7 +194,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
             <button
               key={scene.domain}
               type="button"
-              className={`${css.sceneTab} ${index === active ? css.sceneTabActive : ''}`}
+              className={`${css.sceneTab} ${index === activeIndex ? css.sceneTabActive : ''}`}
               onClick={() => { setActive(index) }}
             >
               <span className={`${css.tabDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
@@ -147,47 +203,42 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
           ))}
         </nav>
         <div className={css.topStatus}>
-          <span>
-            {t('bound')} <b className={css.num}>{bound}</b>/{t('all')} <b className={css.num}>{scenes.length}</b>
-          </span>
           <Button type="button" size="sm" onClick={onRefresh}>{t('refresh')}</Button>
         </div>
       </header>
 
       {error !== '' && <p className={css.error}>{t('loadFailed', { message: error })}</p>}
 
-      {scenes.length === 0
+      {scenes.length === 0 || activeScene === undefined
         ? <p className={css.emptyLarge}>{t('noScenes')}</p>
         : <main className={css.stage}>
-          {activeScene !== undefined && (
-            <div className={css.panelGrid}>
-              <SceneCard scene={activeScene} index={0} expanded={expanded} onToggle={onToggle} t={t} />
-              <section
-                className={`${css.panel} ${css.noticePanel} ${expanded ? css.panelExpanded : ''}`}
-                style={{ animationDelay: '45ms' }}
-              >
-                <div className={css.panelHead}>
-                  <span className={css.panelNo}>02</span>
-                  <span className={css.panelTitle}>{t('notices')}</span>
-                  <span className={css.panelSub}>{splitNotices(notices).entries.length}</span>
-                  <button type="button" className={css.panelBtn} onClick={onToggle} title={t('expand')}>
-                    {expanded ? '▼' : '▲'}
-                  </button>
-                </div>
-                <div className={css.listBody}>
-                  {splitNotices(notices).entries.length === 0
-                    ? <p className={css.claimHint}>{t('noNotices')}</p>
-                    : splitNotices(notices).entries.map((entry, index) => (
-                      <div key={`${entry}-${index}`} className={css.noticeItem}>
-                        <span className={css.noticeSrc}>通知</span>
-                        <span className={css.noticeText}>{entry}</span>
-                      </div>
-                    ))}
-                </div>
-              </section>
-            </div>
-          )}
+          <div className={css.panelGrid}>
+            <SceneOverview scene={activeScene} t={t} />
+            <section className={`${css.panel} ${css.noticePanel} ${css.span4}`} style={{ animationDelay: '45ms' }}>
+              <PanelHead no="02" title={t('notices')} sub={String(noticeCount)} />
+              <div className={css.listBody}>
+                {noticeCount === 0
+                  ? <p className={css.claimHint}>{t('noNotices')}</p>
+                  : splitNotices(notices).entries.map((entry, index) => (
+                    <div key={`${entry}-${index}`} className={css.noticeItem}>
+                      <span className={css.noticeSrc}>通知</span>
+                      <span className={css.noticeText}>{entry}</span>
+                    </div>
+                  ))}
+              </div>
+            </section>
+            <SceneList scenes={scenes} active={activeIndex} onSelect={onSelect} t={t} />
+            <ChatPanel t={t} />
+          </div>
         </main>}
+
+      <footer className={css.statusBar}>
+        <span>{t('statusScenes')} <b className={css.num}>{scenes.length}</b></span>
+        <span>{t('statusBound')} <b className={css.num}>{bound}</b></span>
+        <span>{t('statusNotices')} <b className={css.num}>{noticeCount}</b></span>
+        <span className={css.statusSpacer} />
+        <span className={css.statusReadonly}>{t('readonly')}</span>
+      </footer>
     </div>
   )
 }

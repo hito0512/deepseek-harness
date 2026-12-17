@@ -22,6 +22,7 @@ describe('createLayoutStore', () => {
         rightbarTrack: false,
         rightbarFullscreen: false,
         rightbarInstant: false,
+        fullWindowPanel: false,
       },
     })
   })
@@ -240,6 +241,15 @@ describe('right panel', () => {
     expect(store.getSnapshot().layoutInfo).toMatchObject({ rightbarShown: true, rightbarTrack: false, rightbarFullscreen: true })
     actions.closeRightbar()
     expect(store.getSnapshot().layoutInfo).toMatchObject({ rightbarShown: false, rightbarTrack: false, rightbarFullscreen: false })
+  })
+
+  it('reports the full-window panel without touching the width preferences', () => {
+    const { store, actions } = createLayoutStore().create()
+    actions.setSidebar(360)
+    actions.setFullWindowPanel(true)
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ fullWindowPanel: true, sidebar: 360 })
+    actions.setFullWindowPanel(false)
+    expect(store.getSnapshot().layoutInfo).toMatchObject({ fullWindowPanel: false, sidebar: 360 })
   })
 
   it('keeps dragged px preferences across resize, close, and reopen', () => {

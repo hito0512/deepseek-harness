@@ -23,8 +23,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 /** Main-panel id that owns the workbench view. */
 const PANEL_ID = 'workbench'
 
-/** Required browser services: slots and locale; the typed remote is injected in scope below. */
-export const inject = ['slots', 'locale']
+/** Required browser services: slots, locale, and the layout face; the typed remote is injected in scope below. */
+export const inject = ['slots', 'locale', 'layout']
 
 /**
  * Register the scene workbench: a main panel rendering memory domains with
@@ -66,6 +66,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       inject: () => ({
         ...data.getSnapshot(),
         refresh: load,
+        layout: scope.layout,
       }),
     }, WorkbenchPage))
 
