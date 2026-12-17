@@ -41,8 +41,8 @@ export const zh = {
   'statusNotices': '通知',
   'readonly': '场景记忆 · 只读投影',
   'back': '返回对话',
+  'homeSub': '对话主页',
   'pickHint': '点击图标打开对应的工作台',
-  'backToIcons': '回到图标',
 } satisfies Record<string, string>
 
 export type WorkbenchKey = keyof typeof zh
@@ -84,8 +84,8 @@ export const en = {
   'statusNotices': 'notices',
   'readonly': 'Scene memory · read-only projection',
   'back': 'Back to conversation',
+  'homeSub': 'Conversation home',
   'pickHint': 'Click an icon to open its workbench',
-  'backToIcons': 'Back to icons',
 } satisfies Record<WorkbenchKey, string>
 
 export const ja = {
@@ -125,8 +125,8 @@ export const ja = {
   'statusNotices': '通知',
   'readonly': 'シーンメモリ · 読み取り専用',
   'back': '会話に戻る',
+  'homeSub': '会話ホーム',
   'pickHint': 'アイコンをクリックしてワークベンチを開く',
-  'backToIcons': 'アイコンに戻る',
 } satisfies Record<WorkbenchKey, string>
 
 export const es = {
@@ -166,8 +166,8 @@ export const es = {
   'statusNotices': 'avisos',
   'readonly': 'Memoria de escenas · proyección de solo lectura',
   'back': 'Volver a la conversación',
+  'homeSub': 'Inicio de conversación',
   'pickHint': 'Haz clic en un icono para abrir su banco de trabajo',
-  'backToIcons': 'Volver a los iconos',
 } satisfies Record<WorkbenchKey, string>
 
 export const fr = {
@@ -207,8 +207,8 @@ export const fr = {
   'statusNotices': 'notifications',
   'readonly': 'Mémoire de scènes · projection en lecture seule',
   'back': 'Retour à la conversation',
+  'homeSub': 'Accueil de la conversation',
   'pickHint': 'Cliquez sur une icône pour ouvrir son atelier',
-  'backToIcons': 'Retour aux icônes',
 } satisfies Record<WorkbenchKey, string>
 
 export const de = {
@@ -248,8 +248,8 @@ export const de = {
   'statusNotices': 'Meldungen',
   'readonly': 'Szenengedächtnis · schreibgeschützte Projektion',
   'back': 'Zurück zur Unterhaltung',
+  'homeSub': 'Unterhaltungs-Startseite',
   'pickHint': 'Klicke auf ein Symbol, um seinen Arbeitsplatz zu öffnen',
-  'backToIcons': 'Zurück zu den Symbolen',
 } satisfies Record<WorkbenchKey, string>
 
 export const ru = {
@@ -289,8 +289,8 @@ export const ru = {
   'statusNotices': 'уведомления',
   'readonly': 'Память сцен · проекция только для чтения',
   'back': 'Вернуться к беседе',
+  'homeSub': 'Домашняя беседа',
   'pickHint': 'Нажмите на значок, чтобы открыть его рабочее место',
-  'backToIcons': 'К значкам',
 } satisfies Record<WorkbenchKey, string>
 
 export const pt = {
@@ -330,6 +330,6 @@ export const pt = {
   'statusNotices': 'avisos',
   'readonly': 'Memória de cenas · projeção somente leitura',
   'back': 'Voltar à conversa',
+  'homeSub': 'Início da conversa',
   'pickHint': 'Clique em um ícone para abrir seu banco de trabalho',
-  'backToIcons': 'Voltar aos ícones',
 } satisfies Record<WorkbenchKey, string>

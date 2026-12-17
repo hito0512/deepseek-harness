@@ -182,7 +182,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
   const onIconToggle = useCallback((index: number) => {
     setActive(current => current === index ? null : index)
   }, [])
-  const onBackToIcons = useCallback(() => { setActive(null) }, [])
+  const onHome = useCallback(() => { layout.selectPanel(null) }, [layout])
 
   useEffect(() => {
     layout.setFullWindowPanel(true)
@@ -196,17 +196,16 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
   return (
     <div className={css.page}>
       <header className={css.topbar}>
-        <button type="button" className={css.backBtn} onClick={() => { layout.selectPanel(null) }} title={t('back')}>
-          ›
-        </button>
-        <div className={css.brand}>
-          <span className={css.brandSeal}>DSH</span>
-          <span className={css.brandName}>
-            {t('panel')}
-            <small>{t('panelHint')}</small>
-          </span>
-        </div>
+        <span className={css.brandLabel}>{t('panel')}</span>
         <nav className={css.sceneTabs}>
+          <button
+            type="button"
+            className={`${css.sceneIcon} ${css.homeIcon} ${active === null ? css.sceneIconActive : ''}`}
+            onClick={onHome}
+            title={t('back')}
+          >
+            DSH
+          </button>
           {scenes.map((scene, index) => (
             <button
               key={scene.domain}
@@ -222,7 +221,6 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
           ))}
         </nav>
         <div className={css.topStatus}>
-          {active !== null && <Button type="button" size="sm" onClick={onBackToIcons}>{t('backToIcons')}</Button>}
           <Button type="button" size="sm" onClick={onRefresh}>{t('refresh')}</Button>
         </div>
       </header>
@@ -236,6 +234,11 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
             <div className={css.launcher}>
               <p className={css.pickHint}>{t('pickHint')}</p>
               <div className={css.iconGrid}>
+                <button type="button" className={`${css.launcherCell} ${css.launcherCellHome}`} onClick={onHome}>
+                  <span className={css.launcherIcon}>DSH</span>
+                  <span className={css.launcherLabel}>DeepSeek Harness</span>
+                  <span className={css.launcherDomain}>{t('homeSub')}</span>
+                </button>
                 {scenes.map((scene, index) => (
                   <button
                     key={scene.domain}

@@ -14,25 +14,17 @@
 
 /* ============ 顶栏 ============ */
 
-.backBtn {
+.brandLabel {
   flex: none;
-  width: 40px;
-  border: none;
-  border-right: 1px solid var(--dsw-alias-bg-layer-2);
-  background: none;
-  cursor: pointer;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 20px;
-  font-family: inherit;
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition: color 0.2s, background 0.2s;
-}
-
-.backBtn:hover {
-  color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-bg-layer-2);
+  padding: 0 16px;
+  border-right: 1px solid var(--dsw-alias-bg-layer-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-label-primary);
+  user-select: none;
 }
 
 .topbar {
@@ -45,44 +37,20 @@
   user-select: none;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-  border-right: 1px solid var(--dsw-alias-bg-layer-2);
-}
+/* 主页图标：图标条的第一位，点击回到对话主页 */
 
-.brandSeal {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+.homeIcon {
   background: var(--dsw-alias-brand-primary);
   /* The brand flips light/dark across themes; bg-base always contrasts with it. */
   color: var(--dsw-alias-bg-base);
   font-family: var(--ds-font-family-code, monospace);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.brandName {
-  display: flex;
-  flex-direction: column;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.25;
-}
-
-.brandName small {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
-  letter-spacing: 0.08em;
+.homeIcon:hover {
+  box-shadow: 0 2px 8px var(--dsw-alias-brand-primary);
 }
 
 /* 场景图标条：默认只显示图标，点击展开 */
@@ -227,6 +195,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 主页图标卡：启动页网格的第一位，品牌色而非场景色 */
+
+.launcherCellHome .launcherIcon {
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-bg-base);
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 
 .tabDot {
