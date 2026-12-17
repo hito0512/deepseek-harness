@@ -1,6 +1,6 @@
-/** Scene workbench: full-window dashboard styled after the workbench overview reference. */
+/** Scene workbench: icon launcher over a full-window dashboard, styled after the workbench reference. */
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -48,6 +48,18 @@ export function splitNotices(text: string): { heading: string; entries: readonly
     .filter(line => line.startsWith('- '))
     .map(line => line.slice(2).trim())
   return { heading, entries }
+}
+
+/** Stable decorative hue for a scene icon, derived from the domain name. */
+export function sceneHue(domain: string): number {
+  let hash = 0
+  for (const ch of domain) hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) % 360
+  return hash
+}
+
+/** First glyph shown inside a scene icon: the title's leading character. */
+function sceneGlyph(scene: SceneView): string {
+  return Array.from(scene.title.trim())[0] ?? Array.from(scene.domain.trim())[0] ?? '◇'
 }
 
 /** Shared panel chrome: numbered head with a title and a right-aligned sub. */
@@ -107,7 +119,7 @@ function SceneOverview({ scene, t }: { scene: SceneView; t: WorkbenchPageProps['
   )
 }
 
-/** Panel 03: every scene as a selectable row; clicking switches the overview. */
+/** Panel 03: every scene as a selectable row; clicking switches the dashboard. */
 function SceneList({ scenes, active, onSelect, t }: {
   scenes: readonly SceneView[]
   active: number
@@ -159,20 +171,25 @@ function ChatPanel({ t }: { t: WorkbenchPageProps['t'] }) {
 /**
  * Full workbench page. While mounted it owns the whole window: the frame
  * hides the left sidebar for the duration (reported through ctx.layout).
+ * Scenes start collapsed into icons — a launcher grid plus a topbar strip —
+ * and a click opens that scene's dashboard.
  */
 export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
   const { scenes, notices, error, refresh, layout, t } = props
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState<number | null>(null)
   const onRefresh = useCallback(() => { refresh() }, [refresh])
-  const onSelect = useCallback((index: number) => { setActive(index) }, [])
+  const onPick = useCallback((index: number) => { setActive(index) }, [])
+  const onIconToggle = useCallback((index: number) => {
+    setActive(current => current === index ? null : index)
+  }, [])
+  const onBackToIcons = useCallback(() => { setActive(null) }, [])
 
   useEffect(() => {
     layout.setFullWindowPanel(true)
     return () => { layout.setFullWindowPanel(false) }
   }, [layout])
 
-  const activeScene = scenes[active] ?? scenes[0]
-  const activeIndex = activeScene === undefined ? 0 : Math.max(0, scenes.indexOf(activeScene))
+  const activeScene = active === null ? undefined : scenes[active]
   const bound = scenes.filter(scene => scene.state !== 'err').length
   const noticeCount = splitNotices(notices).entries.length
 
@@ -194,43 +211,70 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
             <button
               key={scene.domain}
               type="button"
-              className={`${css.sceneTab} ${index === activeIndex ? css.sceneTabActive : ''}`}
-              onClick={() => { setActive(index) }}
+              className={`${css.sceneIcon} ${index === active ? css.sceneIconActive : ''}`}
+              style={{ '--scene-hue': String(sceneHue(scene.domain)) } as CSSProperties}
+              onClick={() => { onIconToggle(index) }}
+              title={scene.title}
             >
-              <span className={`${css.tabDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
-              {scene.title}
+              <span className={`${css.sceneIconDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
+              {sceneGlyph(scene)}
             </button>
           ))}
         </nav>
         <div className={css.topStatus}>
+          {active !== null && <Button type="button" size="sm" onClick={onBackToIcons}>{t('backToIcons')}</Button>}
           <Button type="button" size="sm" onClick={onRefresh}>{t('refresh')}</Button>
         </div>
       </header>
 
       {error !== '' && <p className={css.error}>{t('loadFailed', { message: error })}</p>}
 
-      {scenes.length === 0 || activeScene === undefined
+      {scenes.length === 0
         ? <p className={css.emptyLarge}>{t('noScenes')}</p>
-        : <main className={css.stage}>
-          <div className={css.panelGrid}>
-            <SceneOverview scene={activeScene} t={t} />
-            <section className={`${css.panel} ${css.noticePanel} ${css.span4}`} style={{ animationDelay: '45ms' }}>
-              <PanelHead no="02" title={t('notices')} sub={String(noticeCount)} />
-              <div className={css.listBody}>
-                {noticeCount === 0
-                  ? <p className={css.claimHint}>{t('noNotices')}</p>
-                  : splitNotices(notices).entries.map((entry, index) => (
-                    <div key={`${entry}-${index}`} className={css.noticeItem}>
-                      <span className={css.noticeSrc}>通知</span>
-                      <span className={css.noticeText}>{entry}</span>
-                    </div>
-                  ))}
+        : activeScene === undefined
+          ? <main className={css.stage}>
+            <div className={css.launcher}>
+              <p className={css.pickHint}>{t('pickHint')}</p>
+              <div className={css.iconGrid}>
+                {scenes.map((scene, index) => (
+                  <button
+                    key={scene.domain}
+                    type="button"
+                    className={css.launcherCell}
+                    style={{ '--scene-hue': String(sceneHue(scene.domain)) } as CSSProperties}
+                    onClick={() => { onPick(index) }}
+                  >
+                    <span className={css.launcherIcon}>
+                      {sceneGlyph(scene)}
+                      <span className={`${css.sceneIconDot} ${css['dot_' + scene.state]}`} aria-hidden="true" />
+                    </span>
+                    <span className={css.launcherLabel}>{scene.title}</span>
+                    <span className={css.launcherDomain}>{scene.domain}</span>
+                  </button>
+                ))}
               </div>
-            </section>
-            <SceneList scenes={scenes} active={activeIndex} onSelect={onSelect} t={t} />
-            <ChatPanel t={t} />
-          </div>
-        </main>}
+            </div>
+          </main>
+          : <main className={css.stage}>
+            <div className={css.panelGrid}>
+              <SceneOverview scene={activeScene} t={t} />
+              <section className={`${css.panel} ${css.noticePanel} ${css.span4}`} style={{ animationDelay: '45ms' }}>
+                <PanelHead no="02" title={t('notices')} sub={String(noticeCount)} />
+                <div className={css.listBody}>
+                  {noticeCount === 0
+                    ? <p className={css.claimHint}>{t('noNotices')}</p>
+                    : splitNotices(notices).entries.map((entry, index) => (
+                      <div key={`${entry}-${index}`} className={css.noticeItem}>
+                        <span className={css.noticeSrc}>通知</span>
+                        <span className={css.noticeText}>{entry}</span>
+                      </div>
+                    ))}
+                </div>
+              </section>
+              <SceneList scenes={scenes} active={active ?? 0} onSelect={onPick} t={t} />
+              <ChatPanel t={t} />
+            </div>
+          </main>}
 
       <footer className={css.statusBar}>
         <span>{t('statusScenes')} <b className={css.num}>{scenes.length}</b></span>

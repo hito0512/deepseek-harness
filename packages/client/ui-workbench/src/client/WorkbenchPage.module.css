@@ -58,7 +58,8 @@
   height: 26px;
   border-radius: 6px;
   background: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-label-on-color);
+  /* The brand flips light/dark across themes; bg-base always contrasts with it. */
+  color: var(--dsw-alias-bg-base);
   font-family: var(--ds-font-family-code, monospace);
   font-size: 10px;
   font-weight: 700;
@@ -84,53 +85,148 @@
   letter-spacing: 0.08em;
 }
 
-/* 场景标签 */
+/* 场景图标条：默认只显示图标，点击展开 */
 
 .sceneTabs {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 8px;
   flex: 1;
   min-width: 0;
+  padding: 0 12px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-.sceneTab {
-  border: none;
-  background: none;
+.sceneIcon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   cursor: pointer;
   font-family: inherit;
-  font-size: 13px;
-  color: var(--dsw-alias-label-secondary);
-  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-on-color, #fff);
+  background: hsl(var(--scene-hue, 210) 55% 45%);
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.sceneIcon:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px hsl(var(--scene-hue, 210) 55% 45% / 0.5);
+}
+
+.sceneIconActive {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary);
+}
+
+.sceneIconDot {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 2px solid var(--dsw-alias-bg-layer-1);
+  box-sizing: content-box;
+}
+
+/* 启动页：图标网格 */
+
+.launcher {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px;
+}
+
+.pickHint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  letter-spacing: 0.04em;
+}
+
+.iconGrid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 28px;
+  max-width: 720px;
+}
+
+.launcherCell {
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  border-right: 1px solid var(--dsw-alias-bg-layer-2);
-  transition: color 0.2s, background 0.2s;
+  padding: 16px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--dsw-radius-md, 10px);
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.launcherCell:hover {
+  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-border-default, var(--dsw-alias-bg-layer-2));
+}
+
+.launcherIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  color: var(--dsw-alias-label-on-color, #fff);
+  background: hsl(var(--scene-hue, 210) 55% 45%);
+  font-size: 24px;
+  font-weight: 600;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px hsl(var(--scene-hue, 210) 55% 45% / 0.35);
+}
+
+.launcherIcon .sceneIconDot {
+  right: -3px;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  border-width: 2px;
+}
+
+.launcherLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sceneTab:hover {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-layer-2);
-}
-
-.sceneTabActive {
-  color: var(--dsw-alias-label-primary);
-  font-weight: 600;
-}
-
-.sceneTabActive::after {
-  content: "";
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 0;
-  height: 2px;
-  background: var(--dsw-alias-brand-primary);
-  border-radius: 2px 2px 0 0;
+.launcherDomain {
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tabDot {
