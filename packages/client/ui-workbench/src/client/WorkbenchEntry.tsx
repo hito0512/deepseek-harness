@@ -10,10 +10,10 @@ import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import type { ActiveScene, BuiltinView, SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import type { NS } from './locales.ts'
-import { CHROME, PLANNING } from './sceneData.ts'
+import { CHROME } from './sceneData.ts'
 import {
-  CommandView, MemoryView, PlanningView, SceneChatPanel,
-  SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime,
+  CommandView, MemoryView, PlanningView, PanelStage, SceneChatBody, SceneChatHead,
+  SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
 
@@ -23,9 +23,6 @@ const BUILTINS: readonly { id: BuiltinView; glyph: string; key: 'nav.command' | 
   { id: 'planning', glyph: '🗺', key: 'nav.planning' },
   { id: 'memory', glyph: '🧠', key: 'nav.memory' },
 ]
-
-/** Badge count on the planning button: the pending worklist size. */
-const PLAN_COUNT = String(PLANNING.batches.reduce((sum, batch) => sum + batch.items.length, 0))
 
 /**
  * Face shared by the header strip and the hero stage: the strip drives the
@@ -99,8 +96,7 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
           aria-label={t(item.key)}
         >
           {item.glyph}
-          {item.id === 'command' && <span className={css.badge} aria-hidden="true" />}
-          {item.id === 'planning' && <span className={css.cnt} aria-hidden="true">{PLAN_COUNT}</span>}
+          {(item.id === 'command' || item.id === 'planning') && <span className={css.badge} aria-hidden="true" />}
         </button>
       ))}
       {scenes.map(scene => (
@@ -140,41 +136,36 @@ function DomainStage({ scene, domain, chat }: {
     { k: 'fingerprint', v: scene?.fingerprint !== undefined && scene.fingerprint !== '' ? scene.fingerprint : '—' },
     { k: 'handoffAge', v: age },
   ]
-  return (
-    <div className={css.sceneGrid}>
-      <section className={css.hqPanel}>
-        <div className={css.hqHead}>
-          <span>{title} · {CHROME.scene.identityHead}</span>
-          <span className={css.hqActs}>{CHROME.scene.identitySub}</span>
+  const panels: StagePanel[] = [
+    {
+      id: 'identity',
+      title: `${title} · ${CHROME.scene.identityHead}`,
+      sub: CHROME.scene.identitySub,
+      content: rows.map(row => (
+        <div key={row.k} className={css.hqKv}>
+          <span className={css.hqK}>{row.k}</span>
+          <span className={css.hqV}>{row.v}</span>
         </div>
-        <div className={css.hqBody}>
-          {rows.map(row => (
-            <div key={row.k} className={css.hqKv}>
-              <span className={css.hqK}>{row.k}</span>
-              <span className={css.hqV}>{row.v}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className={css.hqPanel}>
-        <div className={css.hqHead}>
-          <span>{title} · {CHROME.scene.handoffHead}</span>
-          <span className={css.hqActs}>{CHROME.scene.handoffSub}</span>
-        </div>
-        <div className={css.hqBody}>
-          <div className={css.hqGate}>{CHROME.scene.handoffNote}</div>
-        </div>
-      </section>
-      {chat !== undefined && (
-        <SceneChatPanel
-          title={`${CHROME.scene.aiPrefix}${title}`}
-          bridge={chat}
-          className={css.sceneChat}
-          placeholder={CHROME.scene.placeholder}
-        />
-      )}
-    </div>
-  )
+      )),
+    },
+    {
+      id: 'handoff',
+      title: `${title} · ${CHROME.scene.handoffHead}`,
+      sub: CHROME.scene.handoffSub,
+      content: CHROME.scene.handoffNotes.map(note => (
+        <div key={note} className={css.hqGate}>{note}</div>
+      )),
+    },
+  ]
+  if (chat !== undefined) {
+    panels.push({
+      id: 'chat',
+      title: `${CHROME.scene.aiPrefix}${title}`,
+      sub: <SceneChatHead bridge={chat} />,
+      content: <SceneChatBody bridge={chat} placeholder={CHROME.scene.placeholder} />,
+    })
+  }
+  return <PanelStage view="scene" panels={panels} />
 }
 
 /**
@@ -200,17 +191,6 @@ export function WorkbenchEntry({
     ),
   }), [SessionProvider, renderSlot])
 
-  const info = (): string => {
-    if (state.view === 'command') return CHROME.info.command
-    if (state.view === 'planning') return CHROME.info.planning
-    if (state.view === 'memory') return CHROME.info.memory
-    if (state.domain !== '') {
-      const scene = mem.scenes.find(item => item.domain === state.domain)
-      return `${scene?.title ?? state.domain} · ${CHROME.info.domain}`
-    }
-    return CHROME.info.home
-  }
-
   const stage = (): ReactNode => {
     if (state.view === 'command') return <CommandView shared={shared} bridge={commandChat} />
     if (state.view === 'planning') return <PlanningView chat={viewChat('planning')} />
@@ -228,7 +208,6 @@ export function WorkbenchEntry({
   return (
     <>
       <div className={css.infobar}>
-        <span>{info()}</span>
         {mem.error === ''
           ? <span className={css.conn}><i aria-hidden="true" />{CHROME.info.connected}</span>
           : <span className={css.connErr}><i aria-hidden="true" />{mem.error}</span>}

@@ -1,24 +1,62 @@
 /* Built-in workbench views: command, planning, and memory library. */
 
-.grid {
+/* Tiling stage: PanelStage positions every panel; the split tree always
+ * fills this box exactly, so the panels never leave gaps behind. */
+.stageArea {
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: grid;
-  gap: 10px;
-  padding: 10px;
-  grid-template-columns: minmax(0, 1.15fr) minmax(240px, .85fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, .85fr);
+  overflow: hidden;
+  /* bg-base is pure white in light theme, so blend a little of the inverse
+   * label token to separate the stage from the cards without a harsh edge. */
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 97%, var(--dsw-alias-label-primary));
+  border-radius: 9px;
+}
+
+.splitterV {
+  position: absolute;
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.splitterH {
+  position: absolute;
+  z-index: 5;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.splitterV:hover,
+.splitterH:hover {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+}
+
+.preview {
+  position: absolute;
+  z-index: 10;
+  border: 1px dashed var(--dsw-alias-brand-primary);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  pointer-events: none;
 }
 
 .panel {
+  position: absolute;
   background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid var(--dsw-alias-border-l3);
   border-radius: 9px;
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
 }
+
+.dragging { opacity: .55; }
 
 .phead {
   height: 32px;
@@ -30,6 +68,9 @@
   border-bottom: 1px solid var(--dsw-alias-border-l2);
   font-size: 12px;
   color: var(--dsw-alias-label-secondary);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
 }
 
 .acts {
@@ -89,7 +130,6 @@
 .tm { color: var(--dsw-alias-label-tertiary); flex: none; }
 .nx { flex: 1; }
 
-.leftcol { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .card {
   display: flex;
   gap: 9px;
@@ -195,8 +235,6 @@
 
 /* ---- Memory ---- */
 
-.memGrid { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 10px; }
-.memGrid > .panel:first-child { flex: 1.35; min-width: 0; }
 .chips {
   height: 34px; flex: none; display: flex; align-items: center; gap: 5px;
   padding: 0 11px; border-bottom: 1px solid var(--dsw-alias-border-l2); overflow-x: auto;
@@ -230,8 +268,6 @@
 .legend span { display: flex; align-items: center; gap: 5px; }
 .legend i { width: 7px; height: 7px; border-radius: 50%; display: block; }
 
-.detailPanel { flex: 1; min-width: 260px; }
-.memChat { flex: 1.1; min-width: 280px; }
 .empty { color: var(--dsw-alias-label-tertiary); text-align: center; margin-top: 40px; }
 .path { color: var(--dsw-alias-brand-primary); font-size: 10px; margin-bottom: 10px; word-break: break-all; }
 .text { white-space: pre-wrap; word-break: break-word; margin: 0; color: var(--dsw-alias-label-primary); font-size: 11px; line-height: 1.75; }

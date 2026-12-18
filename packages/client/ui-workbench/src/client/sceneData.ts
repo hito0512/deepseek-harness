@@ -59,7 +59,11 @@ export const CHROME = {
     identitySub: '绑定状态 · memory RPC',
     handoffHead: '交接',
     handoffSub: '§〇 新鲜度',
-    handoffNote: '身份卡与 §〇 交接由场景记忆域维护；这里通过 memory RPC 读取绑定状态（state / fingerprint / §〇 年龄）。完整 §〇 会注入本场景的 AI 对话。',
+    handoffNotes: [
+      '身份卡与 §〇 交接由场景记忆域维护',
+      '这里通过 memory RPC 读取绑定状态（state / fingerprint / §〇 年龄）',
+      '完整 §〇 会注入本场景的 AI 对话',
+    ],
     placeholder: '给这个场景的 AI 发消息 · 回车发送',
   },
   mem: {
@@ -75,11 +79,6 @@ export const CHROME = {
   state: { run: '进行', wait: '待接', done: '已回执' },
   field: { criteria: '判据', store: '落盘', ack: '回执' },
   info: {
-    home: '主页面 · DSH 已启动',
-    command: '命令台 · 只读 + 路由',
-    planning: '规划台 · 待实现清单按批次',
-    memory: '记忆库 · 已保存记忆可视化',
-    domain: '真实域记忆',
     connected: 'Harness 已连接',
   },
 } as const
