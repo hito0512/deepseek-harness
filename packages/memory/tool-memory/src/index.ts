@@ -21,6 +21,7 @@ import {
   CLAIM_OUTPUT_SCHEMA,
   DISPATCH_OUTPUT_SCHEMA,
   MEMORY_POLICY,
+  NOTIFY_OUTPUT_SCHEMA,
   REPLY_ACTIONS,
   checkValue,
   claimValue,
@@ -193,6 +194,23 @@ export function apply(ctx: Context): void {
       return { hash: record.hash, state: record.state, from: record.from, to: record.to, thread: record.thread, text: args.text }
     },
   })), 'tool-memory.memory_reply')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_notify',
+    host: 'independent',
+    description: '把一条公告写到共享层通知板（所有场景可见，只落盘、没有回执；要回执请用 memory_dispatch 逐域派单）。以本会话绑定的域名义发出。',
+    parameters: {
+      text: { type: 'string', required: true, description: '公告正文，一行一条；写回预算 10 行 / 2 KiB' },
+    },
+    output: jsonOutput(NOTIFY_OUTPUT_SCHEMA),
+    async execute(args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_notify')
+      const from = await ctx.sceneMemory.bindingFor(agent.id)
+      if (from === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+      await ctx.sceneMemory.postNotice(from, args.text)
+      return { posted: true, from, text: args.text }
+    },
+  })), 'tool-memory.memory_notify')
 
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'memory_board',

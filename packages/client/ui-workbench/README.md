@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-workbench` contributes a Web client main panel that renders each scene-memory domain as a card. Its binding diagnostic bar reads the live `memory/scenes` Host RPC and shows green for a fresh binding, amber when §〇 passed the freshness window, and red for an unclaimed domain. A notice board shows the cross-scene messages from `memory/notices`. The workbench writes no memory data; it only projects what the Host already holds. Use it in a Web profile that mounts `dsh-memory-remote`.
+`dsh-client-ui-workbench` contributes a Web client main panel that renders each scene-memory domain as a card. Its binding diagnostic bar reads the live `memory/scenes` Host RPC and shows green for a fresh binding, amber when §〇 passed the freshness window, and red for an unclaimed domain. A notice board shows the cross-scene messages from `memory/notices`. The command console's AI panel is a real conversation with a dedicated assistant session: the composer prompts that session and renders its user and assistant messages. The workbench writes no memory data itself; it projects what the Host already holds and prompts the session service. Use it in a Web profile that mounts `dsh-memory-remote`.
 
 ## Table of Contents
 
@@ -34,6 +34,7 @@ Compose the client plugin into a Web profile that also mounts the Host service. 
 | Scene cards | `memory/scenes()` — one card per memory domain |
 | Binding diagnostic bar | `SceneView.state` — ok / warn / err |
 | Notice board | `memory/notices()` — the cross-scene notice board |
+| Command console AI conversation | The dedicated assistant session's event feed via `ctx.sessions` (`create` / `retain` / `prompt`) |
 
 ### Compose it
 

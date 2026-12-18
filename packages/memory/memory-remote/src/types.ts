@@ -5,6 +5,13 @@
  * @module @deepseek-ai/dsh-memory-remote/types
  */
 
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    /** Only the owner may post notices from the workbench command console. */
+    'memory/owner-only': {}
+  }
+}
+
 /** The three diagnostic states of one AI panel's binding bar. */
 export type SceneBindState = 'ok' | 'warn' | 'err'
 
@@ -28,4 +35,60 @@ export interface SceneView {
 export interface NoticeView {
   /** Raw notice board text; empty when nothing has been posted. */
   readonly text: string
+}
+
+/** One dispatch ledger row as the command console shows it. */
+export interface DispatchView {
+  /** Ledger line hash. */
+  readonly hash: string
+  /** Sending domain. */
+  readonly from: string
+  /** Receiving domain. */
+  readonly to: string
+  /** Dispatch body (four-part order text). */
+  readonly text: string
+  /** Ledger state. */
+  readonly state: 'dispatched' | 'acknowledged' | 'closed'
+  /** Time the order was sent. */
+  readonly at: string
+  /** Reply text, when one arrived. */
+  readonly ackText?: string
+  /** Closing acknowledgement, when one arrived. */
+  readonly closedText?: string
+}
+
+/** One pending rule proposal waiting for the owner's decision. */
+export interface RuleView {
+  /** Proposal id. */
+  readonly id: string
+  /** Proposed rule text. */
+  readonly text: string
+  /** Why the rule should exist. */
+  readonly why: string
+  /** Evidence source of the proposal. */
+  readonly source: string
+  /** Domain that proposed it. */
+  readonly from: string
+  /** Time the proposal was recorded. */
+  readonly at: string
+}
+
+/** Real shared-layer data for the command console's panels. */
+export interface CommandBoardView {
+  /** Dispatch orders sent from the `command` domain, newest first. */
+  readonly dispatches: readonly DispatchView[]
+  /** Requests addressed to the `command` domain, newest first. */
+  readonly inbox: readonly DispatchView[]
+  /** Rule proposals still pending the owner's decision. */
+  readonly pending: readonly RuleView[]
+}
+
+/** Result of binding the command console session to the `command` domain. */
+export interface CommandBindingView {
+  /** Bound domain id. */
+  readonly domain: string
+  /** Domain fingerprint at bind time. */
+  readonly fingerprint: string
+  /** Whether the domain's §〇 passed the freshness window. */
+  readonly stale: boolean
 }

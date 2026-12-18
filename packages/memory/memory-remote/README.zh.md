@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-memory-remote` 通过两个 Host RPC 把场景记忆的绑定状态暴露给 Web 工作台：`scenes()` 返回每个已初始化记忆域及其 AI 面板的诊断状态（新鲜绑定、临期交接或未认领），`notices()` 返回跨场景通知板。浏览器不直接读取记忆文件，只渲染本服务返回的纯数据视图。Web 客户端展示场景工作台与绑定诊断条时使用本服务。
+`dsh-memory-remote` 通过 Host RPC 把场景记忆的绑定状态暴露给 Web 工作台：`scenes()` 返回每个已初始化记忆域及其 AI 面板的诊断状态（新鲜绑定、临期交接或未认领），`notices()` 返回跨场景通知板，`postNotice()` 为机主追加一条命令台通知，`bindCommand(sessionId)` 确保命令台会话持有 `command` 域，`commandBoard()` 返回命令台真实的派单、收件箱与待确认规则行。浏览器不直接读取记忆文件，只渲染本服务返回的纯数据视图。Web 客户端展示场景工作台与绑定诊断条时使用本服务。
 
 ## Table of Contents
 
@@ -33,8 +33,13 @@ kind: "package-reference"
 |---|---|---|
 | `scenes()` | `SceneView[]` | 每个域的绑定状态、会话、指纹与 §〇 年龄 |
 | `notices()` | `{ text }` | 跨场景通知板，最新在前 |
+| `postNotice(text)` | `{ text }` | 以 `命令台` 追加一条通知并返回刷新后的通知板；仅机主可调 |
+| `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | 需要时创建并播种 `command` 域，把命令台会话绑定到它；仅机主可调 |
+| `commandBoard()` | `{ dispatches, inbox, pending }` | `command` 发出的派单、发给它的请求、待机主确认的规则提议 |
 
 `SceneView.state` 取值：`ok` 表示新鲜绑定，`warn` 表示 §〇 已过新鲜窗口，`err` 表示未认领。工作台把它们映射为诊断条的绿、琥珀、红三态。
+
+`postNotice` 对 principal 不是 `owner` 的调用一律报 `memory/owner-only`，共享会话里的 viewer 不能写入通知板。正文归一化为一行，写回预算与通知板红线由 store 把关（旧条目轮转到 `_shared/archive/`）。
 
 ### 组合
 
@@ -55,7 +60,7 @@ kind: "package-reference"
 <details>
 <summary>实现内部——点开查看</summary>
 
-本服务是 `ctx.sceneMemory` 之上的一层薄 `TypertRemoteService`，不持有持久化状态，也不写入任何数据。
+本服务是 `ctx.sceneMemory` 之上的一层薄 `TypertRemoteService`，不持有持久化状态；`postNotice` 只在机主校验通过后把写入转交给 store。
 
 ### 设计
 
@@ -107,7 +112,7 @@ kind: "package-reference"
 以下限制描述当前的服务契约，不是任务清单。
 
 - **仅 Web profile**——RPC 面向挂载了 `dsh-api-remotes` 的 Web 客户端；CLI profile 不调用它。
-- **只读**——认领与换会话留在模型工具和 slash 命令里；本服务只投影状态。
+- **唯一写路径**——认领与换会话留在模型工具和 slash 命令里；本服务唯一的写是仅机主可调的 `postNotice`。
 
 <a id="dev-note"></a>
 ### 开发注记

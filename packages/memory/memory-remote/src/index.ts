@@ -5,10 +5,13 @@
  * @module @deepseek-ai/dsh-memory-remote
  */
 
-import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { Remote, RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-scene-memory'
+import type { DispatchRecord, RuleProposal } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
-import type { NoticeView, SceneBindState, SceneView } from './types.ts'
+import type {
+  CommandBindingView, CommandBoardView, DispatchView, NoticeView, RuleView, SceneBindState, SceneView,
+} from './types.ts'
 
 export type * from './types.ts'
 
@@ -73,6 +76,83 @@ export class MemoryRemoteService extends TypertRemoteService {
   @Remote
   async notices(): Promise<NoticeView> {
     return { text: await this.ctx.sceneMemory.readNotices() ?? '' }
+  }
+
+  /**
+   * Post one notice to the shared cross-domain board from the workbench
+   * command console. The store validates the write budget, appends the audit
+   * entry, and the return carries the refreshed board text.
+   * @param text - notice body, single line.
+   * @returns the refreshed board text.
+   * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async postNotice(text: string): Promise<NoticeView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may post notices to the shared board', {})
+    }
+    await this.ctx.sceneMemory.postNotice('命令台', text)
+    return { text: await this.ctx.sceneMemory.readNotices() ?? '' }
+  }
+
+  /**
+   * Ensure the workbench command console's session holds the `command` domain,
+   * creating and seeding the domain on first use.
+   * @param sessionId - Session that runs the command console assistant.
+   * @returns the bound domain's fingerprint and §〇 staleness.
+   * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async bindCommand(sessionId: string): Promise<CommandBindingView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may bind the command console session', {})
+    }
+    const result = await this.ctx.sceneMemory.bindCommandConsole(sessionId)
+    return { domain: result.domain, fingerprint: result.fingerprint ?? '', stale: result.stale }
+  }
+
+  /**
+   * Real shared-layer data for the workbench command console: dispatch orders
+   * sent from `command`, requests addressed to it, and rule proposals still
+   * pending the owner's decision.
+   * @returns the command console board view.
+   */
+  @Remote
+  async commandBoard(): Promise<CommandBoardView> {
+    const records = await this.ctx.sceneMemory.inboxFor('command')
+    const views = records.map(dispatchView)
+    const rules = await this.ctx.sceneMemory.rulesView()
+    return {
+      dispatches: views.filter(view => view.from === 'command'),
+      inbox: views.filter(view => view.to === 'command'),
+      pending: rules.pending.map(ruleView),
+    }
+  }
+}
+
+/** Project one ledger record onto the browser-safe dispatch view. */
+function dispatchView(record: DispatchRecord): DispatchView {
+  return {
+    hash: record.hash,
+    from: record.from,
+    to: record.to,
+    text: record.text,
+    state: record.state,
+    at: record.at,
+    ...(record.ackText === undefined ? {} : { ackText: record.ackText }),
+    ...(record.closedText === undefined ? {} : { closedText: record.closedText }),
+  }
+}
+
+/** Project one rule proposal onto the browser-safe pending-rule view. */
+function ruleView(rule: RuleProposal): RuleView {
+  return {
+    id: rule.id,
+    text: rule.text,
+    why: rule.why,
+    source: rule.source,
+    from: rule.from,
+    at: rule.at,
   }
 }
 

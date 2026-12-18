@@ -10,6 +10,8 @@ export const PROJECT_MEMORY_MAX_BYTES = 8 * 1024
 export const MIN_CORE_DUTIES = 3
 export const HANDOFF_WRITE_MAX_LINES = 10
 export const HANDOFF_WRITE_MAX_BYTES = 2 * 1024
+/** Active notice board red line; older entries move to `_shared/archive/` once a post would exceed it. */
+export const NOTICE_BOARD_MAX_BYTES = 16 * 1024
 /** A §〇 older than this window is stale; binding to its domain warns first. */
 export const HANDOFF_FRESH_WINDOW_MS = 2 * 60 * 60 * 1000
 

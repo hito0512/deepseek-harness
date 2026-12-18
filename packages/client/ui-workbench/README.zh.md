@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## Summary
 
-`dsh-client-ui-workbench` 贡献一个 Web 客户端主面板，把每个场景记忆域渲染成一张卡片。绑定诊断条读取实时的 `memory/scenes` Host RPC：新鲜绑定显示绿色，§〇 过新鲜窗口显示琥珀色，未认领域显示红色。通知板展示 `memory/notices` 里的跨场景消息。工作台不写入任何记忆数据，只投影 Host 已有的状态。在挂载了 `dsh-memory-remote` 的 Web profile 里使用它。
+`dsh-client-ui-workbench` 贡献一个 Web 客户端主面板，把每个场景记忆域渲染成一张卡片。绑定诊断条读取实时的 `memory/scenes` Host RPC：新鲜绑定显示绿色，§〇 过新鲜窗口显示琥珀色，未认领域显示红色。通知板展示 `memory/notices` 里的跨场景消息。命令台的 AI 面板是和一个独立助手会话的真实对话：输入框向该会话发 prompt，并渲染它的用户与助手消息。工作台本身不写记忆数据，只投影 Host 已有状态并驱动会话服务。在挂载了 `dsh-memory-remote` 的 Web profile 里使用它。
 
 ## Table of Contents
 
@@ -34,6 +34,7 @@ kind: "package-reference"
 | 场景卡片 | `memory/scenes()`——每个记忆域一张卡 |
 | 绑定诊断条 | `SceneView.state`——ok / warn / err |
 | 通知板 | `memory/notices()`——跨场景通知板 |
+| 命令台 AI 对话 | 独立助手会话的事件流，经 `ctx.sessions`（`create` / `retain` / `prompt`） |
 
 ### 组合
 

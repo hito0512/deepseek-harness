@@ -18,30 +18,40 @@
 export const CHROME = {
   cmd: {
     board: '派单板 · 我发出的',
-    boardStat: '进行 1 · 待接 1 · 已回执 1',
+    boardSub: '派单台账 · 本机暂无',
+    boardEmpty: '本机共享层还没有派单台账',
     notice: '通知板 · 共享层',
-    noticeStat: '只落盘',
+    noticeSub: 'memory.notices() 实时读取',
+    noticeEmpty: '共享层还没有通知',
     inbox: '收件箱',
-    inboxStat: '2 待回',
+    inboxSub: '0',
+    inboxEmpty: '暂无收件',
     pending: '待确认 · 规则只认机主',
-    pendingStat: '1 待确认',
+    pendingSub: '0',
+    pendingEmpty: '暂无待确认规则',
     ai: 'AI · 命令台',
-    bound: 'command 域 · 已绑定',
+    aiSub: 'command 域 · 未创建',
+    aiBound: 'command 域 · 已绑定',
+    aiStale: 'command 域 · §〇 临期',
+    aiUnclaimed: 'command 域 · 未认领',
+    aiEmpty: '和命令台说一句话开始对话',
+    aiThinking: '思考中…',
+    modelTip: '切换命令台模型',
+    modelEmpty: '暂无可用模型',
     placeholder: '说一句要办的事，我路由到对应场景（派单 / 通知 / 查收件箱）',
-    hint: '「通知所有场景，让他们收到回复」',
-    readonly: '只读 + 路由 · 不写其他域记忆',
+    meta: '◌ 只读 + 路由 · 不写其他域记忆',
   },
   plan: {
     list: '待实现清单 · 按批次',
-    listStat: '12 项 · six 组 · 取自 proposed note',
+    listStat: '12 项 · 六组 · 取自 proposed note',
     gates: '验收 / 门禁动态',
     gatesStat: '取自 Acceptance criteria',
     pointers: '清单指针',
     pointersStat: '详细决策留 Agent Note',
     ai: 'AI · 规划台',
     todo: 'planning 域 · 待绑定',
-    placeholder: '问规划：进展、批次、某项验收口径',
-    hint: '「按批次列出待实现项」',
+    placeholder: 'planning 对话 · 未接线',
+    meta: '对话未接线',
     injection: '注入上限 512 B · 待补写入口',
   },
   mem: {
@@ -54,64 +64,15 @@ export const CHROME = {
   },
   state: { run: '进行', wait: '待接', done: '已回执' },
   field: { criteria: '判据', store: '落盘', ack: '回执' },
+  info: {
+    home: '主页面 · DSH 已启动',
+    command: '命令台 · 只读 + 路由',
+    planning: '规划台 · 待实现清单按批次',
+    memory: '记忆库 · 已保存记忆可视化',
+    domain: '真实域记忆',
+    connected: 'Harness 已连接',
+  },
 } as const
-
-/** One dispatch row on the command board. */
-export interface DispatchRow {
-  readonly id: string
-  readonly to: string
-  readonly title: string
-  readonly criteria: string
-  readonly store: string
-  readonly ack: string
-  readonly state: 'run' | 'wait' | 'done'
-}
-
-/** One notice row on the shared notice board. */
-export interface NoticeRow {
-  readonly id: string
-  readonly time: string
-  readonly text: string
-}
-
-/** One card in the inbox or the pending-confirmation list. */
-export interface InboxCard {
-  readonly id: string
-  readonly glyph: string
-  readonly title: string
-  readonly subtitle: string
-  readonly tag: string
-}
-
-/** Command view snapshot: dispatch, notices, inbox, pending, and the routed demo turn. */
-export const COMMAND = {
-  dispatch: [
-    { id: 'd1', to: '记忆库', title: '归档 A 方案要点', criteria: '结论+数字+风险齐全', store: 'projects/A方案-要点.md', ack: '写完调 ack 附路径', state: 'run' },
-    { id: 'd2', to: '行情盯盘', title: '核对今日涨跌口径', criteria: '涨红跌绿', store: 'projects/涨跌口径.md', ack: '核对后 ack 附结论', state: 'wait' },
-    { id: 'd3', to: '记忆库', title: '通知模板归档', criteria: '附落盘路径', store: '交接.md', ack: '已归档并附路径', state: 'done' },
-  ],
-  notices: [
-    { id: 'n1', time: '10:42', text: '行情盯盘：今日盯盘结论已写入交接区' },
-    { id: 'n2', time: '09:58', text: '记忆库：A 方案要点已归档' },
-    { id: 'n3', time: '09:30', text: '系统：会话绑定刷新完成' },
-  ],
-  inbox: [
-    { id: 'i1', glyph: '🧠', title: '记忆库 · 回执', subtitle: 'A 方案要点已归档，待 ack', tag: '待回' },
-    { id: 'i2', glyph: '📈', title: '行情盯盘 · 派单', subtitle: '请求核对涨跌口径', tag: '待回' },
-  ],
-  pending: [
-    { id: 'p1', glyph: '📜', title: '派单回执需附落盘路径', subtitle: 'pending · 等机主升格为 ruled', tag: '待确认' },
-  ],
-  ask: '通知所有场景，让他们收到回复',
-  route: '通知走 notify 落共享层，只落盘、无回执。要回执得改成逐域派单：现有派单一次只能发一个域，逐个发。',
-} satisfies {
-  dispatch: readonly DispatchRow[]
-  notices: readonly NoticeRow[]
-  inbox: readonly InboxCard[]
-  pending: readonly InboxCard[]
-  ask: string
-  route: string
-}
 
 /** One item in a planning batch. */
 export interface PlanItem {
@@ -169,22 +130,18 @@ export const PLANNING = {
     { id: 'T5', text: '不新增删除用户数据路径；归档只复制或回写正本', state: 'ok' },
     { id: 'G1', text: 'verify-translation-pairing 会拦单中文笔记，处理方式待机主定', state: 'pending' },
   ],
+  gateLabel: { wait: '未跑', ok: '铁律', pending: '待定' },
   pointers: [
     { id: 'note1', path: '.agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md', note: '清单全文：每项的图上出处、DSH 现状、实现、落点、验收、风险。' },
     { id: 'note2', path: '.agents/notes/proposed/feature/2026-12-17-plan-scene-for-roadmap-injection.md', note: '规划台交接：清单不自动进上下文，靠 planning 域把 next / blockers 注入开场。' },
   ],
-  ask: '按批次列出待实现项',
-  route: '1→2→3→4 是地基；7 并行；5→6 归档审计；8 广播；9→10、11→12 依次为授权与订阅。',
   injection: '§〇 只放「当前批次 + 下一步指针」；注入上限 512 B，超长按条截断。',
-  isolation: 'planning 域按场景主权隔离；认领后开场可见，其他域看不到。',
 } satisfies {
   batches: readonly PlanBatch[]
   gates: readonly GateRow[]
+  gateLabel: { wait: string; ok: string; pending: string }
   pointers: readonly { id: string; path: string; note: string }[]
-  ask: string
-  route: string
   injection: string
-  isolation: string
 }
 
 /** One memory file excerpt behind a graph node. */
@@ -321,4 +278,36 @@ export function memoryNodes(): readonly MemoryNode[] {
     })
   })
   return nodes
+}
+
+/** One key-value row of the domain stage. */
+export interface HqRow {
+  readonly k: string
+  readonly v: string
+}
+
+/**
+ * Domain-stage snapshot: the real identity card and handoff of the 行情盯盘
+ * domain, rendered in the prototype's two-panel key-value layout. The panel
+ * headers use the live scene title; rows are the read-only file projection.
+ */
+export const HQ = {
+  identityHead: '职责卡',
+  identitySub: 'identity.json · 已盖章',
+  handoffHead: '交接',
+  handoffSub: 'handoff.json · 空模板',
+  identity: [
+    { k: 'title', v: '行情盯盘职责卡' },
+    { k: 'duties', v: '盯盘上证与深证收盘 / 异常波动时推送提醒 / 每早归档昨日行情' },
+    { k: 'sessionId', v: 'demo-session-hq' },
+    { k: 'fingerprint', v: '0a3966b8f444f26da5fceceb8ef601f041f0bf3f00d91cf61e4418b6959ec5a8' },
+  ] satisfies readonly HqRow[],
+  handoff: [
+    { k: 'lastHandover', v: '（空）' },
+    { k: 'projects', v: '[]' },
+    { k: 'changes', v: '[]' },
+    { k: 'next', v: '[]' },
+    { k: 'blockers', v: '[]' },
+  ] satisfies readonly HqRow[],
+  gate: '现有 /memory handover 只写 changes，不写 next / blockers——规划台的写入口待补。',
 }

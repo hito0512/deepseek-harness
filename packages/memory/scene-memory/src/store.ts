@@ -80,6 +80,7 @@ import {
   HANDOFF_FRESH_WINDOW_MS,
   HANDOFF_MAX_BYTES,
   MIN_CORE_DUTIES,
+  NOTICE_BOARD_MAX_BYTES,
   PROJECT_MEMORY_MAX_BYTES,
 } from './types.ts'
 
@@ -98,6 +99,7 @@ const FILES = {
 const SHARED = {
   dir: '_shared',
   notices: '跨场景通知.md',
+  archiveDir: 'archive',
   exceptions: '例外.json',
   bindings: 'session-bindings.json',
 } as const
@@ -106,6 +108,9 @@ const AUDIT_DIR = '_audit'
 const AUDIT_FILE = '写入日志.jsonl'
 
 const INJECTION_MAX_BYTES = 512
+
+/** Pointer kept in the active notice board after entries move to the archive. */
+const NOTICE_ARCHIVE_POINTER = '> 更早的通知已归档到 _shared/archive/（notice-*.md）。'
 
 /** Filesystem failure with a stable code for command rendering. */
 export type StoreErrorCode =
@@ -261,6 +266,36 @@ async function listMarkdown(directory: string): Promise<string[]> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
     throw error
   }
+}
+
+/** Split a notice board body into its preamble and single-entry blocks, newest first. */
+function noticeBoardBlocks(body: string): { preamble: string; entries: string[] } {
+  const preamble: string[] = []
+  const entries: string[] = []
+  let current: string[] | undefined
+  for (const line of body.split('\n')) {
+    if (line.startsWith('- ')) {
+      if (current !== undefined) entries.push(current.join('\n'))
+      current = [line]
+    } else if (current !== undefined) {
+      current.push(line)
+    } else if (line.trim() !== NOTICE_ARCHIVE_POINTER) {
+      preamble.push(line)
+    }
+  }
+  if (current !== undefined) entries.push(current.join('\n'))
+  return {
+    preamble: preamble.join('\n').trim(),
+    entries: entries.map(block => block.trimEnd()),
+  }
+}
+
+/** Render the notice board: header, preamble, archive pointer, newest entry, then kept entries. */
+function renderNoticeBoard(head: string, preamble: string, entry: string, kept: readonly string[]): string {
+  const parts = [head.trimEnd(), '', NOTICE_ARCHIVE_POINTER]
+  if (preamble !== '') parts.push('', preamble)
+  parts.push('', entry.trimEnd(), ...kept)
+  return `${parts.join('\n')}\n`.replace(/\n{3,}/gu, '\n\n')
 }
 
 /** UTF-8 byte size of a file; missing files count as zero. */
@@ -619,7 +654,7 @@ export class SceneMemoryStore extends Service {
   private async syncBindingsFingerprint(domain: string): Promise<void> {
     const fingerprint = await this.domainFingerprint(domain)
     await this.enqueue(async () => {
-      const rows = (await this.readBindingsOnly()) ?? new Map()
+      const rows = (await this.readBindingsOnly()) ?? new Map<string, BindingRow>()
       let changed = false
       for (const [holder, row] of rows) {
         if (row.domain === domain && row.fingerprint !== fingerprint) {
@@ -905,26 +940,119 @@ export class SceneMemoryStore extends Service {
     return map
   }
 
-  /** Post one notice to the shared cross-domain board, latest on top. */
+  /**
+   * Post one notice to the shared cross-domain board, latest on top. The body
+   * is normalized to one line so it stays a single entry. When the board would
+   * exceed its red line, the oldest entries move to an archive file under
+   * `_shared/archive/`; archived entries are never removed or rewritten.
+   */
   async postNotice(fromDomain: string, text: string): Promise<void> {
-    const findings = validateWriteBack(text, SHARED.notices)
+    const single = text.trim().split(/\r?\n/u).map(line => line.trim()).filter(line => line !== '').join(' ')
+    const findings = validateWriteBack(single, SHARED.notices)
     if (findings.length > 0) {
       throw new SceneMemoryError('WRITEBACK_INVALID', findings.map(finding => finding.message).join('; '))
     }
+    const rotated = await this.enqueue(() => this.appendNotice(fromDomain, single))
+    if (rotated !== undefined) {
+      await this.appendAudit('notice-archive', fromDomain, { archive: rotated.archive, moved: String(rotated.moved) })
+    }
+    await this.appendAudit('notice', fromDomain)
+  }
+
+  /** Append one single-line notice inside the write queue; rotate old entries out when over the red line. */
+  private async appendNotice(fromDomain: string, text: string): Promise<{ archive: string; moved: number } | undefined> {
     const path = join(this.sharedRoot(), SHARED.notices)
     const current = (await readIfPresent(path)) ?? '# 跨场景通知\n\n'
-    const entry = `- ${new Date().toISOString()}（来自 ${fromDomain}）：${text.trimEnd()}\n`
+    const entry = `- ${new Date().toISOString()}（来自 ${fromDomain}）：${text}\n`
     const heading = current.indexOf('\n')
     const head = heading >= 0 ? current.slice(0, heading + 1) : `${current}\n`
     const body = heading >= 0 ? current.slice(heading + 1) : ''
     await mkdir(this.sharedRoot(), { recursive: true })
-    await atomicWrite(path, `${head}\n${entry}${body}`.replace(/\n{3,}/u, '\n\n'))
-    await this.appendAudit('notice', fromDomain)
+
+    const next = `${head}\n${entry}${body}`.replace(/\n{3,}/gu, '\n\n')
+    if (byteLength(next) <= NOTICE_BOARD_MAX_BYTES) {
+      await atomicWrite(path, next)
+      return undefined
+    }
+
+    const blocks = noticeBoardBlocks(body)
+    const archived: string[] = []
+    let kept = blocks.entries
+    let rendered = renderNoticeBoard(head, blocks.preamble, entry, kept)
+    while (byteLength(rendered) > NOTICE_BOARD_MAX_BYTES) {
+      const dropped = kept[kept.length - 1]
+      if (dropped === undefined) break
+      archived.unshift(dropped)
+      kept = kept.slice(0, -1)
+      rendered = renderNoticeBoard(head, blocks.preamble, entry, kept)
+    }
+    if (byteLength(rendered) > NOTICE_BOARD_MAX_BYTES) {
+      throw new SceneMemoryError('WRITEBACK_INVALID', `notice board red line is ${NOTICE_BOARD_MAX_BYTES} bytes; this notice does not fit`)
+    }
+    const archive = await this.writeNoticeArchive(archived)
+    await atomicWrite(path, rendered)
+    return { archive, moved: archived.length }
+  }
+
+  /** Write moved notice entries into a fresh archive file and return its absolute path. */
+  private async writeNoticeArchive(entries: readonly string[]): Promise<string> {
+    const directory = join(this.sharedRoot(), SHARED.archiveDir)
+    await mkdir(directory, { recursive: true })
+    const now = new Date().toISOString()
+    const content = `# 跨场景通知归档\n\n> 从活动通知板移出，仅保留历史；移出时间 ${now}。\n\n${entries.join('\n')}\n`
+    const base = `notice-${now.replace(/[:.]/gu, '-')}`
+    for (let sequence = 0; ; sequence += 1) {
+      const name = sequence === 0 ? `${base}.md` : `${base}-${sequence}.md`
+      const path = join(directory, name)
+      try {
+        await writeFile(path, content, { encoding: 'utf8', flag: 'wx' })
+        return path
+      } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      }
+    }
   }
 
   /** Read the shared notice board verbatim. */
   async readNotices(): Promise<string | undefined> {
     return readIfPresent(join(this.sharedRoot(), SHARED.notices))
+  }
+
+  /**
+   * Ensure the workbench command console's domain exists and is held by the
+   * given session. A new domain gets a stamped identity card and a §〇 whose
+   * next steps carry the routing rules; an existing domain only changes holder.
+   */
+  async bindCommandConsole(sessionId: string): Promise<UseResult> {
+    const existed = (await readIfPresent(join(this.domainRoot('command'), FILES.handoff))) !== undefined
+    await this.initialize('command')
+    if (!existed) {
+      await this.stamp('command', {
+        id: 'command',
+        title: '命令台',
+        duties: ['跨场景路由', '一句话进来判断归属', '只读 + 路由，不写其他域记忆'],
+        boundaries: '只读 + 路由：能自己答的直接答；要别人干的走派单（一次一个域）；广播类落通知板。跨场景只走共享层（通知板、派单）。',
+        sessionId,
+      }, sessionId)
+      await this.writeHandoff('command', {
+        ...emptyHandoff(),
+        lastHandover: '命令台是宿主的调度中枢：一句话进来，判断该派给谁、发什么通知、查哪份收件箱。',
+        next: [
+          { text: '能自己答的直接答；要别人干的走派单（memory_dispatch，一次一个域）；广播类落通知板（memory_notify；只落盘、无回执，要回执逐域派单）。' },
+          { text: '主权边界：只读 + 路由，不写其他域记忆；跨场景只走共享层（通知板、派单）。' },
+        ],
+      }, sessionId)
+    }
+    if (await this.bindingFor(sessionId) === 'command') {
+      const status = await this.bindingStatus(sessionId)
+      return {
+        domain: 'command',
+        stale: status.stale,
+        handoffAgeMs: status.handoffAgeMs,
+        fingerprint: status.fingerprint ?? '',
+      }
+    }
+    return this.bindSession(sessionId, 'command')
   }
 
   // -------------------------------------------------------------------------

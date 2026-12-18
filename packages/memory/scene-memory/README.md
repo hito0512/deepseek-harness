@@ -41,7 +41,7 @@ Each domain lives at `$DSH_HOME/data/memory/<domain>/` and holds `handoff.json`,
 
 ### Scene sovereignty and shared layer
 
-Once a domain is bound, write paths accept only that domain and reject others with `DOMAIN_FOREIGN`; reads stay open. Corrections to another domain go through the shared notice board (`$DSH_HOME/data/memory/_shared/跨场景通知.md`, latest entry on top) instead of a direct write. Every write appends one line to the audit log `$DSH_HOME/data/memory/_audit/写入日志.jsonl`; audit failures never block the write. Domains that keep their memory outside the standard layout are declared in `_shared/例外.json` and checked against their declared roots instead of crashing the gate. `/memory map` renders the aggregate identity index from the per-domain identity cards; it is a view, not a second registry.
+Once a domain is bound, write paths accept only that domain and reject others with `DOMAIN_FOREIGN`; reads stay open. Corrections to another domain go through the shared notice board (`$DSH_HOME/data/memory/_shared/跨场景通知.md`, latest entry on top) instead of a direct write. The board has a 16 KiB red line: when a post would exceed it, the oldest entries move verbatim into `$DSH_HOME/data/memory/_shared/archive/notice-<timestamp>.md` and the active board keeps a pointer, so growth is bounded without deleting history. Every write appends one line to the audit log `$DSH_HOME/data/memory/_audit/写入日志.jsonl`; audit failures never block the write. Domains that keep their memory outside the standard layout are declared in `_shared/例外.json` and checked against their declared roots instead of crashing the gate. `/memory map` renders the aggregate identity index from the per-domain identity cards; it is a view, not a second registry.
 
 ### Shared boards
 

@@ -2,8 +2,16 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import type { PeerId, Principal, RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol'
 import type { BindingRow } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import { MemoryRemoteService } from '../src/index.ts'
+
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface PrincipalMap {
+    /** Test-only non-owner caller used to prove the owner-only write gate. */
+    'memory-remote-test-guest': { readonly kind: 'memory-remote-test-guest' }
+  }
+}
 
 const HANDOFF_FRESH_WINDOW_MS = 2 * 60 * 60 * 1000
 
@@ -13,6 +21,20 @@ interface StoreStub {
   titles: Map<string, string | undefined>
   ages: Map<string, number | undefined>
   notices: string | undefined
+  posted: { fromDomain: string; text: string }[]
+  postError?: Error
+  commandBinding?: string
+  ledger: {
+    hash: string
+    from: string
+    to: string
+    text: string
+    state: 'dispatched' | 'acknowledged' | 'closed'
+    at: string
+    ackText?: string
+    closedText?: string
+  }[]
+  pendingRules: { id: string; text: string; why: string; source: string; from: string; at: string }[]
 }
 
 function ctxWith(stub: StoreStub): Context {
@@ -26,6 +48,17 @@ function ctxWith(stub: StoreStub): Context {
       })),
       handoffAge: async (domain: string) => stub.ages.get(domain),
       readNotices: async () => stub.notices,
+      postNotice: async (fromDomain: string, text: string) => {
+        if (stub.postError !== undefined) throw stub.postError
+        stub.posted.push({ fromDomain, text })
+        stub.notices = `${stub.notices ?? '# 跨场景通知\n\n'}- 2026-12-17T00:00:00.000Z（来自 ${fromDomain}）：${text}\n`
+      },
+      bindCommandConsole: async (sessionId: string) => {
+        stub.commandBinding = sessionId
+        return { domain: 'command', fingerprint: 'abcdef123456', stale: false }
+      },
+      inboxFor: async (domain: string) => stub.ledger.filter(record => record.from === domain || record.to === domain),
+      rulesView: async () => ({ pending: stub.pendingRules, ruled: [], rejected: [], authoritySources: [] }),
     },
   })
   return ctx
@@ -44,7 +77,26 @@ function stub(): StoreStub {
       ['写作工坊', 3 * 60 * 60 * 1000],
     ]),
     notices: undefined,
+    posted: [],
+    ledger: [],
+    pendingRules: [],
   }
+}
+
+/** A service whose `ctx.invocation` carries the given caller principal. */
+function serviceAs(data: StoreStub, principal: Principal): MemoryRemoteService {
+  const ctx = ctxWith(data)
+  const signal = new AbortController().signal
+  const invocation = {
+    request: { namespace: 'memory', method: 'postNotice', args: {} },
+    service: 'memoryRemote',
+    peer: { id: 'memory-remote-peer' as PeerId, ctx, principal, interactions: 'answer', signal, dispose: async () => {} },
+    signal,
+    uplink: <In>(): AsyncIterable<In> => ({
+      [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true as const, value: undefined }) }),
+    }),
+  } satisfies RemoteInvocation
+  return new MemoryRemoteService(ctx.extend({ invocation }))
 }
 
 describe('memory-remote — Host RPC', () => {
@@ -93,5 +145,70 @@ describe('memory-remote — Host RPC', () => {
     expect(await new MemoryRemoteService(ctxWith(data)).notices()).toEqual({ text: '' })
     data.notices = '派单回执\n系统通知'
     expect(await new MemoryRemoteService(ctxWith(data)).notices()).toEqual({ text: '派单回执\n系统通知' })
+  })
+
+  it('postNotice 以「命令台」写入共享通知板并返回刷新后的原文', async () => {
+    const data = stub()
+    const service = new MemoryRemoteService(ctxWith(data))
+    const res = await service.postNotice('今日盯盘完成')
+    expect(data.posted).toEqual([{ fromDomain: '命令台', text: '今日盯盘完成' }])
+    expect(res.text).toContain('（来自 命令台）：今日盯盘完成')
+    expect(await service.notices()).toEqual(res)
+  })
+
+  it('postNotice 透传写回预算拒绝，不改动通知板', async () => {
+    const data = stub()
+    data.notices = '# 跨场景通知\n\n'
+    data.postError = new Error('WRITEBACK_INVALID: write-back is 12 lines / 2100 bytes, budget is 10 lines / 2048 bytes')
+    const service = new MemoryRemoteService(ctxWith(data))
+    await expect(service.postNotice('超预算通知')).rejects.toThrow('WRITEBACK_INVALID')
+    expect(data.posted).toEqual([])
+    expect((await service.notices()).text).toBe('# 跨场景通知\n\n')
+  })
+
+  it('postNotice 拒绝非 owner principal，通知板不落盘', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
+    await expect(service.postNotice('越权通知')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.posted).toEqual([])
+    expect(data.notices).toBeUndefined()
+  })
+
+  it('postNotice 允许 owner principal 写入', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    const res = await service.postNotice('owner 通知')
+    expect(res.text).toContain('（来自 命令台）：owner 通知')
+    expect(data.posted).toEqual([{ fromDomain: '命令台', text: 'owner 通知' }])
+  })
+
+  it('commandBoard 只列出 command 发出与收到的单，以及待机主确认的规则', async () => {
+    const data = stub()
+    data.ledger = [
+      { hash: 'h1', from: 'command', to: '写作工坊', text: '派单正文', state: 'dispatched', at: '2026-12-18T00:00:00.000Z' },
+      { hash: 'h2', from: '行情盯盘', to: 'command', text: '请求正文', state: 'dispatched', at: '2026-12-18T00:01:00.000Z' },
+      { hash: 'h3', from: '写作工坊', to: '行情盯盘', text: '别人的', state: 'acknowledged', at: '2026-12-18T00:02:00.000Z' },
+      { hash: 'h4', from: 'command', to: '开发值班', text: '已回执', state: 'closed', at: '2026-12-18T00:03:00.000Z', ackText: '已归档', closedText: '收尾' },
+    ]
+    data.pendingRules = [{ id: 'r1', text: '规则文本', why: '因为', source: 'peer', from: '写作工坊', at: '2026-12-18T00:04:00.000Z' }]
+    const board = await new MemoryRemoteService(ctxWith(data)).commandBoard()
+    expect(board.dispatches.map(row => row.hash)).toEqual(['h1', 'h4'])
+    expect(board.dispatches[1]?.ackText).toBe('已归档')
+    expect(board.inbox.map(row => row.hash)).toEqual(['h2'])
+    expect(board.pending).toEqual([{ id: 'r1', text: '规则文本', why: '因为', source: 'peer', from: '写作工坊', at: '2026-12-18T00:04:00.000Z' }])
+  })
+
+  it('bindCommand 允许 owner 绑定命令台会话', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.bindCommand('session-cmd')).resolves.toEqual({ domain: 'command', fingerprint: 'abcdef123456', stale: false })
+    expect(data.commandBinding).toBe('session-cmd')
+  })
+
+  it('bindCommand 拒绝非 owner 调用', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
+    await expect(service.bindCommand('session-cmd')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.commandBinding).toBeUndefined()
   })
 })

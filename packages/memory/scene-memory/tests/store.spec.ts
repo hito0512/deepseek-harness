@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { HANDOFF_FRESH_WINDOW_MS } from '../src/types.ts'
+import { HANDOFF_FRESH_WINDOW_MS, NOTICE_BOARD_MAX_BYTES } from '../src/types.ts'
 import { SceneMemoryError, SceneMemoryStore, identityFingerprint, isDomainId } from '../src/store.ts'
-import { emptyHandoff } from '../src/handoff.ts'
+import { byteLength, emptyHandoff } from '../src/handoff.ts'
 import type { Handoff, Identity } from '../src/types.ts'
 
 let home: string
@@ -310,6 +310,37 @@ describe('SceneMemoryStore shared layer', () => {
   it('rejects an oversized notice', async () => {
     const service = store()
     await expect(service.postNotice('cmd', 'x'.repeat(3000))).rejects.toMatchObject({ code: 'WRITEBACK_INVALID' })
+  })
+
+  it('normalizes a multi-line notice into one entry line', async () => {
+    const service = store()
+    await service.postNotice('cmd', '第一行\n\n第二行')
+    const board = (await service.readNotices()) ?? ''
+    expect(board).toContain('第一行 第二行')
+    expect(board.split('\n').filter(line => line.startsWith('- '))).toHaveLength(1)
+  })
+
+  it('rotates the oldest notices into the archive when the board exceeds its red line', async () => {
+    const service = store()
+    await service.postNotice('cmd', 'z'.repeat(1500))
+    const accepted: string[] = []
+    for (let index = 0; index < 12; index += 1) {
+      const text = `第${index}条-${'y'.repeat(1500)}`
+      accepted.push(text)
+      await service.postNotice('cmd', text)
+    }
+    const board = (await service.readNotices()) ?? ''
+    expect(byteLength(board)).toBeLessThanOrEqual(NOTICE_BOARD_MAX_BYTES)
+    expect(board).toContain('_shared/archive')
+    const archiveDir = join(home, 'data', 'memory', '_shared', 'archive')
+    const files = await readdir(archiveDir)
+    expect(files.length).toBeGreaterThan(0)
+    const archived = (await Promise.all(files.map(file => readFile(join(archiveDir, file), 'utf8')))).join('\n')
+    const combined = `${board}\n${archived}`
+    expect(combined).toContain('z'.repeat(1500))
+    for (const text of accepted) expect(combined).toContain(text)
+    const audit = await readFile(join(home, 'data', 'memory', '_audit', '写入日志.jsonl'), 'utf8')
+    expect(audit).toContain('notice-archive')
   })
 
   it('aggregates the identity index from the per-domain cards', async () => {

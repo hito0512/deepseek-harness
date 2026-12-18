@@ -1,8 +1,12 @@
 /** Built-in workbench views: command, planning, and memory library. */
 
 import { useState, type ReactNode } from 'react'
+import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { DispatchView } from '@deepseek-ai/dsh-memory-remote'
+import type { CommandChatState, CommandModelState, SharedMemory } from './mount.ts'
+import { useStore } from './useStore.ts'
 import {
-  CHROME, COMMAND, MEMORY_GROUPS, PLANNING, memoryNodes,
+  CHROME, MEMORY_GROUPS, PLANNING, memoryNodes,
   type MemoryNode,
 } from './sceneData.ts'
 import css from './SceneViews.module.css'
@@ -10,7 +14,7 @@ import css from './SceneViews.module.css'
 /** Common panel chrome shared by the built-in views. */
 function ViewPanel({ title, sub, children, className }: {
   title: string
-  sub?: string
+  sub?: ReactNode
   children: ReactNode
   className?: string | undefined
 }) {
@@ -25,89 +29,202 @@ function ViewPanel({ title, sub, children, className }: {
   )
 }
 
-/** Command view: dispatch board, notice board, inbox, pending, routed chat. */
-export function CommandView(): ReactNode {
+/** One parsed line of the real `_shared/跨场景通知.md` body. */
+interface NoticeRow {
+  readonly key: string
+  readonly time: string
+  readonly text: string
+}
+
+/** Parse the notices RPC text (one `- <stamp>（来自 <domain>）：<text>` line per notice). */
+function noticeRows(text: string): readonly NoticeRow[] {
+  return text.split('\n')
+    .filter(line => line.startsWith('- '))
+    .map((line, index): NoticeRow => {
+      const body = line.slice(2)
+      const open = body.indexOf('（来自 ')
+      const close = body.indexOf('）：')
+      if (open > 0 && close > open) {
+        const stamp = body.slice(0, open)
+        const from = body.slice(open + 4, close)
+        const message = body.slice(close + 2)
+        const time = stamp.length >= 16 ? `${stamp.slice(5, 10)} ${stamp.slice(11, 16)}` : stamp
+        return { key: String(index), time, text: `${from}：${message}` }
+      }
+      return { key: String(index), time: '', text: body }
+    })
+}
+
+/** Map one ledger state onto the prototype's three display states. */
+function dispatchState(state: DispatchView['state']): 'run' | 'wait' | 'done' {
+  if (state === 'dispatched') return 'wait'
+  if (state === 'acknowledged') return 'run'
+  return 'done'
+}
+
+/** Command view: real shared-layer data only — notices from the RPC; boards the machine has no ledger for render their real empty state. */
+export function CommandView({ shared, chat, models, onSend, onSelectModel }: {
+  shared: SnapshotStore<SharedMemory>
+  chat: SnapshotStore<CommandChatState>
+  models: SnapshotStore<CommandModelState>
+  onSend: (text: string) => Promise<boolean>
+  onSelectModel: (provider: string, model: string) => Promise<boolean>
+}): ReactNode {
   const c = CHROME.cmd
-  const stateText = { run: CHROME.state.run, wait: CHROME.state.wait, done: CHROME.state.done }
-  const boardStat = `${stateText.run} 1 · ${stateText.wait} 1 · ${stateText.done} 1`
+  const mem = useStore(shared)
+  const state = useStore(chat)
+  const model = useStore(models)
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const notices = noticeRows(mem.notices)
+  const board = mem.board
+  const command = mem.scenes.find(scene => scene.domain === 'command')
+  const aiSub = command === undefined
+    ? c.aiSub
+    : command.state === 'ok' ? c.aiBound : command.state === 'warn' ? c.aiStale : c.aiUnclaimed
+  const stateText = { run: CHROME.state.run, wait: CHROME.state.wait, done: CHROME.state.done } as const
+  const currentModel = model.current === null ? '' : JSON.stringify([model.current.provider, model.current.model])
+  const modelListed = model.current !== null
+    && model.groups.some(group => group.id === model.current?.provider && group.models.some(item => item.id === model.current?.model))
+  const send = (): void => {
+    const text = draft.trim()
+    if (text === '' || sending) return
+    setSending(true)
+    void onSend(text).then((ok) => {
+      setSending(false)
+      if (ok) setDraft('')
+    })
+  }
   return (
     <div className={css.grid}>
-      <ViewPanel title={c.board} sub={boardStat}>
-        {COMMAND.dispatch.map(row => (
-          <div key={row.id} className={css.dispatch}>
-            <div className={css.dh}>
-              <span className={css.dt}>→ {row.to} · {row.title}</span>
-              <span className={`${css.st} ${css['st_' + row.state]}`}>{stateText[row.state]}</span>
-            </div>
-            <div className={css.dl}>
-              {CHROME.field.criteria} {row.criteria}　{CHROME.field.store} {row.store}
-              <br />
-              {CHROME.field.ack} {row.ack}
-            </div>
-          </div>
-        ))}
+      <ViewPanel title={c.board} sub={`${board.dispatches.length}`}>
+        {board.dispatches.length === 0
+          ? <div className={css.empty}>{c.boardEmpty}</div>
+          : board.dispatches.map((row) => {
+            const state = dispatchState(row.state)
+            return (
+              <div key={row.hash} className={css.dispatch}>
+                <div className={css.dh}>
+                  <span className={css.dt}>→ {row.to}</span>
+                  <span className={`${css.st} ${css['st_' + state]}`}>{stateText[state]}</span>
+                </div>
+                <div className={css.dl}>{row.text}</div>
+              </div>
+            )
+          })}
       </ViewPanel>
-      <ViewPanel title={c.notice} sub={CHROME.mem.all}>
-        {COMMAND.notices.map(row => (
-          <div key={row.id} className={css.notice}>
-            <span className={css.tm}>{row.time}</span>
-            <span className={css.nx}>{row.text}</span>
-          </div>
-        ))}
+      <ViewPanel title={c.notice} sub={c.noticeSub}>
+        {notices.length === 0
+          ? <div className={css.empty}>{c.noticeEmpty}</div>
+          : notices.map(row => (
+            <div key={row.key} className={css.notice}>
+              {row.time !== '' && <span className={css.tm}>{row.time}</span>}
+              <span className={css.nx}>{row.text}</span>
+            </div>
+          ))}
       </ViewPanel>
       <div className={css.leftcol}>
-        <ViewPanel title={c.inbox} sub={`${COMMAND.inbox.length}`}>
-          {COMMAND.inbox.map(card => (
-            <div key={card.id} className={css.card}>
-              <span className={css.thumb}>{card.glyph}</span>
-              <span className={css.info}>
-                <span className={css.ct}>{card.title}</span>
-                <span className={css.cs}>{card.subtitle}</span>
-              </span>
-              <span className={`${css.tag} ${css.tagWait}`}>{card.tag}</span>
-            </div>
-          ))}
+        <ViewPanel title={c.inbox} sub={`${board.inbox.length}`}>
+          {board.inbox.length === 0
+            ? <div className={css.empty}>{c.inboxEmpty}</div>
+            : board.inbox.map(row => (
+              <div key={row.hash} className={css.card}>
+                <span className={css.info}>
+                  <span className={css.ct}>{row.from}</span>
+                  <span className={css.cs}>{row.text}</span>
+                </span>
+              </div>
+            ))}
         </ViewPanel>
-        <ViewPanel title={c.pending} sub={`${COMMAND.pending.length}`}>
-          {COMMAND.pending.map(card => (
-            <div key={card.id} className={css.card}>
-              <span className={css.thumb}>{card.glyph}</span>
-              <span className={css.info}>
-                <span className={css.ct}>{card.title}</span>
-                <span className={css.cs}>{card.subtitle}</span>
-              </span>
-              <span className={`${css.tag} ${css.tagWait}`}>{card.tag}</span>
-            </div>
-          ))}
+        <ViewPanel title={c.pending} sub={`${board.pending.length}`}>
+          {board.pending.length === 0
+            ? <div className={css.empty}>{c.pendingEmpty}</div>
+            : board.pending.map(rule => (
+              <div key={rule.id} className={css.card}>
+                <span className={css.info}>
+                  <span className={css.ct}>{rule.text}</span>
+                  <span className={css.cs}>{rule.why} · {rule.from}</span>
+                </span>
+              </div>
+            ))}
         </ViewPanel>
       </div>
-      <ViewPanel title={c.ai} sub={c.bound} className={css.chatPanel}>
+      <ViewPanel
+        title={c.ai}
+        sub={(
+          <>
+            <select
+              className={css.modelSelect}
+              value={currentModel}
+              disabled={model.status === 'selecting'}
+              title={model.error !== '' ? model.error : c.modelTip}
+              aria-label={c.modelTip}
+              onChange={(e) => {
+                const value = e.currentTarget.value
+                if (value === '') return
+                const parsed: unknown = JSON.parse(value)
+                if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
+                  void onSelectModel(parsed[0], parsed[1])
+                }
+              }}
+            >
+              {model.current === null && <option value="">{c.modelEmpty}</option>}
+              {model.current !== null && !modelListed && (
+                <option value={currentModel}>{`${model.current.provider} / ${model.current.model}`}</option>
+              )}
+              {model.groups.map(group => (
+                <optgroup key={group.id} label={group.name}>
+                  {group.models.map((item) => {
+                    const value = JSON.stringify([group.id, item.id])
+                    return <option key={value} value={value}>{item.name}</option>
+                  })}
+                </optgroup>
+              ))}
+            </select>
+            <span className={css.tip} role="img" title={aiSub} aria-label={aiSub}>ⓘ</span>
+          </>
+        )}
+        className={css.chatPanel}
+      >
         <div className={css.chat}>
           <div className={css.chatfill}>
-            <div className={`${css.bubble} ${css.me}`}>{COMMAND.ask}</div>
-            <div className={`${css.bubble} ${css.ai}`}>{COMMAND.route}</div>
+            {state.messages.length === 0
+              ? <div className={css.empty}>{c.aiEmpty}</div>
+              : state.messages.map(row => (
+                <div
+                  key={row.id}
+                  className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
+                >
+                  {row.text}
+                </div>
+              ))}
+            {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
           </div>
-          <div className={css.composer}>
+          {state.error !== '' && <div className={css.chaterr}>{state.error}</div>}
+          <div className={css.composer} title={c.meta}>
             <div className={css.crow}>
-              <span>＋</span>
-              <span className={css.ph}>{c.placeholder}</span>
-              <span className={css.send}>↑</span>
+              <input
+                className={css.input}
+                value={draft}
+                placeholder={c.placeholder}
+                onChange={(e) => { setDraft(e.currentTarget.value) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') send() }}
+              />
+              <button type="button" className={css.send} disabled={sending || draft.trim() === ''} onClick={send}>↑</button>
             </div>
           </div>
-          <div className={css.chatmeta}>{c.readonly}</div>
         </div>
       </ViewPanel>
     </div>
   )
 }
 
-/** Planning view: batched worklist, acceptance gates, note pointers, routed chat. */
+/** Planning view: the real proposed-note worklist in the prototype's batched layout. */
 export function PlanningView(): ReactNode {
   const p = CHROME.plan
-  const gateState = { wait: CHROME.state.wait, ok: CHROME.state.done, pending: CHROME.state.wait }
   return (
     <div className={css.grid}>
-      <ViewPanel title={p.list} sub={`${PLANNING.batches.reduce((sum, b) => sum + b.items.length, 0)}`}>
+      <ViewPanel title={p.list} sub={p.listStat}>
         {PLANNING.batches.map(batch => (
           <div key={batch.id} className={css.batch}>
             <div className={css.bh}>
@@ -124,16 +241,16 @@ export function PlanningView(): ReactNode {
           </div>
         ))}
       </ViewPanel>
-      <ViewPanel title={p.gates}>
+      <ViewPanel title={p.gates} sub={p.gatesStat}>
         {PLANNING.gates.map(gate => (
           <div key={gate.id} className={css.gate}>
             <span className={css.gk}>{gate.id}</span>
             <span className={css.gx}>{gate.text}</span>
-            <span className={gate.state === 'ok' ? css.gok : css.gwait}>{gateState[gate.state]}</span>
+            <span className={gate.state === 'ok' ? css.gok : css.gwait}>{PLANNING.gateLabel[gate.state]}</span>
           </div>
         ))}
       </ViewPanel>
-      <ViewPanel title={p.pointers}>
+      <ViewPanel title={p.pointers} sub={p.pointersStat}>
         {PLANNING.pointers.map(pointer => (
           <div key={pointer.id} className={css.ptr}>
             <div className={css.pp}>{pointer.path}</div>
@@ -143,15 +260,11 @@ export function PlanningView(): ReactNode {
       </ViewPanel>
       <ViewPanel title={p.ai} sub={p.todo} className={css.chatPanel}>
         <div className={css.chat}>
-          <div className={css.chatfill}>
-            <div className={`${css.bubble} ${css.me}`}>{PLANNING.ask}</div>
-            <div className={`${css.bubble} ${css.ai}`}>{PLANNING.route}</div>
-          </div>
+          <div className={css.chatfill} />
           <div className={css.composer}>
             <div className={css.crow}>
               <span>＋</span>
               <span className={css.ph}>{p.placeholder}</span>
-              <span className={css.send}>↑</span>
             </div>
           </div>
           <div className={css.chatmeta}>{p.injection}</div>

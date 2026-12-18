@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-memory-remote` exposes scene-memory's binding state to the Web workbench through two Host RPC methods: `scenes()` returns every initialized memory domain with its AI panel's diagnostic state (fresh binding, stale handoff, or unclaimed), and `notices()` returns the cross-scene notice board. The browser never reads memory files directly; it renders the plain views this service returns. Use it when a Web client shows the scene workbench and its binding diagnostic bar.
+`dsh-memory-remote` exposes scene-memory's binding state to the Web workbench through Host RPC methods: `scenes()` returns every initialized memory domain with its AI panel's diagnostic state (fresh binding, stale handoff, or unclaimed), `notices()` returns the cross-scene notice board, `postNotice()` appends one command-console notice for the owner, `bindCommand(sessionId)` ensures the command console's session holds the `command` domain, and `commandBoard()` returns the command console's real dispatch, inbox, and pending-rule rows. The browser never reads memory files directly; it renders the plain views this service returns. Use it when a Web client shows the scene workbench and its binding diagnostic bar.
 
 ## Table of Contents
 
@@ -33,8 +33,13 @@ Mount the Host service after scene-memory; the browser side calls it through `ct
 |---|---|---|
 | `scenes()` | `SceneView[]` | Every domain with its binding state, session, fingerprint, and §〇 age |
 | `notices()` | `{ text }` | The cross-scene notice board, newest first |
+| `postNotice(text)` | `{ text }` | Append one notice as `命令台` and return the refreshed board; owner only |
+| `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | Create/seed the `command` domain if needed and bind the command console session to it; owner only |
+| `commandBoard()` | `{ dispatches, inbox, pending }` | Dispatch orders sent by `command`, requests addressed to it, and pending rule proposals |
 
 `SceneView.state` is `ok` for a fresh binding, `warn` when §〇 passed the freshness window, and `err` for an unclaimed domain. The workbench maps these to the green, amber, and red diagnostic bar states.
+
+`postNotice` refuses any caller whose principal is not `owner` with `memory/owner-only`, so a shared-session viewer cannot write the board. The body is normalized to one line, and the store enforces the write budget and the board red line (old entries rotate into `_shared/archive/`).
 
 ### Compose it
 
@@ -55,7 +60,7 @@ The generated `./remote` contribution is mounted by `dsh-api-remotes`, so a Web 
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The service is a thin `TypertRemoteService` over `ctx.sceneMemory`. It owns no durable state and writes nothing.
+The service is a thin `TypertRemoteService` over `ctx.sceneMemory`. It owns no durable state; `postNotice` only forwards the write to the store after the owner check.
 
 ### Design
 
@@ -107,7 +112,7 @@ The service contributes no request tokens and does not change cache reuse. No co
 These limits describe the current service contract, not a task backlog.
 
 - **Web profiles only** — the RPC exists for Web clients that mount `dsh-api-remotes`; CLI profiles do not call it.
-- **Read-only** — claiming and rotation stay in the model tools and slash commands; this service only projects state.
+- **One write path** — claiming and rotation stay in the model tools and slash commands; the only write here is the owner-only `postNotice`.
 
 <a id="dev-note"></a>
 ### Dev Note

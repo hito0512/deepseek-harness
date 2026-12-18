@@ -41,7 +41,7 @@ kind: "package-reference"
 
 ### 场景主权与共享层
 
-绑定域之后，写路径只接受该域，写别的域报 `DOMAIN_FOREIGN`；读不受限。要提醒别的域，走共享通知板（`$DSH_HOME/data/memory/_shared/跨场景通知.md`，最新在上），不直接改对方的记忆。每次写入会向审计日志 `$DSH_HOME/data/memory/_audit/写入日志.jsonl` 追加一行；审计失败不阻塞写入本身。按设计不建标准目录的域登记在 `_shared/例外.json`，check 按其声明的 roots 检查。`/memory map` 从各域身份卡聚合渲染身份索引，它是视图，不是第二份登记。
+绑定域之后，写路径只接受该域，写别的域报 `DOMAIN_FOREIGN`；读不受限。要提醒别的域，走共享通知板（`$DSH_HOME/data/memory/_shared/跨场景通知.md`，最新在上），不直接改对方的记忆。通知板红线 16 KiB：一次写入会使它超线时，最旧的条目原样移入 `$DSH_HOME/data/memory/_shared/archive/notice-<时间戳>.md`，活动板保留指针；体量有界，历史不删。每次写入会向审计日志 `$DSH_HOME/data/memory/_audit/写入日志.jsonl` 追加一行；审计失败不阻塞写入本身。按设计不建标准目录的域登记在 `_shared/例外.json`，check 按其声明的 roots 检查。`/memory map` 从各域身份卡聚合渲染身份索引，它是视图，不是第二份登记。
 
 ### 共享板
 

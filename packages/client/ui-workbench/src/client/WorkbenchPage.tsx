@@ -5,7 +5,8 @@ import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button, FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
-import type { BuiltinView } from './mount.ts'
+import type { BuiltinView, CommandChatState, CommandModelState, SharedMemory } from './mount.ts'
+import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { NS } from './locales.ts'
 import { CommandView, PlanningView, MemoryView } from './SceneViews.tsx'
 import css from './WorkbenchPage.module.css'
@@ -18,6 +19,12 @@ export interface WorkbenchInjected {
   notices: string
   /** Non-empty when the last load failed. */
   error: string
+  /** Remote scenes/notices store the built-in views subscribe to. */
+  shared: SnapshotStore<SharedMemory>
+  /** Command console assistant conversation state. */
+  chat: SnapshotStore<CommandChatState>
+  /** Model catalog and current selection for the command console session. */
+  models: SnapshotStore<CommandModelState>
   /** Reload scenes and notices from the Host. */
   refresh: () => void
   /** Layout face: the page reports full-window ownership while mounted. */
@@ -30,6 +37,10 @@ export interface WorkbenchInjected {
   view: BuiltinView | ''
   /** Switch to a built-in view from inside the workbench. */
   onSelectView: (view: BuiltinView) => void
+  /** Send one command console message to the assistant session. */
+  onSendChat: (text: string) => Promise<boolean>
+  /** Switch the command console session's model. */
+  onSelectModel: (provider: string, model: string) => Promise<boolean>
 }
 
 export type WorkbenchPageProps = PropsRuntime<'main'> & PropsLocale<typeof NS> & WorkbenchInjected
@@ -191,7 +202,11 @@ function ChatPanel({ t }: { t: WorkbenchPageProps['t'] }) {
  * and a click opens that scene's dashboard.
  */
 export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
-  const { scenes, notices, error, refresh, layout, selectedDomain, onSelectDomain, view, onSelectView, t } = props
+  const {
+    scenes, notices, error, refresh, layout, selectedDomain, onSelectDomain, view, onSelectView,
+    onSendChat, onSelectModel, t,
+  } = props
+  const shared = props.shared
   const selectedIndex = scenes.findIndex(scene => scene.domain === selectedDomain)
   const [active, setActive] = useState<number | null>(selectedIndex >= 0 ? selectedIndex : null)
   const onRefresh = useCallback(() => { refresh() }, [refresh])
@@ -200,7 +215,7 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
     onSelectView(next)
   }, [onSelectView])
   const builtinView = (): ReactNode => {
-    if (view === 'command') return <CommandView />
+    if (view === 'command') return <CommandView shared={shared} chat={props.chat} models={props.models} onSend={onSendChat} onSelectModel={onSelectModel} />
     if (view === 'planning') return <PlanningView />
     if (view === 'memory') return <MemoryView />
     return null
