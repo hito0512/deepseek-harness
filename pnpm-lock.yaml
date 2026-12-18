@@ -3315,6 +3315,12 @@ importers:
       '@deepseek-ai/dsh-webai-tools':
         specifier: workspace:*
         version: link:../../webai/webai-tools
+      '@deepseek-ai/dsh-workbuddy-core':
+        specifier: workspace:*
+        version: link:../../workbuddy/workbuddy-core
+      '@deepseek-ai/dsh-workbuddy-tools':
+        specifier: workspace:*
+        version: link:../../workbuddy/workbuddy-tools
       '@deepseek-ai/dsh-workflow-ptc':
         specifier: workspace:*
         version: link:../../workflow/workflow-ptc
@@ -24662,6 +24668,35 @@ importers:
       '@deepseek-ai/dsh-webai-sites':
         specifier: workspace:*
         version: link:../webai-sites
+
+  packages/workbuddy/workbuddy-core:
+    dependencies:
+      '@deepseek-ai/dsh-home-paths':
+        specifier: workspace:*
+        version: link:../../util/home-paths
+      '@deepseek-ai/schemastery':
+        specifier: link:../../../vendor/schemastery
+        version: link:../../../vendor/schemastery
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-error':
+        specifier: workspace:*
+        version: link:../../util/error
+
+  packages/workbuddy/workbuddy-tools:
+    dependencies:
+      '@deepseek-ai/dsh-workbuddy-core':
+        specifier: workspace:*
+        version: link:../workbuddy-core
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
 
   packages/workflow/tool-workflow:
     dependencies:

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ponte de desktop do WorkBuddy",
+    "description": "Servico que injeta comandos na caixa de entrada do WorkBuddy e le respostas dos registros de sessao, com fila serial, filtro de segredos e selecao de modelo."
+  }
+}

@@ -145,6 +145,8 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-tool` | no | Client Tool call-tree renderer and keyed per-tool presentation slot |
 | `@deepseek-ai/dsh-client-ui-trajectory` | yes | Trajectory event ledger and timing overview with live tool-result inspection |
 | `@deepseek-ai/dsh-client-ui-user-questions` | no | Web ask_user_question composer takeover and plan-review presentation UI |
+| `@deepseek-ai/dsh-client-ui-webai` | no | Web model-menu entry that lists web AI sites and opens their headed login window |
+| `@deepseek-ai/dsh-client-ui-workbench` | no | Web workbench panel that renders scene-memory domains with binding diagnostic bars and a notice board |
 | `@deepseek-ai/dsh-client-ui-workflow-run` | no | Durable workflow-run Conversation Node and nested member disclosure for dsh web |
 | `@deepseek-ai/dsh-client-ui-workspace` | no | Workspace picker plugin: one WorkspacePicker registered into the sidebar and empty-state workspace slots |
 
@@ -408,6 +410,15 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-mcp-manager` | yes | MCP server manager: a settings-driven fleet of mcp-client instances with runtime status, restart, and probe |
 | `@deepseek-ai/dsh-mcp-resources` | no | Scoped MCP resource discovery and reading through shared model tools |
 
+## memory
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-command-memory` | no | Human-facing /memory slash command family for per-domain scene memory |
+| `@deepseek-ai/dsh-context-memory` | no | Injection-layer section carrying a short scene-memory handoff summary |
+| `@deepseek-ai/dsh-memory-remote` | no | Host RPC over scene-memory: project scene binding states and the notice board to the workbench UI |
+| `@deepseek-ai/dsh-tool-memory` | no | Model-facing scene-memory tools: session identity claim and one-call domain setup |
+
 ## plan
 
 | Package | Config | Description |
@@ -605,6 +616,21 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-web-deepseek-api` | yes | DeepSeek Search and Fetch API providers for the DeepSeek Harness web capability seam (ctx.web) |
 | `@deepseek-ai/dsh-web-fetch-http` | yes | Anonymous HTTP(S) fetch provider for the DeepSeek Harness web capability seam (ctx.web) |
 | `@deepseek-ai/dsh-web-search-deepseek` | yes | DeepSeek-backed search provider (native web_search via the Anthropic-compatible API) for the DeepSeek Harness web capability seam (ctx.web) |
+
+## webai
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-webai-provider` | yes | Registers the web AI sites as selectable models in the llm catalog; a selected site routes each ask to that site's web bridge and streams the answer back |
+| `@deepseek-ai/dsh-webai-remote` | no | Host RPC for the web AI bridge: list sites and open the headed login window from the Web model menu |
+| `@deepseek-ai/dsh-webai-sites` | no | Site descriptors for the web AI bridge: one thin object per site, the flow lives in webai-core |
+| `@deepseek-ai/dsh-webai-tools` | yes | Model-facing web AI tools: one ask tool per site plus list, probe, login, and image capture |
+
+## workbuddy
+
+| Package | Config | Description |
+|---|---|---|
+| `@deepseek-ai/dsh-workbuddy-tools` | no | Model-facing tools over the WorkBuddy desktop bridge: ask, models, status, and probe |
 
 ## workflow
 

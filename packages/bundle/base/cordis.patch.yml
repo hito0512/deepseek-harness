@@ -387,6 +387,16 @@
     - id: webai-provider
       name: '@deepseek-ai/dsh-webai-provider'
 
+    # WorkBuddy 桌面桥一对：ctx.workbuddy 桥服务（Win32 注入已运行的桌面客户端输入框、
+    # 从会话落盘回读回答、单飞队列、机密闸、模型切换）+ 面向模型的 ask/models/status/probe 工具。
+    # 两行一组一起挂载（tools 注入 workbuddy）。Python 驱动随 core 包发布，无需第三方依赖。
+    # 首次使用：workbuddy_models 看模型，workbuddy_probe 体检坐标注入与回读。
+    - id: workbuddy
+      name: '@deepseek-ai/dsh-workbuddy-core'
+
+    - id: workbuddy-tools
+      name: '@deepseek-ai/dsh-workbuddy-tools'
+
     - id: goal
       name: '@deepseek-ai/dsh-goal'
 

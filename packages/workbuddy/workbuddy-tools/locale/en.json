@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WorkBuddy bridge tools",
+    "description": "Model-facing tools over the WorkBuddy desktop bridge: ask, models, status, and probe; answers land on disk with a bounded preview."
+  }
+}

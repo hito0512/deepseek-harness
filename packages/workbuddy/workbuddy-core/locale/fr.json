@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pont bureau WorkBuddy",
+    "description": "Service qui injecte des commandes dans la zone de saisie de WorkBuddy et relit les reponses depuis les journaux de session, avec file serielle, filtre de secrets et choix du modele."
+  }
+}

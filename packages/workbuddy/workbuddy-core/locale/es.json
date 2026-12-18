@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Puente de escritorio de WorkBuddy",
+    "description": "Servicio que inyecta comandos en el cuadro de entrada de WorkBuddy y lee las respuestas de los registros de sesion, con cola serial, filtro de secretos y seleccion de modelo."
+  }
+}

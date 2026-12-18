@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WorkBuddy desktop bridge",
+    "description": "Service that injects commands into the WorkBuddy desktop input box and reads answers back from session logs, with a serial queue, secret gate, and model selection."
+  }
+}

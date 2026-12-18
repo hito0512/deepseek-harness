@@ -294,6 +294,8 @@
     { "path": "./packages/webai/webai-tools" },
     { "path": "./packages/webai/webai-remote" },
     { "path": "./packages/webai/webai-provider" },
+    { "path": "./packages/workbuddy/workbuddy-core" },
+    { "path": "./packages/workbuddy/workbuddy-tools" },
     { "path": "./packages/client/ui-webai" },
     { "path": "./packages/client/ui-workbench" },
     { "path": "./packages/feedback/command-feedback" },

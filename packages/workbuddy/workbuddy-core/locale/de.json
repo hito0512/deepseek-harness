@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WorkBuddy-Desktop-Bruecke",
+    "description": "Dienst, der Befehle in das WorkBuddy-Eingabefeld einfuegt und Antworten aus Sitzungsprotokollen zuruecklliest, mit Serialwarteschlange, Geheimnis-Sperre und Modellauswahl."
+  }
+}

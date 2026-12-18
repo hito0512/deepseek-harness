@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/workbuddy/workbuddy-tools/README.md
+/:
+  en: 2346640ecc363696
+  zh: 8742ff93625a6524
+/deepseek-ai-dsh-workbuddy-tools:
+  en: 89b33d8b415e6410
+  zh: 8d2d4b2db68e7dd3
+/deepseek-ai-dsh-workbuddy-tools/summary:
+  en: c521f5975347b2e0
+  zh: f6b47866dda3bbf5
+/deepseek-ai-dsh-workbuddy-tools/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 9aa34fb1dc95d8cf
+/deepseek-ai-dsh-workbuddy-tools/use-this-package:
+  en: c34dcb98c595058d
+  zh: a30a5a43abcfe282
+/deepseek-ai-dsh-workbuddy-tools/use-this-package/tools:
+  en: 9c173d3741b24816
+  zh: 260ed779e04b99db
+/deepseek-ai-dsh-workbuddy-tools/use-this-package/configuration:
+  en: e922b926e063fbff
+  zh: 4bc18b6226b93e7c
+/deepseek-ai-dsh-workbuddy-tools/use-this-package/compose-it:
+  en: 4287c407393259ec
+  zh: a83d5fc90b72e75a
+/deepseek-ai-dsh-workbuddy-tools/understand-the-implementation:
+  en: afb8fce1c601b18c
+  zh: 41063fe98ccf3495
+/deepseek-ai-dsh-workbuddy-tools/understand-the-implementation/design:
+  en: c5960f867c14d867
+  zh: 200e02c91ed22ed6
+/deepseek-ai-dsh-workbuddy-tools/understand-the-implementation/source-map:
+  en: e4c3037b2ecf5c57
+  zh: 010aa788ae20e2bc
+/deepseek-ai-dsh-workbuddy-tools/further-exploration:
+  en: a8e46b05a987caf7
+  zh: b2cf8d242af7f347
+/deepseek-ai-dsh-workbuddy-tools/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-workbuddy-tools/model-experience/workbuddy-desktop-bridge-tools:
+  en: a57a974438b39bb8
+  zh: a11d83cc443e0da5
+/deepseek-ai-dsh-workbuddy-tools/model-experience/workbuddy-desktop-bridge-tools/what-the-model-sees:
+  en: 68ccc1682886853e
+  zh: eeaea02cc7f6d7a1
+/deepseek-ai-dsh-workbuddy-tools/model-experience/workbuddy-desktop-bridge-tools/token-effect:
+  en: f8b090aee6541b8b
+  zh: f7da16bdacd6dc36
+/deepseek-ai-dsh-workbuddy-tools/model-experience/workbuddy-desktop-bridge-tools/kv-cache-effect:
+  en: 52abd94fabdc3adb
+  zh: eb0d5e32becaf994
+/deepseek-ai-dsh-workbuddy-tools/known-limitations-and-deferred-work:
+  en: 53a8d56757986665
+  zh: c996adace95f86b3
+/deepseek-ai-dsh-workbuddy-tools/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 6c5f9788c6536776

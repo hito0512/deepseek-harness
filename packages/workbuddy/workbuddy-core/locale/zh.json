@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WorkBuddy 桌面桥",
+    "description": "把命令注入 WorkBuddy 桌面输入框并从会话日志回读回答的服务，带单飞队列、机密闸与模型切换。"
+  }
+}
