@@ -8,6 +8,18 @@
   height: 100%;
 }
 
+/* While a workbench scene replaces the conversation body, keep the header to
+ * the scene strip only: collapse it to one row (same metrics as a header
+ * without tabs) and hide the conversation title row and its utilities. */
+header:has([data-workbench-active='true']) {
+  min-height: 0 !important;
+  padding-bottom: 10px !important;
+}
+/* css-selector-gate: the conversation header's title slot is owned by another package and exposes no plugin-owned selector; this rule applies only while a workbench scene is active, keyed by the strip's data-workbench-active attribute. */
+header:has([data-workbench-active='true']) > :not([data-conversation-header-leading]) {
+  display: none !important;
+}
+
 .sceneBtn {
   position: relative;
   flex: none;
@@ -130,6 +142,18 @@
   padding: 10px;
   grid-template-columns: 1fr 1fr;
 }
+
+/* Memory-domain scene: two key-value panels on the left, the scene AI on the right. */
+.sceneGrid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, .95fr);
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+.sceneChat { grid-column: 2; grid-row: 1 / span 2; min-height: 0; }
 
 .hqPanel {
   display: flex;

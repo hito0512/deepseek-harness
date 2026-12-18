@@ -10,6 +10,9 @@ import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
 import type { InferValue, ValueSchemaSpec } from '@deepseek-ai/dsh-tools'
+import type {
+  SkillCandidate, SkillDefinition, SkillLookupOptions, SkillProviderControl,
+} from '@deepseek-ai/dsh-skill'
 import { MIN_CORE_DUTIES } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import { RULE_SOURCES, ruleSourceLabel, triageSuggestedLabel } from '@deepseek-ai/dsh-scene-memory/src/board.ts'
 import type { TriageItem, TriageSource } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
@@ -29,7 +32,7 @@ import {
 } from './internal.ts'
 
 export const name = 'tool-memory'
-export const inject = ['sceneMemory', 'tools', 'systemPrompt']
+export const inject = ['sceneMemory', 'tools', 'systemPrompt', 'skills']
 
 /** The scene-memory tool plugin takes no configuration. */
 export type Config = Record<never, never>
@@ -76,6 +79,39 @@ export function apply(ctx: Context): void {
     interpolate: false,
     text: () => MEMORY_POLICY,
   }))
+
+  let invalidateSkills: (() => void) | undefined
+  ctx.effect(() => ctx.skills.registerProvider((control: SkillProviderControl) => {
+    invalidateSkills = control.invalidate
+    return {
+      name: 'scene-memory',
+      list: async (options: SkillLookupOptions): Promise<SkillCandidate[]> => {
+        const scope = (options as { readonly scope?: unknown }).scope
+        if (typeof scope !== 'string' || scope === '') return []
+        const domain = await ctx.sceneMemory.bindingFor(scope)
+        if (domain === undefined) return []
+        const records = (await ctx.sceneMemory.skills(domain)).filter(item => item.status === 'active')
+        return records.map(record => ({
+          name: record.id,
+          description: record.description,
+          provider: 'scene-memory',
+          source: 'custom',
+          rank: 0,
+          invocation: { modelInvocable: true, userInvocable: false },
+          locator: { domain, id: record.id, version: record.version },
+        }))
+      },
+      get: async (candidate: SkillCandidate): Promise<SkillDefinition | undefined> => {
+        const locator = candidate.locator as { domain: string; id: string; version: number }
+        const content = await ctx.sceneMemory.readSkill(locator.domain, locator.id, locator.version)
+        if (content === undefined) return undefined
+        return {
+          name: candidate.name, description: candidate.description,
+          invocation: candidate.invocation, source: candidate.source, provider: candidate.provider, content,
+        }
+      },
+    }
+  }), 'tool-memory: per-domain skill provider')
 
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'memory_claim',
@@ -215,7 +251,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'memory_board',
     host: 'independent',
-    description: '读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账、待确认清单（规则只认机主）、消息九环自检。',
+    description: '读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账、待确认清单（规则只认机主）、候选写回（自动归纳；机主拍板才并入）、消息九环自检。',
     parameters: {
       action: { type: 'string', required: true, description: `动作枚举：${BOARD_ACTIONS.join(' / ')}` },
       text: { type: 'string', description: 'todo_add 的待办一行、rule_propose 的规矩内容、health_write 的问题清单等' },
@@ -226,6 +262,7 @@ export function apply(ctx: Context): void {
       warnings: { type: 'array', items: { type: 'string' }, description: 'health_write 的警告清单' },
       why: { type: 'string', description: 'rule_propose 的「为什么觉得该立这条」，必填；说不清理由的提议不进清单' },
       source: { type: 'string', description: 'rule_propose 的依据来源：owner（机主原话）/ owner-approved（机主同意过的既有条款）/ tool / check / subagent / peer / generated / inference；非机主来源只能停在待确认' },
+      kind: { type: 'string', description: 'candidate_add 的候选类型：decision / handoff / rule / skill / project（缺省 decision）' },
     },
     output: jsonOutput(BOARD_OUTPUT_SCHEMA),
     async execute(args, exec) {
@@ -312,6 +349,86 @@ export function apply(ctx: Context): void {
             ? await ctx.sceneMemory.confirmRule(args.id ?? '', args.text ?? '', agent.id)
             : await ctx.sceneMemory.rejectRule(args.id ?? '', args.text ?? '', agent.id)
           return { message: action === 'rule_confirm' ? `已立为规矩 [${decided.id}]：${decided.text}` : `已驳回 [${decided.id}]：${decided.text}` }
+        }
+        case 'candidate_add': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const record = await ctx.sceneMemory.proposeCandidate(domain, {
+            ...(args.kind === undefined ? {} : { kind: args.kind }),
+            text: args.text ?? '',
+            evidence: args.why ?? '',
+            sessionId: agent.id,
+          })
+          return { message: `候选写回已登记 [${record.id}]（${record.kind}，pending，等机主拍板）` }
+        }
+        case 'candidate_list': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const rows = (await ctx.sceneMemory.candidates(domain)).filter(item => item.state === 'pending')
+          return {
+            message: `候选写回 pending ${rows.length} 条（只有机主拍板才并入记忆）`,
+            rows: rows.map(item => ({
+              id: item.id, kind: item.kind, text: item.text, why: item.evidence,
+              from: item.from, at: item.at, state: item.state,
+            })),
+          }
+        }
+        case 'candidate_accept':
+        case 'candidate_reject': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const id = args.id ?? ''
+          if (action === 'candidate_accept') {
+            const candidate = (await ctx.sceneMemory.candidates(domain)).find(item => item.id === id)
+            if (candidate?.kind === 'skill') {
+              const skill = await ctx.sceneMemory.acceptSkillCandidate(domain, id, args.text ?? '', agent.id)
+              invalidateSkills?.()
+              return { message: `技能候选已转为 draft [${skill.id}]（${skill.name}）；机主用 skill_activate 激活` }
+            }
+            const decided = await ctx.sceneMemory.acceptCandidate(domain, id, args.text ?? '', agent.id)
+            return { message: `候选 [${decided.id}] 已并入 decisions.md` }
+          }
+          const decided = await ctx.sceneMemory.rejectCandidate(domain, id, args.text ?? '', agent.id)
+          return { message: `候选 [${decided.id}] 已驳回留档` }
+        }
+        case 'skill_list': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const skills = await ctx.sceneMemory.skills(domain)
+          return {
+            message: `本域技能 ${skills.length} 个（active ${skills.filter(item => item.status === 'active').length}）`,
+            rows: skills.map(item => ({
+              id: item.id, name: item.name, description: item.description, status: item.status, version: item.version,
+            })),
+          }
+        }
+        case 'skill_show': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const content = await ctx.sceneMemory.readSkill(domain, args.id ?? '')
+          if (content === undefined) throw new ToolArgsError([`本域没有这个技能：${args.id ?? ''}`])
+          return { message: `技能正文（${args.id ?? ''}）：`, rows: [{ id: args.id ?? '', content }] }
+        }
+        case 'skill_activate':
+        case 'skill_deprecate':
+        case 'skill_revise': {
+          const domain = await from()
+          if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use'])
+          const id = args.id ?? ''
+          const by = args.text ?? ''
+          if (action === 'skill_activate') {
+            const skill = await ctx.sceneMemory.activateSkill(domain, id, by, agent.id)
+            invalidateSkills?.()
+            return { message: `技能 [${skill.id}] 已激活（v${skill.version}）` }
+          }
+          if (action === 'skill_deprecate') {
+            const skill = await ctx.sceneMemory.deprecateSkill(domain, id, by, agent.id)
+            invalidateSkills?.()
+            return { message: `技能 [${skill.id}] 已停用（历史保留）` }
+          }
+          const skill = await ctx.sceneMemory.reviseSkill(domain, id, args.text ?? '', args.why ?? '', agent.id)
+          invalidateSkills?.()
+          return { message: `技能 [${skill.id}] 新版本 v${skill.version} 已写入（draft，需激活）` }
         }
         case 'rings': {
           const report = await ctx.sceneMemory.ringsReport()

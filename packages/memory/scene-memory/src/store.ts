@@ -17,6 +17,7 @@ import {
   emptyHandoff,
   isIndexState,
   oversizeWarn,
+  positioningExcerpt,
   renderHandoff,
   summarizeHandoff,
   validateHandoffBytes,
@@ -74,6 +75,9 @@ import type {
   IndexEntry,
   IndexState,
   RotateResult,
+  CandidateKind,
+  CandidateRecord,
+  SkillRecord,
 } from './types.ts'
 import {
   HANDOFF_FILE_MAX_BYTES,
@@ -90,6 +94,9 @@ const FILES = {
   handoffView: '交接.md',
   decisions: 'decisions.md',
   identity: 'identity.json',
+  positionCard: '定位卡.md',
+  candidates: '候选写回.json',
+  skills: 'skills',
   index: 'index.md',
   projects: 'projects',
   archive: 'archive',
@@ -111,6 +118,33 @@ const INJECTION_MAX_BYTES = 512
 
 /** Pointer kept in the active notice board after entries move to the archive. */
 const NOTICE_ARCHIVE_POINTER = '> 更早的通知已归档到 _shared/archive/（notice-*.md）。'
+
+/** Required sections of one scene-private skill body. */
+const SKILL_SECTIONS = ['## 触发', '## 步骤', '## 验证', '## 反例'] as const
+
+/** Validate a skill body's required structure; return a reason when invalid. */
+function skillTextProblem(text: string): string | undefined {
+  for (const marker of SKILL_SECTIONS) {
+    const start = text.indexOf(marker)
+    if (start < 0) return `技能缺少 ${marker} 小节`
+    const after = text.slice(start + marker.length)
+    const next = after.indexOf('\n## ')
+    const body = (next < 0 ? after : after.slice(0, next)).trim()
+    if (body === '') return `技能 ${marker} 小节不能为空`
+  }
+  return undefined
+}
+
+/** Display name of a skill body: its first level-one heading, else the fallback. */
+function skillNameOf(text: string, fallback: string): string {
+  for (const line of text.split('\n')) {
+    if (line.startsWith('# ')) {
+      const name = line.slice(2).trim()
+      if (name !== '') return name
+    }
+  }
+  return fallback
+}
 
 /** Filesystem failure with a stable code for command rendering. */
 export type StoreErrorCode =
@@ -544,6 +578,26 @@ export class SceneMemoryStore extends Service {
       await atomicWrite(join(root, FILES.decisions), '')
       await atomicWrite(join(root, FILES.index), '# 文件索引\n')
     }
+    const positionPath = join(root, FILES.positionCard)
+    if (await readIfPresent(positionPath) === undefined) {
+      await atomicWrite(positionPath, [
+        '# 定位卡',
+        '',
+        '## §一 管什么 / 不管什么',
+        '',
+        '- 管：待补（人写）',
+        '- 不管：待补（人写）',
+        '',
+        '## §二 干活入口',
+        '',
+        '- 交接：交接.md',
+        '- 决策：decisions.md',
+        '- 项目记忆：projects/',
+        '- 归档：archive/',
+        '- 索引：index.md',
+        '',
+      ].join('\n'))
+    }
     return { domain, created, root }
   }
 
@@ -624,6 +678,227 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(path, next)
     await this.appendAudit('decision', domain)
     return decision
+  }
+
+  /** Read one domain's candidate write-backs; a missing file means none. */
+  async candidates(domain: string): Promise<readonly CandidateRecord[]> {
+    const raw = await readIfPresent(join(this.domainRoot(domain), FILES.candidates))
+    if (raw === undefined) return []
+    try {
+      const value: unknown = JSON.parse(raw)
+      if (typeof value === 'object' && value !== null && Array.isArray((value as { candidates?: unknown }).candidates)) {
+        return (value as { candidates: CandidateRecord[] }).candidates
+      }
+    } catch {
+      // fall through to the structural error below
+    }
+    throw new SceneMemoryError('BOARD_INVALID', `候选写回文件损坏，无法解析：${FILES.candidates}`)
+  }
+
+  /** Persist one domain's candidate write-back list. */
+  private async persistCandidates(domain: string, candidates: readonly CandidateRecord[]): Promise<void> {
+    await mkdir(this.domainRoot(domain), { recursive: true })
+    await atomicWrite(join(this.domainRoot(domain), FILES.candidates), `${JSON.stringify({ candidates }, null, 2)}\n`)
+  }
+
+  /**
+   * Record one candidate write-back extracted from a conversation. It stays
+   * pending until the owner accepts or rejects it; nothing else is modified.
+   */
+  async proposeCandidate(domain: string, input: {
+    readonly kind?: string
+    readonly text: string
+    readonly evidence: string
+    readonly sessionId?: string
+  }): Promise<CandidateRecord> {
+    await this.assertWritable(domain, input.sessionId)
+    const text = input.text.trim()
+    const evidence = input.evidence.trim()
+    const kind = input.kind ?? 'decision'
+    if (!['decision', 'handoff', 'rule', 'skill', 'project'].includes(kind)) {
+      throw new SceneMemoryError('BOARD_INVALID', `候选写回 kind 只能是 decision / handoff / rule / skill / project，收到 ${String(input.kind)}`)
+    }
+    if (text === '') throw new SceneMemoryError('BOARD_INVALID', '候选写回内容不能为空')
+    if (evidence === '') throw new SceneMemoryError('BOARD_INVALID', '候选写回必须带证据（对话里的事实）')
+    if (text.length > 400 || evidence.length > 400) throw new SceneMemoryError('BOARD_INVALID', '候选写回正文与证据各 ≤400 字')
+    const record: CandidateRecord = {
+      id: dispatchHash(`${kind}\n${text}\n${evidence}`),
+      kind: kind as CandidateKind,
+      text,
+      evidence,
+      from: domain,
+      at: new Date().toISOString(),
+      state: 'pending',
+    }
+    const saved = await this.enqueue(async () => {
+      const current = await this.candidates(domain)
+      const existing = current.find(item => item.id === record.id)
+      if (existing !== undefined && existing.state !== 'rejected') return existing
+      await this.persistCandidates(domain, [record, ...current])
+      return record
+    })
+    await this.appendAudit('candidate-propose', saved.id, { kind, from: domain })
+    return saved
+  }
+
+  /** Owner accepts one pending candidate: append it to decisions.md and mark accepted. */
+  async acceptCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord> {
+    await this.assertWritable(domain, sessionId)
+    const updated = await this.enqueue(async () => {
+      const current = await this.candidates(domain)
+      const index = current.findIndex(item => item.id === id)
+      const record = current[index]
+      if (record === undefined) throw new SceneMemoryError('BOARD_INVALID', `候选写回没有这条：${id}`)
+      if (record.state !== 'pending') throw new SceneMemoryError('BOARD_INVALID', `候选写回 ${id} 已经是 ${record.state}`)
+      const next: CandidateRecord = {
+        ...record,
+        state: 'accepted',
+        decidedBy: by.trim() === '' ? '机主' : by.trim(),
+        decidedAt: new Date().toISOString(),
+      }
+      const candidates = [...current]
+      candidates[index] = next
+      await this.persistCandidates(domain, candidates)
+      return next
+    })
+    await this.appendDecision(domain, `【归纳·${updated.kind}】${updated.text}\n证据：${updated.evidence}`, sessionId)
+    await this.appendAudit('candidate-accept', updated.id, { by: updated.decidedBy ?? '' })
+    return updated
+  }
+
+  /** Owner rejects one candidate: it stays recorded as rejected, never merged. */
+  async rejectCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord> {
+    await this.assertWritable(domain, sessionId)
+    const updated = await this.enqueue(async () => {
+      const current = await this.candidates(domain)
+      const index = current.findIndex(item => item.id === id)
+      const record = current[index]
+      if (record === undefined) throw new SceneMemoryError('BOARD_INVALID', `候选写回没有这条：${id}`)
+      if (record.state !== 'pending') throw new SceneMemoryError('BOARD_INVALID', `候选写回 ${id} 已经是 ${record.state}`)
+      const next: CandidateRecord = {
+        ...record,
+        state: 'rejected',
+        decidedBy: by.trim() === '' ? '机主' : by.trim(),
+        decidedAt: new Date().toISOString(),
+      }
+      const candidates = [...current]
+      candidates[index] = next
+      await this.persistCandidates(domain, candidates)
+      return next
+    })
+    await this.appendAudit('candidate-reject', updated.id, { by: updated.decidedBy ?? '' })
+    return updated
+  }
+
+  /** Read a domain's private skill registry; a missing file means none. */
+  async skills(domain: string): Promise<readonly SkillRecord[]> {
+    const raw = await readIfPresent(join(this.domainRoot(domain), FILES.skills, 'registry.json'))
+    if (raw === undefined) return []
+    try {
+      const value: unknown = JSON.parse(raw)
+      if (typeof value === 'object' && value !== null && Array.isArray((value as { skills?: unknown }).skills)) {
+        return (value as { skills: SkillRecord[] }).skills
+      }
+    } catch {
+      // fall through to the structural error below
+    }
+    throw new SceneMemoryError('BOARD_INVALID', '技能注册表损坏，无法解析：skills/registry.json')
+  }
+
+  /** Persist one domain's private skill registry. */
+  private async persistSkills(domain: string, skills: readonly SkillRecord[]): Promise<void> {
+    const dir = join(this.domainRoot(domain), FILES.skills)
+    await mkdir(dir, { recursive: true })
+    await atomicWrite(join(dir, 'registry.json'), `${JSON.stringify({ skills }, null, 2)}\n`)
+  }
+
+  /** Read one skill version body; the current version when omitted. */
+  async readSkill(domain: string, id: string, version?: number): Promise<string | undefined> {
+    const record = (await this.skills(domain)).find(item => item.id === id)
+    if (record === undefined) return undefined
+    return readIfPresent(join(this.domainRoot(domain), FILES.skills, id, `v${version ?? record.version}.md`))
+  }
+
+  /** Owner accepts a skill-kind candidate into a draft skill (v1). */
+  async acceptSkillCandidate(domain: string, candidateId: string, by: string, sessionId?: string): Promise<SkillRecord> {
+    await this.assertWritable(domain, sessionId)
+    const outcome = await this.enqueue(async () => {
+      const current = await this.candidates(domain)
+      const index = current.findIndex(item => item.id === candidateId)
+      const candidate = current[index]
+      if (candidate === undefined) throw new SceneMemoryError('BOARD_INVALID', `候选写回没有这条：${candidateId}`)
+      if (candidate.kind !== 'skill') throw new SceneMemoryError('BOARD_INVALID', `候选 ${candidateId} 不是 skill 类型`)
+      if (candidate.state !== 'pending') throw new SceneMemoryError('BOARD_INVALID', `候选写回 ${candidateId} 已经是 ${candidate.state}`)
+      const problem = skillTextProblem(candidate.text)
+      if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
+      const now = new Date().toISOString()
+      const record: SkillRecord = {
+        id: `scene-${dispatchHash(candidate.text).slice(0, 8)}`,
+        name: skillNameOf(candidate.text, candidate.id),
+        description: candidate.evidence.trim().slice(0, 120) || '场景私有技能',
+        status: 'draft',
+        version: 1,
+        from: domain,
+        at: now,
+        updatedAt: now,
+        evidence: candidate.evidence,
+      }
+      await mkdir(join(this.domainRoot(domain), FILES.skills, record.id), { recursive: true })
+      await atomicWrite(join(this.domainRoot(domain), FILES.skills, record.id, 'v1.md'), `${candidate.text.trimEnd()}\n`)
+      await this.persistSkills(domain, [record, ...await this.skills(domain)])
+      const next: CandidateRecord = {
+        ...candidate, state: 'accepted', decidedBy: by.trim() === '' ? '机主' : by.trim(), decidedAt: now,
+      }
+      const candidates = [...current]
+      candidates[index] = next
+      await this.persistCandidates(domain, candidates)
+      return record
+    })
+    await this.appendAudit('skill-accept', outcome.id, { by, from: domain })
+    return outcome
+  }
+
+  /** Owner activates a draft skill after its structure check passes. */
+  async activateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord> {
+    await this.assertWritable(domain, sessionId)
+    const record = (await this.skills(domain)).find(item => item.id === id)
+    if (record === undefined) throw new SceneMemoryError('BOARD_INVALID', `技能不存在：${id}`)
+    const text = await this.readSkill(domain, id)
+    const problem = text === undefined ? '技能正文缺失' : skillTextProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
+    const next: SkillRecord = { ...record, status: 'active', updatedAt: new Date().toISOString() }
+    await this.persistSkills(domain, (await this.skills(domain)).map(item => item.id === id ? next : item))
+    await this.appendAudit('skill-activate', id, { by })
+    return next
+  }
+
+  /** Owner writes a new immutable skill version (draft) without touching older files. */
+  async reviseSkill(domain: string, id: string, text: string, by: string, sessionId?: string): Promise<SkillRecord> {
+    await this.assertWritable(domain, sessionId)
+    const record = (await this.skills(domain)).find(item => item.id === id)
+    if (record === undefined) throw new SceneMemoryError('BOARD_INVALID', `技能不存在：${id}`)
+    const problem = skillTextProblem(text)
+    if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
+    const version = record.version + 1
+    await mkdir(join(this.domainRoot(domain), FILES.skills, id), { recursive: true })
+    await atomicWrite(join(this.domainRoot(domain), FILES.skills, id, `v${version}.md`), `${text.trimEnd()}\n`)
+    const next: SkillRecord = {
+      ...record, name: skillNameOf(text, record.name), version, status: 'draft', updatedAt: new Date().toISOString(),
+    }
+    await this.persistSkills(domain, (await this.skills(domain)).map(item => item.id === id ? next : item))
+    await this.appendAudit('skill-revise', id, { by, version: String(version) })
+    return next
+  }
+
+  /** Owner retires a skill: history stays, status becomes deprecated. */
+  async deprecateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord> {
+    await this.assertWritable(domain, sessionId)
+    const record = (await this.skills(domain)).find(item => item.id === id)
+    if (record === undefined) throw new SceneMemoryError('BOARD_INVALID', `技能不存在：${id}`)
+    const next: SkillRecord = { ...record, status: 'deprecated', updatedAt: new Date().toISOString() }
+    await this.persistSkills(domain, (await this.skills(domain)).map(item => item.id === id ? next : item))
+    await this.appendAudit('skill-deprecate', id, { by })
+    return next
   }
 
   /** 生成带指纹的身份卡，不写盘。 */
@@ -753,7 +1028,7 @@ export class SceneMemoryStore extends Service {
         reports.push({ domain: name, ok: false, findings })
         continue
       }
-      for (const file of [FILES.handoff, FILES.handoffView, FILES.decisions, FILES.identity, FILES.index]) {
+      for (const file of [FILES.handoff, FILES.handoffView, FILES.decisions, FILES.identity, FILES.positionCard, FILES.index]) {
         const info = await stat(join(root, file)).catch(() => undefined)
         if (info === undefined) findings.push({ code: 'FILE_MISSING', path: file, message: `${file} is missing`, severity: 'problem' })
       }
@@ -815,6 +1090,10 @@ export class SceneMemoryStore extends Service {
           }
         }
       }
+      const positionRaw = await readIfPresent(join(root, FILES.positionCard))
+      if (positionRaw !== undefined && (positionRaw.indexOf('## §一') < 0 || positionRaw.indexOf('## §二') < 0)) {
+        findings.push({ code: 'POSITION_CARD_INVALID', path: FILES.positionCard, message: '定位卡必须包含 ## §一 与 ## §二 两节', severity: 'problem' })
+      }
       reports.push({
         domain: name,
         ok: findings.every(finding => finding.severity !== 'problem'),
@@ -830,7 +1109,7 @@ export class SceneMemoryStore extends Service {
     for (const domain of await this.domains()) {
       const root = this.domainRoot(domain)
       const missing: string[] = []
-      for (const file of [FILES.handoff, FILES.handoffView, FILES.decisions, FILES.identity, FILES.index]) {
+      for (const file of [FILES.handoff, FILES.handoffView, FILES.decisions, FILES.identity, FILES.positionCard, FILES.index]) {
         const info = await stat(join(root, file)).catch(() => undefined)
         if (info === undefined) missing.push(file)
       }
@@ -1589,8 +1868,12 @@ export class SceneMemoryStore extends Service {
     }
     const age = await this.handoffAge(domain)
     const row = (await this.bindings(sessionId)).get(sessionId)
+    const card = await readIfPresent(join(this.domainRoot(domain), FILES.positionCard))
+    const positioning = card === undefined ? undefined : positioningExcerpt(card)
+    const positioningCost = positioning === undefined ? 0 : byteLength(`定位：${positioning}`) + 1
     const summary: HandoffSummary = {
-      ...summarizeHandoff(domain, handoff, INJECTION_MAX_BYTES),
+      ...summarizeHandoff(domain, handoff, Math.max(64, INJECTION_MAX_BYTES - positioningCost)),
+      ...(positioning === undefined ? {} : { positioning }),
       ...(row === undefined ? {} : { fingerprint: row.fingerprint }),
       ...(age === undefined ? {} : { handoffAgeMs: age }),
     }

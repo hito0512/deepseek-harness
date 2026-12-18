@@ -1,9 +1,15 @@
 /** Built-in workbench views: command, planning, and memory library. */
 
-import { useState, type ReactNode } from 'react'
+import {
+  createContext, useContext, useEffect, useRef, useState,
+  type ChangeEvent, type ClipboardEvent, type ReactNode,
+} from 'react'
+import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { DispatchView } from '@deepseek-ai/dsh-memory-remote'
-import type { CommandChatState, CommandModelState, SharedMemory } from './mount.ts'
+import { sceneImageMediaType, type SceneChatBridge, type SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import {
   CHROME, MEMORY_GROUPS, PLANNING, memoryNodes,
@@ -62,39 +68,277 @@ function dispatchState(state: DispatchView['state']): 'run' | 'wait' | 'done' {
   return 'done'
 }
 
-/** Command view: real shared-layer data only — notices from the RPC; boards the machine has no ledger for render their real empty state. */
-export function CommandView({ shared, chat, models, onSend, onSelectModel }: {
-  shared: SnapshotStore<SharedMemory>
-  chat: SnapshotStore<CommandChatState>
-  models: SnapshotStore<CommandModelState>
-  onSend: (text: string) => Promise<boolean>
-  onSelectModel: (provider: string, model: string) => Promise<boolean>
+/** One pasted image staged in the scene chat composer. */
+interface DraftImage {
+  readonly file: File
+  readonly previewUrl: string
+}
+
+/** Renderer for one retained workbench chat session through the main conversation UI. */
+export interface SceneChatRuntime {
+  readonly renderChat: (reference: SessionReference) => ReactNode
+}
+
+/**
+ * Runtime provided by a host that can render the shared conversation frame.
+ * Absent means the local lightweight chat renderer is used instead.
+ */
+export const SceneChatRuntimeContext = createContext<SceneChatRuntime | null>(null)
+
+/**
+ * Marks a conversation frame that is itself rendered inside a workbench AI
+ * panel, so the workbench frame layer passes its children through instead of
+ * nesting the scene stage again.
+ */
+export const SceneNestedConversationContext = createContext(false)
+
+/** A panel conversation never shows the blank-session Hero, so a workspace pick is ignored. */
+const ignoreWorkspacePick: WorkspaceSelectedHandler = () => Promise.resolve()
+
+/** The conversation view used inside a workbench AI panel: the standard chat view. */
+function WorkbenchChatView({ renderSlot }: ConversationViewsProps) {
+  return <>{renderSlot('conversation.session', { view: 'chat' })}</>
+}
+
+/** Shared embedded conversation used by both workbench conversation slot seats. */
+function EmbeddedConversation({ renderFactorySlot }: PropsRenderFactories): ReactNode {
+  return (
+    <SceneNestedConversationContext.Provider value>
+      {renderFactorySlot('conversation.content', {
+        variant: 'embedded',
+        phase: 'active',
+        hero: false,
+        onWorkspaceSelected: ignoreWorkspacePick,
+      }, { slots: { views: WorkbenchChatView }, allowNested: true })}
+    </SceneNestedConversationContext.Provider>
+  )
+}
+
+/**
+ * Standard main-page conversation content rendered for one workbench chat
+ * session (the command console, a built-in view, or a memory-domain scene).
+ */
+export function WorkbenchConversation({ renderFactorySlot }: PropsRuntime<'workbench.conversation'> & PropsRenderFactories): ReactNode {
+  return <EmbeddedConversation renderFactorySlot={renderFactorySlot} />
+}
+
+/** Standard conversation content for the full-window workbench's command view. */
+export function WorkbenchPageConversation({ renderFactorySlot }: PropsRuntime<'workbench.page.conversation'> & PropsRenderFactories): ReactNode {
+  return <EmbeddedConversation renderFactorySlot={renderFactorySlot} />
+}
+
+/**
+ * Scene AI panel: the shared conversation, composer, and model select used by
+ * the command console and every memory-domain scene.
+ */
+export function SceneChatPanel({ title, bridge, className, placeholder }: {
+  title: string
+  bridge: SceneChatBridge
+  className?: string | undefined
+  placeholder?: string | undefined
 }): ReactNode {
   const c = CHROME.cmd
-  const mem = useStore(shared)
-  const state = useStore(chat)
-  const model = useStore(models)
+  const state = useStore(bridge.chat)
+  const model = useStore(bridge.models)
+  const reference = useStore(bridge.reference)
+  const runtime = useContext(SceneChatRuntimeContext)
   const [draft, setDraft] = useState('')
+  const [images, setImages] = useState<readonly DraftImage[]>([])
+  const [localError, setLocalError] = useState('')
   const [sending, setSending] = useState(false)
-  const notices = noticeRows(mem.notices)
-  const board = mem.board
-  const command = mem.scenes.find(scene => scene.domain === 'command')
-  const aiSub = command === undefined
-    ? c.aiSub
-    : command.state === 'ok' ? c.aiBound : command.state === 'warn' ? c.aiStale : c.aiUnclaimed
-  const stateText = { run: CHROME.state.run, wait: CHROME.state.wait, done: CHROME.state.done } as const
+  const previewUrls = useRef(new Set<string>())
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const currentModel = model.current === null ? '' : JSON.stringify([model.current.provider, model.current.model])
   const modelListed = model.current !== null
     && model.groups.some(group => group.id === model.current?.provider && group.models.some(item => item.id === model.current?.model))
+  useEffect(() => () => {
+    for (const url of previewUrls.current) URL.revokeObjectURL(url)
+    previewUrls.current.clear()
+  }, [])
+  const removeImage = (previewUrl: string): void => {
+    previewUrls.current.delete(previewUrl)
+    URL.revokeObjectURL(previewUrl)
+    setImages(current => current.filter(image => image.previewUrl !== previewUrl))
+  }
+  const addImages = (files: readonly File[]): void => {
+    const accepted = files.filter(file => sceneImageMediaType(file.type) !== undefined)
+    if (accepted.length < files.length) setLocalError(c.imageUnsupported)
+    else setLocalError('')
+    if (accepted.length === 0) return
+    const next: DraftImage[] = accepted.map((file) => {
+      const previewUrl = URL.createObjectURL(file)
+      previewUrls.current.add(previewUrl)
+      return { file, previewUrl }
+    })
+    setImages(current => [...current, ...next])
+  }
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>): void => {
+    const files: File[] = []
+    for (const item of Array.from(event.clipboardData.items)) {
+      if (item.kind !== 'file') continue
+      const file = item.getAsFile()
+      if (file !== null && file.type.startsWith('image/')) files.push(file)
+    }
+    if (files.length === 0) return
+    event.preventDefault()
+    const text = event.clipboardData.getData('text/plain')
+    if (text !== '') setDraft(current => current + text)
+    addImages(files)
+  }
+  const onPickImages = (event: ChangeEvent<HTMLInputElement>): void => {
+    const files = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ''
+    addImages(files)
+  }
   const send = (): void => {
     const text = draft.trim()
-    if (text === '' || sending) return
+    if ((text === '' && images.length === 0) || sending) return
     setSending(true)
-    void onSend(text).then((ok) => {
+    setLocalError('')
+    void bridge.send(text, images.map(image => image.file)).then((ok) => {
       setSending(false)
-      if (ok) setDraft('')
+      if (!ok) return
+      setDraft('')
+      for (const image of images) {
+        previewUrls.current.delete(image.previewUrl)
+        URL.revokeObjectURL(image.previewUrl)
+      }
+      setImages([])
     })
   }
+  const embedded = runtime !== null
+  return (
+    <ViewPanel
+      title={title}
+      sub={embedded ? undefined : (
+        <>
+          <select
+            className={css.modelSelect}
+            value={currentModel}
+            disabled={model.status === 'selecting'}
+            title={model.error !== '' ? model.error : c.modelTip}
+            aria-label={c.modelTip}
+            onChange={(e) => {
+              const value = e.currentTarget.value
+              if (value === '') return
+              const parsed: unknown = JSON.parse(value)
+              if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
+                void bridge.selectModel(parsed[0], parsed[1])
+              }
+            }}
+          >
+            {model.current === null && <option value="">{c.modelEmpty}</option>}
+            {model.current !== null && !modelListed && (
+              <option value={currentModel}>{`${model.current.provider} / ${model.current.model}`}</option>
+            )}
+            {model.groups.map(group => (
+              <optgroup key={group.id} label={group.name}>
+                {group.models.map((item) => {
+                  const value = JSON.stringify([group.id, item.id])
+                  return <option key={value} value={value}>{item.name}</option>
+                })}
+              </optgroup>
+            ))}
+          </select>
+        </>
+      )}
+      className={`${css.chatPanel} ${className ?? ''}`}
+    >
+      {runtime !== null
+        ? (
+          <div className={css.chatEmbed}>
+            {reference === undefined
+              ? <div className={css.empty}>{state.error !== '' ? state.error : c.chatLoading}</div>
+              : runtime.renderChat(reference)}
+          </div>
+        )
+        : (
+          <div className={css.chat}>
+            <div className={css.chatfill}>
+              {state.messages.length === 0
+                ? <div className={css.empty}>{c.aiEmpty}</div>
+                : state.messages.map(row => (
+                  <div
+                    key={row.id}
+                    className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
+                  >
+                    {row.text}
+                  </div>
+                ))}
+              {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
+            </div>
+            {(localError !== '' || state.error !== '') && (
+              <div className={css.chaterr}>{localError !== '' ? localError : state.error}</div>
+            )}
+            <div className={css.composer} onPaste={onPaste}>
+              {images.length > 0 && (
+                <div className={css.attachRow}>
+                  {images.map(image => (
+                    <span key={image.previewUrl} className={css.attach}>
+                      <img className={css.attachImg} src={image.previewUrl} alt={image.file.name} />
+                      <button
+                        type="button"
+                        className={css.attachX}
+                        aria-label={`${c.imageRemove} ${image.file.name}`}
+                        onClick={() => { removeImage(image.previewUrl) }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className={css.crow}>
+                <button
+                  type="button"
+                  className={css.attachBtn}
+                  aria-label={c.imageAdd}
+                  title={c.imageAdd}
+                  onClick={() => { fileInputRef.current?.click() }}
+                >
+                  ＋
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  multiple
+                  hidden
+                  onChange={onPickImages}
+                />
+                <input
+                  className={css.input}
+                  value={draft}
+                  placeholder={placeholder ?? c.placeholder}
+                  onChange={(e) => { setDraft(e.currentTarget.value) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') send() }}
+                />
+                <button
+                  type="button"
+                  className={css.send}
+                  disabled={sending || (draft.trim() === '' && images.length === 0)}
+                  onClick={send}
+                >
+                  ↑
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+    </ViewPanel>
+  )
+}
+
+/** Command view: real shared-layer data only — dispatch, notices, inbox, pending, and the command console AI. */
+export function CommandView({ shared, bridge }: {
+  shared: SnapshotStore<SharedMemory>
+  bridge: SceneChatBridge
+}): ReactNode {
+  const c = CHROME.cmd
+  const mem = useStore(shared)
+  const notices = noticeRows(mem.notices)
+  const board = mem.board
+  const stateText = { run: CHROME.state.run, wait: CHROME.state.wait, done: CHROME.state.done } as const
   return (
     <div className={css.grid}>
       <ViewPanel title={c.board} sub={`${board.dispatches.length}`}>
@@ -149,78 +393,18 @@ export function CommandView({ shared, chat, models, onSend, onSelectModel }: {
             ))}
         </ViewPanel>
       </div>
-      <ViewPanel
+      <SceneChatPanel
         title={c.ai}
-        sub={(
-          <>
-            <select
-              className={css.modelSelect}
-              value={currentModel}
-              disabled={model.status === 'selecting'}
-              title={model.error !== '' ? model.error : c.modelTip}
-              aria-label={c.modelTip}
-              onChange={(e) => {
-                const value = e.currentTarget.value
-                if (value === '') return
-                const parsed: unknown = JSON.parse(value)
-                if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
-                  void onSelectModel(parsed[0], parsed[1])
-                }
-              }}
-            >
-              {model.current === null && <option value="">{c.modelEmpty}</option>}
-              {model.current !== null && !modelListed && (
-                <option value={currentModel}>{`${model.current.provider} / ${model.current.model}`}</option>
-              )}
-              {model.groups.map(group => (
-                <optgroup key={group.id} label={group.name}>
-                  {group.models.map((item) => {
-                    const value = JSON.stringify([group.id, item.id])
-                    return <option key={value} value={value}>{item.name}</option>
-                  })}
-                </optgroup>
-              ))}
-            </select>
-            <span className={css.tip} role="img" title={aiSub} aria-label={aiSub}>ⓘ</span>
-          </>
-        )}
+        bridge={bridge}
         className={css.chatPanel}
-      >
-        <div className={css.chat}>
-          <div className={css.chatfill}>
-            {state.messages.length === 0
-              ? <div className={css.empty}>{c.aiEmpty}</div>
-              : state.messages.map(row => (
-                <div
-                  key={row.id}
-                  className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
-                >
-                  {row.text}
-                </div>
-              ))}
-            {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
-          </div>
-          {state.error !== '' && <div className={css.chaterr}>{state.error}</div>}
-          <div className={css.composer} title={c.meta}>
-            <div className={css.crow}>
-              <input
-                className={css.input}
-                value={draft}
-                placeholder={c.placeholder}
-                onChange={(e) => { setDraft(e.currentTarget.value) }}
-                onKeyDown={(e) => { if (e.key === 'Enter') send() }}
-              />
-              <button type="button" className={css.send} disabled={sending || draft.trim() === ''} onClick={send}>↑</button>
-            </div>
-          </div>
-        </div>
-      </ViewPanel>
+        placeholder={c.placeholder}
+      />
     </div>
   )
 }
 
 /** Planning view: the real proposed-note worklist in the prototype's batched layout. */
-export function PlanningView(): ReactNode {
+export function PlanningView({ chat }: { chat?: SceneChatBridge | undefined }): ReactNode {
   const p = CHROME.plan
   return (
     <div className={css.grid}>
@@ -258,24 +442,34 @@ export function PlanningView(): ReactNode {
           </div>
         ))}
       </ViewPanel>
-      <ViewPanel title={p.ai} sub={p.todo} className={css.chatPanel}>
-        <div className={css.chat}>
-          <div className={css.chatfill} />
-          <div className={css.composer}>
-            <div className={css.crow}>
-              <span>＋</span>
-              <span className={css.ph}>{p.placeholder}</span>
+      {chat === undefined
+        ? (
+          <ViewPanel title={p.ai} sub={p.todo} className={css.chatPanel}>
+            <div className={css.chat}>
+              <div className={css.chatfill} />
+              <div className={css.composer}>
+                <div className={css.crow}>
+                  <span className={css.ph}>{p.placeholder}</span>
+                </div>
+              </div>
+              <div className={css.chatmeta}>{p.injection}</div>
             </div>
-          </div>
-          <div className={css.chatmeta}>{p.injection}</div>
-        </div>
-      </ViewPanel>
+          </ViewPanel>
+        )
+        : (
+          <SceneChatPanel
+            title={p.ai}
+            bridge={chat}
+            className={css.chatPanel}
+            placeholder={p.placeholder}
+          />
+        )}
     </div>
   )
 }
 
 /** Memory view: clickable source graph plus the real saved text behind each node. */
-export function MemoryView(): ReactNode {
+export function MemoryView({ chat }: { chat?: SceneChatBridge | undefined }): ReactNode {
   const m = CHROME.mem
   const nodes = memoryNodes()
   const [selected, setSelected] = useState<MemoryNode | null>(null)
@@ -339,6 +533,14 @@ export function MemoryView(): ReactNode {
             <div className={css.stat}>{m.size} {selected.size}</div>
           </>}
       </ViewPanel>
+      {chat !== undefined && (
+        <SceneChatPanel
+          title={m.ai}
+          bridge={chat}
+          className={css.memChat}
+          placeholder={m.placeholder}
+        />
+      )}
     </div>
   )
 }

@@ -120,6 +120,10 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'webai/sites': 'owner-only', // owner web AI site list; the served page never reads it
   'memory/scenes': 'owner-only', // owner scene-memory binding states; a reader never sees the binding table
   'memory/notices': 'owner-only', // owner cross-scene notice board
+  'memory/postNotice': 'owner-only', // owner writes the shared notice board
+  'memory/bindCommand': 'owner-only', // owner binds the command console session to its memory domain
+  'memory/bindDomain': 'owner-only', // owner binds a scene session to an existing memory domain
+  'memory/commandBoard': 'owner-only', // owner command-console dispatch, inbox, and pending-rule view
   'commands/execute': 'owner-only', // owner executes a slash command
   'job/kill': 'owner-only', // owner background jobs
   'session/create': 'owner-only', // owner creates a Session

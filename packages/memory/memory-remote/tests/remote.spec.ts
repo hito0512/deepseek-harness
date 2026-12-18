@@ -24,6 +24,7 @@ interface StoreStub {
   posted: { fromDomain: string; text: string }[]
   postError?: Error
   commandBinding?: string
+  domainBinding?: { sessionId: string; domain: string }
   ledger: {
     hash: string
     from: string
@@ -56,6 +57,10 @@ function ctxWith(stub: StoreStub): Context {
       bindCommandConsole: async (sessionId: string) => {
         stub.commandBinding = sessionId
         return { domain: 'command', fingerprint: 'abcdef123456', stale: false }
+      },
+      bindSession: async (sessionId: string, domain: string) => {
+        stub.domainBinding = { sessionId, domain }
+        return { domain, fingerprint: 'abcdef123456', stale: false }
       },
       inboxFor: async (domain: string) => stub.ledger.filter(record => record.from === domain || record.to === domain),
       rulesView: async () => ({ pending: stub.pendingRules, ruled: [], rejected: [], authoritySources: [] }),
@@ -210,5 +215,19 @@ describe('memory-remote — Host RPC', () => {
     const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
     await expect(service.bindCommand('session-cmd')).rejects.toMatchObject({ code: 'memory/owner-only' })
     expect(data.commandBinding).toBeUndefined()
+  })
+
+  it('bindDomain 允许 owner 把场景会话绑到记忆域', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.bindDomain('session-scene', 'GUI改造')).resolves.toEqual({ domain: 'GUI改造', fingerprint: 'abcdef123456', stale: false })
+    expect(data.domainBinding).toEqual({ sessionId: 'session-scene', domain: 'GUI改造' })
+  })
+
+  it('bindDomain 拒绝非 owner 调用', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
+    await expect(service.bindDomain('session-scene', 'GUI改造')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.domainBinding).toBeUndefined()
   })
 })

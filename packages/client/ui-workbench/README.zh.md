@@ -34,7 +34,11 @@ kind: "package-reference"
 | 场景卡片 | `memory/scenes()`——每个记忆域一张卡 |
 | 绑定诊断条 | `SceneView.state`——ok / warn / err |
 | 通知板 | `memory/notices()`——跨场景通知板 |
-| 命令台 AI 对话 | 独立助手会话的事件流，经 `ctx.sessions`（`create` / `retain` / `prompt`） |
+| 命令台 AI 对话 | 独立助手会话的事件流，经 `ctx.sessions`（`create` / `retain` / `prompt`）；命令台会话以 `ptc` Agent preset 创建；共用输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
+| 记忆域场景 AI | 该场景绑定的会话，经 `ctx.sessions`；场景舞台复用命令台的输入框与模型选择 |
+| 内置视图 AI | 规划台、记忆库同样使用 `SceneChatPanel`，各自持有独立会话 |
+
+工作台的每个 AI 面板都为自身保留的会话渲染与主页面相同的 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
 
 ### 组合
 

@@ -1,17 +1,20 @@
 /** Header scene strip (conversation.header.leading) plus the blank-home stage it drives. */
 
-import { useLayoutEffect } from 'react'
+import { useContext, useLayoutEffect, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HeroFrameOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsLocale, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
-import type { ActiveScene, BuiltinView, CommandChatState, CommandModelState, SharedMemory } from './mount.ts'
+import type { ActiveScene, BuiltinView, SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import type { NS } from './locales.ts'
-import { CHROME, HQ, PLANNING } from './sceneData.ts'
-import { CommandView, MemoryView, PlanningView } from './SceneViews.tsx'
+import { CHROME, PLANNING } from './sceneData.ts'
+import {
+  CommandView, MemoryView, PlanningView, SceneChatPanel,
+  SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime,
+} from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
 
 /** Built-in views shown before the memory domains on the strip. */
@@ -35,27 +38,26 @@ export interface WorkbenchSceneFace {
   shared: SnapshotStore<SharedMemory>
   active: SnapshotStore<ActiveScene>
   heroFlag: SnapshotStore<boolean>
-  /** Command console assistant conversation state. */
-  chat: SnapshotStore<CommandChatState>
-  /** Model catalog and current selection for the command console session. */
-  models: SnapshotStore<CommandModelState>
+  /** Bridge for the command console AI chat. */
+  commandChat: SceneChatBridge
+  /** Bridge for a memory-domain scene's AI chat, created when the scene opens. */
+  sceneChat: (domain: string) => SceneChatBridge | undefined
+  /** Bridge for a built-in view's AI chat (command / planning / memory). */
+  viewChat: (view: BuiltinView) => SceneChatBridge | undefined
   onHome: () => void
   onOpenScene: (domain: string) => void
   onOpenView: (view: BuiltinView) => void
-  /** Send one command console message to the assistant session. */
-  onSendChat: (text: string) => Promise<boolean>
-  /** Switch the command console session's model. */
-  onSelectModel: (provider: string, model: string) => Promise<boolean>
 }
 
 /** Props of the conversation.header.leading occupant. */
 export type SceneStripProps = PropsLocale<typeof NS> & WorkbenchSceneFace
 
 /** Props of the conversation.hero.frame occupant. */
-export type WorkbenchEntryProps = HeroFrameOwnerProps & PropsLocale<typeof NS> & WorkbenchSceneFace & {
+export type WorkbenchEntryProps = HeroFrameOwnerProps & PropsLocale<typeof NS> & WorkbenchSceneFace
+  & PropsRenderSlots<'workbench.conversation'> & {
   /** The wrapped Conversation scroll body. */
-  children: ReactNode
-}
+    children: ReactNode
+  }
 
 /** First glyph of a scene title, falling back to its domain. */
 function glyph(scene: SceneView): string {
@@ -74,8 +76,10 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
   const state = useStore(active)
   const mem = useStore(shared)
   const isHome = state.view === '' && state.domain === ''
+  const sceneActive = !isHome
+  const scenes = mem.scenes.filter(scene => !['command', 'planning', 'memory'].includes(scene.domain))
   return (
-    <nav className={css.strip} aria-label={t('panel')}>
+    <nav className={css.strip} aria-label={t('panel')} data-workbench-active={sceneActive ? 'true' : undefined}>
       <button
         type="button"
         className={`${css.sceneBtn} ${isHome ? css.active : ''}`}
@@ -99,7 +103,7 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
           {item.id === 'planning' && <span className={css.cnt} aria-hidden="true">{PLAN_COUNT}</span>}
         </button>
       ))}
-      {mem.scenes.map(scene => (
+      {scenes.map(scene => (
         <button
           key={scene.domain}
           type="button"
@@ -115,18 +119,36 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
   )
 }
 
-/** Domain stage in the prototype's two-panel key-value layout. */
-function DomainStage({ scene, domain }: { scene: SceneView | undefined; domain: string }): ReactNode {
+/** Domain stage: real binding state plus the scene's own AI conversation panel. */
+function DomainStage({ scene, domain, chat }: {
+  scene: SceneView | undefined
+  domain: string
+  chat: SceneChatBridge | undefined
+}): ReactNode {
   const title = scene?.title ?? domain
+  const state = scene === undefined
+    ? '未找到该场景'
+    : scene.state === 'ok' ? '已绑定 · §〇 新鲜' : scene.state === 'warn' ? '已绑定 · §〇 临期' : '未认领'
+  const age = scene?.handoffAgeMs === null || scene?.handoffAgeMs === undefined
+    ? '—'
+    : `${Math.max(0, Math.round(scene.handoffAgeMs / 60_000))} 分钟前`
+  const rows = [
+    { k: 'title', v: title },
+    { k: 'domain', v: domain },
+    { k: 'state', v: state },
+    { k: 'sessionId', v: scene?.sessionId !== undefined && scene.sessionId !== '' ? scene.sessionId : '—' },
+    { k: 'fingerprint', v: scene?.fingerprint !== undefined && scene.fingerprint !== '' ? scene.fingerprint : '—' },
+    { k: 'handoffAge', v: age },
+  ]
   return (
-    <div className={css.hqGrid}>
+    <div className={css.sceneGrid}>
       <section className={css.hqPanel}>
         <div className={css.hqHead}>
-          <span>{title} · {HQ.identityHead}</span>
-          <span className={css.hqActs}>{HQ.identitySub}</span>
+          <span>{title} · {CHROME.scene.identityHead}</span>
+          <span className={css.hqActs}>{CHROME.scene.identitySub}</span>
         </div>
         <div className={css.hqBody}>
-          {HQ.identity.map(row => (
+          {rows.map(row => (
             <div key={row.k} className={css.hqKv}>
               <span className={css.hqK}>{row.k}</span>
               <span className={css.hqV}>{row.v}</span>
@@ -136,19 +158,21 @@ function DomainStage({ scene, domain }: { scene: SceneView | undefined; domain: 
       </section>
       <section className={css.hqPanel}>
         <div className={css.hqHead}>
-          <span>{title} · {HQ.handoffHead}</span>
-          <span className={css.hqActs}>{HQ.handoffSub}</span>
+          <span>{title} · {CHROME.scene.handoffHead}</span>
+          <span className={css.hqActs}>{CHROME.scene.handoffSub}</span>
         </div>
         <div className={css.hqBody}>
-          {HQ.handoff.map(row => (
-            <div key={row.k} className={css.hqKv}>
-              <span className={css.hqK}>{row.k}</span>
-              <span className={css.hqV}>{row.v}</span>
-            </div>
-          ))}
-          <div className={css.hqGate}>{HQ.gate}</div>
+          <div className={css.hqGate}>{CHROME.scene.handoffNote}</div>
         </div>
       </section>
+      {chat !== undefined && (
+        <SceneChatPanel
+          title={`${CHROME.scene.aiPrefix}${title}`}
+          bridge={chat}
+          className={css.sceneChat}
+          placeholder={CHROME.scene.placeholder}
+        />
+      )}
     </div>
   )
 }
@@ -162,11 +186,19 @@ function DomainStage({ scene, domain }: { scene: SceneView | undefined; domain: 
  * @returns a layout-neutral layer around the children.
  */
 export function WorkbenchEntry({
-  hero, shared, active, heroFlag, chat, models, onSendChat, onSelectModel, children,
+  hero, shared, active, heroFlag, commandChat, sceneChat, viewChat, renderSlot, SessionProvider, children,
 }: WorkbenchEntryProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
-  useLayoutEffect(() => { heroFlag.set(hero) }, [heroFlag, hero])
+  const nested = useContext(SceneNestedConversationContext)
+  useLayoutEffect(() => { if (!nested) heroFlag.set(hero) }, [heroFlag, hero, nested])
+  const runtime = useMemo<SceneChatRuntime>(() => ({
+    renderChat: reference => (
+      <SessionProvider session={reference}>
+        {renderSlot('workbench.conversation', {})}
+      </SessionProvider>
+    ),
+  }), [SessionProvider, renderSlot])
 
   const info = (): string => {
     if (state.view === 'command') return CHROME.info.command
@@ -180,18 +212,19 @@ export function WorkbenchEntry({
   }
 
   const stage = (): ReactNode => {
-    if (state.view === 'command') return <CommandView shared={shared} chat={chat} models={models} onSend={onSendChat} onSelectModel={onSelectModel} />
-    if (state.view === 'planning') return <PlanningView />
-    if (state.view === 'memory') return <MemoryView />
+    if (state.view === 'command') return <CommandView shared={shared} bridge={commandChat} />
+    if (state.view === 'planning') return <PlanningView chat={viewChat('planning')} />
+    if (state.view === 'memory') return <MemoryView chat={viewChat('memory')} />
     if (state.domain !== '') {
       const scene = mem.scenes.find(item => item.domain === state.domain)
-      return <DomainStage scene={scene} domain={state.domain} />
+      return <DomainStage scene={scene} domain={state.domain} chat={sceneChat(state.domain)} />
     }
     return null
   }
 
   const sceneActive = state.view !== '' || state.domain !== ''
-  if (!hero || !sceneActive) return children
+  if (nested) return children
+  if (!sceneActive) return children
   return (
     <>
       <div className={css.infobar}>
@@ -200,7 +233,11 @@ export function WorkbenchEntry({
           ? <span className={css.conn}><i aria-hidden="true" />{CHROME.info.connected}</span>
           : <span className={css.connErr}><i aria-hidden="true" />{mem.error}</span>}
       </div>
-      <div className={css.viewStage}>{stage()}</div>
+      <div className={css.viewStage}>
+        <SceneChatRuntimeContext.Provider value={runtime}>
+          {stage()}
+        </SceneChatRuntimeContext.Provider>
+      </div>
     </>
   )
 }

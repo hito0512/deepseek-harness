@@ -765,6 +765,66 @@ describe('toStreamChunks', () => {
     ])
   })
 
+  it('recovers Qwen-style XML tool calls from a plain text block', async () => {
+    const xml = '<tool_call>\n<function=memory_claim>\n</function>\n</tool_call>'
+    const done = assistant({ content: [{ type: 'text', text: xml }] })
+    const chunks = await collect(toStreamChunks(feed(
+      { type: 'start', partial: assistant() },
+      { type: 'text_start', contentIndex: 0, partial: assistant() },
+      { type: 'text_delta', contentIndex: 0, delta: '<tool_call>\n<function=memory_claim>\n', partial: assistant() },
+      { type: 'text_delta', contentIndex: 0, delta: '</function>\n</tool_call>', partial: assistant() },
+      { type: 'text_end', contentIndex: 0, content: xml, partial: assistant() },
+      { type: 'done', reason: 'stop', message: done },
+    ), undefined, undefined, undefined, undefined, undefined, new Set(['memory_claim'])))
+    const toolCalls = chunks.flatMap(chunk =>
+      chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block] : [])
+    expect(toolCalls).toHaveLength(1)
+    expect(toolCalls[0]).toMatchObject({ type: 'tool-call', name: 'memory_claim', arguments: '{}' })
+    expect(chunks.some(chunk =>
+      chunk.type === 'text-delta'
+      || (chunk.type === 'block-start' && chunk.blockType === 'text'))).toBe(false)
+    const finish = chunks.find(chunk => chunk.type === 'finish')
+    expect(finish?.reason).toEqual({ kind: 'tool-calls' })
+    expect(finish?.replayState).toBeUndefined()
+  })
+
+  it('rewrites a Qwen XML call to a PTC program when only run_code is declared', async () => {
+    const xml = '<tool_call>\n<function=memory_claim>\n</function>\n</tool_call>'
+    const done = assistant({ content: [{ type: 'text', text: xml }] })
+    const chunks = await collect(toStreamChunks(feed(
+      { type: 'text_start', contentIndex: 0, partial: assistant() },
+      { type: 'text_delta', contentIndex: 0, delta: xml, partial: assistant() },
+      { type: 'text_end', contentIndex: 0, content: xml, partial: assistant() },
+      { type: 'done', reason: 'stop', message: done },
+    ), undefined, undefined, undefined, undefined, undefined, new Set(['run_code'])))
+    const toolCalls = chunks.flatMap(chunk =>
+      chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block] : [])
+    expect(toolCalls).toHaveLength(1)
+    expect(toolCalls[0]?.name).toBe('run_code')
+    const args = JSON.parse(toolCalls[0]?.arguments ?? '') as { code?: string; description?: string }
+    expect(args.code).toBe('inspect(await tools["memory_claim"]({}))')
+    expect(args.description).toContain('memory_claim')
+  })
+
+  it('parses XML function parameters and keeps non-JSON values as strings', async () => {
+    const xml = '<tool_call>\n<function=memory_board>\n'
+      + '<parameter=action>\nlist\n</parameter>\n'
+      + '<parameter=limit>\n3\n</parameter>\n'
+      + '<parameter=query>\n{a: b}\n</parameter>\n'
+      + '</function>\n</tool_call>'
+    const done = assistant({ content: [{ type: 'text', text: xml }] })
+    const chunks = await collect(toStreamChunks(feed(
+      { type: 'text_start', contentIndex: 0, partial: assistant() },
+      { type: 'text_delta', contentIndex: 0, delta: xml, partial: assistant() },
+      { type: 'text_end', contentIndex: 0, content: xml, partial: assistant() },
+      { type: 'done', reason: 'stop', message: done },
+    ), undefined, undefined, undefined, undefined, undefined, new Set(['memory_board'])))
+    const toolCalls = chunks.flatMap(chunk =>
+      chunk.type === 'block-end' && chunk.block.type === 'tool-call' ? [chunk.block] : [])
+    expect(toolCalls).toHaveLength(1)
+    expect(JSON.parse(toolCalls[0]?.arguments ?? '')).toEqual({ action: 'list', limit: 3, query: '{a: b}' })
+  })
+
   it('maps thinking events to reasoning blocks', async () => {
     const chunks = await collect(toStreamChunks(feed(
       { type: 'thinking_start', contentIndex: 0, partial: assistant() },

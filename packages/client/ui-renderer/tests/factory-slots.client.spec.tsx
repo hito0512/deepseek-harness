@@ -44,6 +44,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
       }
     }
     'renderer.recursive-factory': { scope: 'root' }
+    'renderer.nested-render-factory': { scope: 'root'; props: { nested?: boolean } }
     'renderer.session-store-factory': {
       scope: 'session'
       store: CounterStore
@@ -726,5 +727,23 @@ describe('Factory rendering', () => {
     expect(() => collisionRuntime.renderRoot()).toThrow(/duplicate prop 'actions'/)
     collisionSpy.mockRestore()
     await collisionRuntime.dispose()
+  })
+
+  it('allows an explicitly nested occurrence of the same factory', async () => {
+    const runtime = await SlotTestRuntime.create()
+    runtime.slots.registerFactory({
+      name: 'renderer.nested-render-factory', scope: 'root',
+    }, ({ nested, renderFactorySlot }: FactoryComponentPropsOf<'renderer.nested-render-factory'>) => (
+      nested === true
+        ? <>{renderFactorySlot('renderer.nested-render-factory', {}, { allowNested: true })}</>
+        : <span data-leaf="true">leaf</span>
+    ))
+    await runtime.root.declare({}, ({ renderFactorySlot }: PropsRuntime<'root'> & PropsRenderFactories) => (
+      <>{renderFactorySlot('renderer.nested-render-factory', { nested: true })}</>
+    ))
+    const view = runtime.renderRoot()
+    expect(view.container.querySelector('[data-leaf="true"]')).not.toBeNull()
+    expect(view.container.querySelector('[data-factory-error]')).toBeNull()
+    await runtime.dispose()
   })
 })

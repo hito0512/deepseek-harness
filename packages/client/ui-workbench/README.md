@@ -34,7 +34,11 @@ Compose the client plugin into a Web profile that also mounts the Host service. 
 | Scene cards | `memory/scenes()` — one card per memory domain |
 | Binding diagnostic bar | `SceneView.state` — ok / warn / err |
 | Notice board | `memory/notices()` — the cross-scene notice board |
-| Command console AI conversation | The dedicated assistant session's event feed via `ctx.sessions` (`create` / `retain` / `prompt`) |
+| Command console AI conversation | The dedicated assistant session's event feed via `ctx.sessions` (`create` / `retain` / `prompt`); the session is created under the `ptc` Agent preset; the shared composer accepts pasted or picked PNG / JPEG / WebP / GIF images and sends them as prompt image parts |
+| Memory-domain scene AI | The scene's bound session via `ctx.sessions`; the scene stage shares the composer and model select with the command console |
+| Built-in view AI | Planning and Memory views carry the same `SceneChatPanel` and an independent session per view |
+
+Every workbench AI panel renders the shared main-page Conversation content (`conversation.content`) for its own retained Session, so Markdown, tool calls, reasoning, and streaming match the main conversation.
 
 ### Compose it
 

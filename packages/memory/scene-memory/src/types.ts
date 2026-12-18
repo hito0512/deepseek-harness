@@ -130,6 +130,61 @@ export interface HandoffSummary {
   readonly handoffAgeMs?: number
   /** 被抢占会话首次读到的接管提示，读出后即清除。 */
   readonly notice?: string
+  /** §一/§二 excerpt of the domain's 定位卡, injected ahead of §〇 lines. */
+  readonly positioning?: string
+}
+
+/** Kinds a candidate write-back may carry. */
+export type CandidateKind = 'decision' | 'handoff' | 'rule' | 'skill' | 'project'
+
+/** Lifecycle of one candidate write-back. */
+export type CandidateState = 'pending' | 'accepted' | 'rejected'
+
+/** One candidate write-back extracted from a conversation, awaiting the owner. */
+export interface CandidateRecord {
+  /** Stable id derived from kind, text and evidence. */
+  readonly id: string
+  /** What sort of memory the candidate is. */
+  readonly kind: CandidateKind
+  /** Candidate memory text. */
+  readonly text: string
+  /** Evidence from the conversation that justifies it. */
+  readonly evidence: string
+  /** Domain that submitted it. */
+  readonly from: string
+  /** Time it was recorded. */
+  readonly at: string
+  /** Pending until the owner accepts or rejects it. */
+  readonly state: CandidateState
+  /** Owner's confirmation text, once decided. */
+  readonly decidedBy?: string
+  /** Decision time, once decided. */
+  readonly decidedAt?: string
+}
+
+/** Lifecycle of one per-domain skill. */
+export type SkillStatus = 'draft' | 'active' | 'deprecated'
+
+/** Registry row of one private skill owned by a memory domain. */
+export interface SkillRecord {
+  /** Kebab-case skill id (also its directory name). */
+  readonly id: string
+  /** Display name taken from the skill's first heading. */
+  readonly name: string
+  /** Short routing description. */
+  readonly description: string
+  /** Draft until the owner activates it; deprecated keeps history. */
+  readonly status: SkillStatus
+  /** Current version; each revision writes a new immutable file. */
+  readonly version: number
+  /** Domain that owns the skill. */
+  readonly from: string
+  /** Creation time. */
+  readonly at: string
+  /** Last revision time. */
+  readonly updatedAt: string
+  /** Evidence carried from the accepted candidate. */
+  readonly evidence?: string
 }
 
 /** 绑定表中的一行：一个会话在某一时刻只持有一个域。 */

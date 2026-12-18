@@ -28,6 +28,9 @@
     },
     {
       "path": "../scene-memory"
+    },
+    {
+      "path": "../../skill/skill"
     }
   ]
 }

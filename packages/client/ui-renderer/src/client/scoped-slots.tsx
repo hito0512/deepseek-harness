@@ -48,12 +48,14 @@ function boundRenderFactorySlot(caller: FactoryRenderOwner): RenderFactorySlot {
   render = ((name: string, props: object, options?: {
     slots?: Readonly<Record<string, FC<InjectedProps>>>
     fallback?: ReactNode
+    allowNested?: boolean
   }) => (
     <FactoryOutlet
       name={name}
       inputProps={props}
       slots={options?.slots}
       fallback={options?.fallback}
+      allowNested={options?.allowNested === true}
       caller={caller}
     />
   )) as RenderFactorySlot
@@ -1047,11 +1049,12 @@ function FactoryOccurrenceBody({
   )
 }
 
-function FactoryOutlet({ name, inputProps, slots: selected = EMPTY_FACTORY_SELECTION, fallback, caller }: {
+function FactoryOutlet({ name, inputProps, slots: selected = EMPTY_FACTORY_SELECTION, fallback, allowNested, caller }: {
   name: string
   inputProps: object
   slots?: Readonly<Record<string, FC<InjectedProps>>> | undefined
   fallback?: ReactNode
+  allowNested?: boolean | undefined
   caller: FactoryRenderOwner
 }) {
   const host = useHost()
@@ -1065,7 +1068,7 @@ function FactoryOutlet({ name, inputProps, slots: selected = EMPTY_FACTORY_SELEC
   const definition = host.factoryOf(name)
   const nextAncestors = useMemo(() => new Set(ancestors).add(name), [ancestors, name])
   if (definition === undefined) return <>{fallback ?? null}</>
-  if (ancestors.has(name)) throw new SlotOwnershipError(`recursive render of factory '${name}'`)
+  if (allowNested !== true && ancestors.has(name)) throw new SlotOwnershipError(`recursive render of factory '${name}'`)
   for (const localName of Object.keys(selected)) {
     if (definition.slots?.[localName] === undefined) {
       throw new SlotOwnershipError(`local slot '${localName}' is not declared by factory '${name}'`)

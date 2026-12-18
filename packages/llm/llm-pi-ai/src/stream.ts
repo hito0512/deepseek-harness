@@ -15,6 +15,85 @@ import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow'
 import type { AssistantMessage, AssistantMessageEvent, ProviderResponse, Usage as PiUsage } from '@earendil-works/pi-ai'
 import { toPiReplayState } from './replay.ts'
 
+/** Qwen-style XML tool-call markup recovered from a plain assistant text block. */
+interface TextToolCall {
+  readonly name: string
+  readonly arguments: Record<string, unknown>
+}
+
+/** Per-text-block state while deciding whether a delta stream carries XML tool calls. */
+interface TextBlockState {
+  mode: 'undecided' | 'normal' | 'buffer'
+  buffer: string
+}
+
+/** Opening marker of the Qwen-style XML tool-call envelope. */
+const XML_TOOL_CALL_TAG = '<tool_call>'
+
+/** First synthetic block index; provider content indexes stay far below it. */
+const SYNTHETIC_BLOCK_BASE = 1_000_000
+
+/**
+ * Parse one text block made entirely of Qwen-style XML tool calls.
+ *
+ * The model emits `<tool_call><function=NAME><parameter=KEY>VALUE</parameter>
+ * </function></tool_call>` blocks as plain text. Only a block whose complete
+ * trimmed text is made of such calls is converted, so ordinary prose that
+ * happens to quote the syntax stays text.
+ * @param text - one completed pi-ai text block.
+ * @returns the parsed calls, or undefined when the block is ordinary text.
+ */
+function parseXmlToolCalls(text: string): readonly TextToolCall[] | undefined {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith(XML_TOOL_CALL_TAG)) return undefined
+  const blockPattern = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/g
+  const blocks = [...trimmed.matchAll(blockPattern)]
+  if (blocks.length === 0) return undefined
+  if (trimmed.replace(blockPattern, '').trim() !== '') return undefined
+  const calls: TextToolCall[] = []
+  for (const block of blocks) {
+    const inner = block[1] ?? ''
+    const fn = /<function=([^\s>]+)\s*>([\s\S]*?)<\/function>/.exec(inner)
+    if (fn === null || fn[1] === undefined) return undefined
+    const args: Record<string, unknown> = {}
+    for (const parameter of (fn[2] ?? '').matchAll(/<parameter=([^\s>]+)\s*>([\s\S]*?)<\/parameter>/g)) {
+      const key = parameter[1]
+      if (key === undefined) continue
+      const value = (parameter[2] ?? '').trim()
+      if (value === '') {
+        args[key] = ''
+        continue
+      }
+      try {
+        args[key] = JSON.parse(value) as unknown
+      } catch {
+        args[key] = value
+      }
+    }
+    calls.push({ name: fn[1], arguments: args })
+  }
+  return calls
+}
+
+/**
+ * Keep a parsed call callable under the step's declared tools. In a PTC step
+ * only `run_code` is callable directly, so a text call to a program binding is
+ * expressed as the equivalent program; otherwise the call is passed through.
+ * @param call - one parsed XML call.
+ * @param declaredTools - tool names the provider declared for this step.
+ * @returns the call to emit as a tool-call block.
+ */
+function adaptTextToolCall(call: TextToolCall, declaredTools: ReadonlySet<string> | undefined): TextToolCall {
+  if (declaredTools === undefined || declaredTools.has(call.name) || !declaredTools.has('run_code')) return call
+  return {
+    name: 'run_code',
+    arguments: {
+      code: `inspect(await tools[${JSON.stringify(call.name)}](${JSON.stringify(call.arguments)}))`,
+      description: `Call ${call.name} (text tool-call compatibility)`,
+    },
+  }
+}
+
 /**
  * Map pi-ai usage (reasoning folded into output by pi-ai).
  * @param usage - cumulative usage from the terminal pi-ai event.
@@ -253,25 +332,74 @@ export async function* toStreamChunks(
   requestedModel?: string,
   prefixDigest?: string,
   lastResponse?: () => ProviderResponse | undefined,
+  declaredTools?: ReadonlySet<string>,
 ): AsyncGenerator<StreamChunk> {
   // pi-ai contentIndex ↔ our block index map 1:1 (both count blocks from 0
   // in stream order), but we track ids per index for tool calls.
   const toolIds = new Map<number, { id: string; name: string }>()
   let argumentsError: string | undefined
+  const textBlocks = new Map<number, TextBlockState>()
+  let nextSyntheticIndex = SYNTHETIC_BLOCK_BASE
+  let convertedTextToolCalls = false
 
   for await (const event of events) {
     switch (event.type) {
       case 'start':
         break
       case 'text_start':
+        textBlocks.set(event.contentIndex, { mode: 'undecided', buffer: '' })
+        break
+      case 'text_delta': {
+        let state = textBlocks.get(event.contentIndex)
+        if (state === undefined) {
+          state = { mode: 'undecided', buffer: '' }
+          textBlocks.set(event.contentIndex, state)
+        }
+        if (state.mode === 'normal') {
+          yield { type: 'text-delta', index: event.contentIndex, text: event.delta }
+          break
+        }
+        state.buffer += event.delta
+        if (state.mode === 'buffer') break
+        const trimmed = state.buffer.trimStart()
+        if (trimmed === '' || XML_TOOL_CALL_TAG.startsWith(trimmed)) break
+        if (trimmed.startsWith(XML_TOOL_CALL_TAG)) {
+          state.mode = 'buffer'
+          break
+        }
+        const text = state.buffer
+        state.mode = 'normal'
+        state.buffer = ''
         yield { type: 'block-start', index: event.contentIndex, blockType: 'text' }
+        yield { type: 'text-delta', index: event.contentIndex, text }
         break
-      case 'text_delta':
-        yield { type: 'text-delta', index: event.contentIndex, text: event.delta }
-        break
-      case 'text_end':
+      }
+      case 'text_end': {
+        const state = textBlocks.get(event.contentIndex)
+        textBlocks.delete(event.contentIndex)
+        if (state?.mode === 'normal') {
+          yield { type: 'block-end', index: event.contentIndex, block: { type: 'text', text: event.content } }
+          break
+        }
+        const calls = state?.mode === 'buffer' ? parseXmlToolCalls(event.content) : undefined
+        if (calls !== undefined) {
+          convertedTextToolCalls = true
+          for (const [position, raw] of calls.entries()) {
+            const call = adaptTextToolCall(raw, declaredTools)
+            const id = brandString<ToolCallId>(`qwen-${event.contentIndex}-${position}`)
+            const argumentsJson = JSON.stringify(call.arguments)
+            const index = nextSyntheticIndex++
+            yield { type: 'block-start', index, blockType: 'tool-call' }
+            yield { type: 'tool-call-delta', index, id, name: call.name, argumentsDelta: argumentsJson }
+            yield { type: 'block-end', index, block: { type: 'tool-call', id, name: call.name, arguments: argumentsJson } }
+          }
+          break
+        }
+        yield { type: 'block-start', index: event.contentIndex, blockType: 'text' }
+        yield { type: 'text-delta', index: event.contentIndex, text: event.content }
         yield { type: 'block-end', index: event.contentIndex, block: { type: 'text', text: event.content } }
         break
+      }
       case 'thinking_start':
         yield { type: 'block-start', index: event.contentIndex, blockType: 'reasoning' }
         break
@@ -324,10 +452,13 @@ export async function* toStreamChunks(
         if (argumentsError !== undefined && event.message.stopReason !== 'length') {
           throw new LlmError(argumentsError, 'INVALID_TOOL_ARGUMENTS')
         }
+        const reason = mapStopReason(event.message, contextWindow)
         yield {
           type: 'finish',
-          reason: mapStopReason(event.message, contextWindow),
-          replayState: toPiReplayState(event.message, requestedModel, prefixDigest),
+          reason: convertedTextToolCalls && reason.kind === 'stop' ? { kind: 'tool-calls' } : reason,
+          ...convertedTextToolCalls
+            ? {}
+            : { replayState: toPiReplayState(event.message, requestedModel, prefixDigest) },
         }
         return
       case 'error':

@@ -1,14 +1,14 @@
 /** Scene workbench: icon launcher over a full-window dashboard, styled after the workbench reference. */
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import type { ILayout } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { Button, FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
-import type { BuiltinView, CommandChatState, CommandModelState, SharedMemory } from './mount.ts'
+import type { BuiltinView, SceneChatBridge, SharedMemory } from './mount.ts'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { NS } from './locales.ts'
-import { CommandView, PlanningView, MemoryView } from './SceneViews.tsx'
+import { CommandView, PlanningView, MemoryView, SceneChatRuntimeContext, type SceneChatRuntime } from './SceneViews.tsx'
 import css from './WorkbenchPage.module.css'
 
 /** Snapshot supplied to the page by the plugin's store. */
@@ -21,10 +21,10 @@ export interface WorkbenchInjected {
   error: string
   /** Remote scenes/notices store the built-in views subscribe to. */
   shared: SnapshotStore<SharedMemory>
-  /** Command console assistant conversation state. */
-  chat: SnapshotStore<CommandChatState>
-  /** Model catalog and current selection for the command console session. */
-  models: SnapshotStore<CommandModelState>
+  /** Bridge for the command console AI chat. */
+  commandChat: SceneChatBridge
+  /** Bridge for a built-in view's AI chat (planning / memory). */
+  viewChat: (view: BuiltinView) => SceneChatBridge | undefined
   /** Reload scenes and notices from the Host. */
   refresh: () => void
   /** Layout face: the page reports full-window ownership while mounted. */
@@ -37,13 +37,10 @@ export interface WorkbenchInjected {
   view: BuiltinView | ''
   /** Switch to a built-in view from inside the workbench. */
   onSelectView: (view: BuiltinView) => void
-  /** Send one command console message to the assistant session. */
-  onSendChat: (text: string) => Promise<boolean>
-  /** Switch the command console session's model. */
-  onSelectModel: (provider: string, model: string) => Promise<boolean>
 }
 
 export type WorkbenchPageProps = PropsRuntime<'main'> & PropsLocale<typeof NS> & WorkbenchInjected
+  & PropsRenderSlots<'workbench.page.conversation'>
 
 /** Format §〇 age into a short localized label. */
 export function ageLabel(age: number | null, t: WorkbenchPageProps['t']): string {
@@ -204,9 +201,16 @@ function ChatPanel({ t }: { t: WorkbenchPageProps['t'] }) {
 export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
   const {
     scenes, notices, error, refresh, layout, selectedDomain, onSelectDomain, view, onSelectView,
-    onSendChat, onSelectModel, t,
+    commandChat, viewChat, renderSlot, SessionProvider, t,
   } = props
   const shared = props.shared
+  const runtime = useMemo<SceneChatRuntime>(() => ({
+    renderChat: reference => (
+      <SessionProvider session={reference}>
+        {renderSlot('workbench.page.conversation', {})}
+      </SessionProvider>
+    ),
+  }), [SessionProvider, renderSlot])
   const selectedIndex = scenes.findIndex(scene => scene.domain === selectedDomain)
   const [active, setActive] = useState<number | null>(selectedIndex >= 0 ? selectedIndex : null)
   const onRefresh = useCallback(() => { refresh() }, [refresh])
@@ -215,9 +219,9 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
     onSelectView(next)
   }, [onSelectView])
   const builtinView = (): ReactNode => {
-    if (view === 'command') return <CommandView shared={shared} chat={props.chat} models={props.models} onSend={onSendChat} onSelectModel={onSelectModel} />
-    if (view === 'planning') return <PlanningView />
-    if (view === 'memory') return <MemoryView />
+    if (view === 'command') return <CommandView shared={shared} bridge={commandChat} />
+    if (view === 'planning') return <PlanningView chat={viewChat('planning')} />
+    if (view === 'memory') return <MemoryView chat={viewChat('memory')} />
     return null
   }
   const onPick = useCallback((index: number) => {
@@ -347,7 +351,9 @@ export function WorkbenchPage(props: WorkbenchPageProps): ReactNode {
 
       {error !== '' && <p className={css.error}>{t('loadFailed', { message: error })}</p>}
 
-      {renderStage()}
+      <SceneChatRuntimeContext.Provider value={runtime}>
+        {renderStage()}
+      </SceneChatRuntimeContext.Provider>
 
       <footer className={css.statusBar}>
         <span>{t('statusScenes')} <b className={css.num}>{scenes.length}</b></span>

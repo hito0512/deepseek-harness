@@ -158,6 +158,28 @@ export function summarizeHandoff(domain: string, handoff: Handoff, maxBytes: num
   }
 }
 
+/**
+ * Pull the §一 and §二 bodies out of a 定位卡, bounded to `maxBytes`.
+ * @param card - raw 定位卡.md text.
+ * @param maxBytes - byte bound for the excerpt.
+ * @returns the compact excerpt, or undefined when neither section is present.
+ */
+export function positioningExcerpt(card: string, maxBytes = 200): string | undefined {
+  const parts: string[] = []
+  for (const marker of ['§一', '§二']) {
+    const start = card.indexOf(`## ${marker}`)
+    if (start < 0) continue
+    const after = card.slice(start)
+    const next = after.indexOf('\n## ', 3)
+    parts.push((next < 0 ? after : after.slice(0, next)).trim())
+  }
+  const text = parts.join(' ').replace(/\s+/gu, ' ').trim()
+  if (text === '') return undefined
+  let out = text
+  while (out.length > 0 && byteLength(out) > maxBytes) out = out.slice(0, -1)
+  return out === text ? out : `${out}…`
+}
+
 /** 把毫秒年龄压成简短的分钟数，供注入段展示新鲜度。 */
 function renderAge(ageMs: number): string {
   return `${Math.max(0, Math.round(ageMs / 60_000))} 分钟前`
@@ -170,6 +192,7 @@ export function renderSummaryText(summary: HandoffSummary): string {
   if (summary.fingerprint !== undefined) marks.push(`指纹 ${summary.fingerprint}`)
   if (summary.handoffAgeMs !== undefined) marks.push(`§〇 ${renderAge(summary.handoffAgeMs)}`)
   const lines: string[] = [`场景记忆${marks.join(' · ')}：`]
+  if (summary.positioning !== undefined && summary.positioning !== '') lines.push(`定位：${summary.positioning}`)
   for (const step of summary.next) lines.push(`下一步：${step}`)
   for (const blocker of summary.blockers) lines.push(`卡点：${blocker}`)
   if (summary.next.length === 0 && summary.blockers.length === 0) lines.push('交接尚未填写。')

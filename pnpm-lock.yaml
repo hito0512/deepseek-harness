@@ -19339,6 +19339,9 @@ importers:
       '@deepseek-ai/dsh-scene-memory':
         specifier: workspace:*
         version: link:../scene-memory
+      '@deepseek-ai/dsh-skill':
+        specifier: workspace:*
+        version: link:../../skill/skill
       '@deepseek-ai/dsh-system-prompt':
         specifier: workspace:*
         version: link:../../core/system-prompt

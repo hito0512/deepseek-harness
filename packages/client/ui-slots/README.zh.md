@@ -31,7 +31,7 @@ kind: "package-reference"
 
 设计者认为组件或装配可复用时，即使当前只有一个调用方，也可以选择 Component Factory；互不相关的父级、不同的包、额外注入或局部 slot 都不是前提。一次性组件不必使用 Factory。在 `SlotFactoryMap` 中声明完整类型，通过 `ctx.slots.registerFactory()` 安装 definition，通过注入的 `renderFactorySlot()` 渲染 occurrences，并通过调用的 `slots` 选项选择每个已声明的局部 Component。definition 通过 `useFactorySlot(name, fallback)` 读取该选择。
 
-Factory `children` 仍是普通全局 Slots 且必须与 `SlotMap` 匹配，而局部 `slots` 为每个 occurrence 选择一个 Component。occurrence 继承其渲染位置的 scope；`renderFactorySlot()` 不接受 Session identity。共享 Store handle 使用普通 scope 解析。Store factory 保持 lazy，直到 occurrence 首次物化时才为该渲染位置创建一个 handle；若持久化 Store spec 会让 persistence key 在 occurrences 之间冲突，renderer 会拒绝它。
+Factory `children` 仍是普通全局 Slots 且必须与 `SlotMap` 匹配，而局部 `slots` 为每个 occurrence 选择一个 Component。occurrence 继承其渲染位置的 scope；`renderFactorySlot()` 不接受 Session identity。共享 Store handle 使用普通 scope 解析。Store factory 保持 lazy，直到 occurrence 首次物化时才为该渲染位置创建一个 handle；若持久化 Store spec 会让 persistence key 在 occurrences 之间冲突，renderer 会拒绝它。`renderFactorySlot()` 还接受 `allowNested` 选项，用于刻意渲染在同一个 Factory 祖先内部的嵌套 occurrence（例如嵌入另一个面板的对话）；省略该选项时递归渲染仍被拒绝。
 
 在 DOM 查询中，`[data-slot-factory]` 标记已渲染的 Factory，`[data-slot-factory-children]` 标记调用方显式选中且已挂载的局部组件。选择器示例与行内根元素的声明方式见 [Factory DOM 迁移指南](../../../docs/upgrade-guide/v0.2.3-alpha.2/factory-content-roots/guide.zh.md)。
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { HANDOFF_FRESH_WINDOW_MS, NOTICE_BOARD_MAX_BYTES } from '../src/types.ts'
 import { SceneMemoryError, SceneMemoryStore, identityFingerprint, isDomainId } from '../src/store.ts'
-import { byteLength, emptyHandoff } from '../src/handoff.ts'
+import { byteLength, emptyHandoff, renderSummaryText } from '../src/handoff.ts'
 import type { Handoff, Identity } from '../src/types.ts'
 
 let home: string
@@ -547,5 +547,75 @@ describe('SceneMemoryStore 换会话', () => {
     const forced = await service.rotateSession('old', 'new', true)
     expect(forced.ok).toBe(true)
     expect(await service.bindingFor('new')).toBe('cmd')
+  })
+})
+
+describe('SceneMemoryStore 定位卡与候选写回', () => {
+  it('initialize 创建 定位卡.md，缺 §一/§二 时 check 报 problem', async () => {
+    const service = store()
+    const { root } = await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    const before = await service.check('cmd')
+    expect(before[0]?.findings.some(finding => finding.code === 'POSITION_CARD_INVALID')).toBe(false)
+    await writeFile(join(root, '定位卡.md'), '# 定位卡\n\n## §一 管什么\n\n- 管：命令\n', 'utf8')
+    const after = await service.check('cmd')
+    expect(after[0]?.findings.some(finding => finding.code === 'POSITION_CARD_INVALID' && finding.severity === 'problem')).toBe(true)
+  })
+
+  it('注入摘要带上定位卡 §一/§二 摘录', async () => {
+    const service = store()
+    const { root } = await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await writeFile(join(root, '定位卡.md'), '# 定位卡\n\n## §一 管什么\n\n- 管：命令路由与日志\n\n## §二 干活入口\n\n- 交接：交接.md\n', 'utf8')
+    await service.bindSession('session-cmd', 'cmd')
+    const summary = await service.refreshSummaryFor('session-cmd')
+    expect(summary?.positioning).toContain('命令路由与日志')
+    expect(summary?.positioning).toContain('交接：交接.md')
+    expect(renderSummaryText(summary!)).toContain('定位：')
+  })
+
+  it('候选写回先 pending，机主 accept 后才并入 decisions；reject 只留档', async () => {
+    const service = store()
+    const { root } = await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.bindSession('session-cmd', 'cmd')
+    const candidate = await service.proposeCandidate('cmd', {
+      kind: 'decision', text: '每日先跑体检', evidence: '机主在对话里说每天开始先跑体检', sessionId: 'session-cmd',
+    })
+    expect(candidate.state).toBe('pending')
+    expect(await service.candidates('cmd')).toHaveLength(1)
+    await service.acceptCandidate('cmd', candidate.id, '同意', 'session-cmd')
+    expect(await readFile(join(root, 'decisions.md'), 'utf8')).toContain('每日先跑体检')
+    expect((await service.candidates('cmd'))[0]?.state).toBe('accepted')
+    const rejected = await service.proposeCandidate('cmd', {
+      text: '随口一句', evidence: '对话里的寒暄', sessionId: 'session-cmd',
+    })
+    await service.rejectCandidate('cmd', rejected.id, '不入', 'session-cmd')
+    expect((await service.candidates('cmd')).find(item => item.id === rejected.id)?.state).toBe('rejected')
+    expect(await readFile(join(root, 'decisions.md'), 'utf8')).not.toContain('随口一句')
+  })
+})
+
+describe('SceneMemoryStore 私有技能版本', () => {
+  it('技能候选转 draft、激活、修订只增版本、停用保留历史', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.stamp('cmd', identity())
+    await service.bindSession('session-cmd', 'cmd')
+    const body = '# 体检技能\n\n## 触发\n每次交付前\n\n## 步骤\n跑 typecheck\n\n## 验证\n零类型错误\n\n## 反例\n跳过 typecheck 应被拒绝\n'
+    const candidate = await service.proposeCandidate('cmd', {
+      kind: 'skill', text: body, evidence: '机主说每次交付前都要体检', sessionId: 'session-cmd',
+    })
+    const skill = await service.acceptSkillCandidate('cmd', candidate.id, '同意', 'session-cmd')
+    expect(skill.status).toBe('draft')
+    expect(skill.version).toBe(1)
+    await service.activateSkill('cmd', skill.id, '启用', 'session-cmd')
+    expect((await service.skills('cmd'))[0]?.status).toBe('active')
+    const revised = await service.reviseSkill('cmd', skill.id, `${body}补充一条\n`, '修订', 'session-cmd')
+    expect(revised.version).toBe(2)
+    expect(await service.readSkill('cmd', skill.id, 1)).toContain('体检技能')
+    expect(await service.readSkill('cmd', skill.id, 2)).toContain('补充一条')
+    await service.deprecateSkill('cmd', skill.id, '停用', 'session-cmd')
+    expect((await service.skills('cmd'))[0]?.status).toBe('deprecated')
   })
 })

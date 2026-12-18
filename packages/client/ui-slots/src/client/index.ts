@@ -525,6 +525,12 @@ export type RenderFactorySlot = <F extends keyof SlotFactoryMap & string>(
   options?: {
     slots?: Partial<{ [N in FactoryLocalNameOf<F>]: FactoryLocalComponent<F, N> }>
     fallback?: ReactNode
+    /**
+     * Render this occurrence even inside an ancestor occurrence of the same
+     * Factory. Only a caller that guarantees the nested view terminates (for
+     * example a conversation embedded in another) should set it.
+     */
+    allowNested?: boolean
   },
 ) => ReactNode
 

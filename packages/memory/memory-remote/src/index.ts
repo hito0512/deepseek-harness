@@ -112,6 +112,23 @@ export class MemoryRemoteService extends TypertRemoteService {
   }
 
   /**
+   * Bind a scene's AI session to an existing memory domain, taking over the
+   * domain from its previous holder.
+   * @param sessionId - Session that runs the scene's AI panel.
+   * @param domain - Existing memory domain id.
+   * @returns the bound domain's fingerprint and §〇 staleness.
+   * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async bindDomain(sessionId: string, domain: string): Promise<CommandBindingView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may bind a domain to a session', {})
+    }
+    const result = await this.ctx.sceneMemory.bindSession(sessionId, domain)
+    return { domain: result.domain, fingerprint: result.fingerprint ?? '', stale: result.stale }
+  }
+
+  /**
    * Real shared-layer data for the workbench command console: dispatch orders
    * sent from `command`, requests addressed to it, and rule proposals still
    * pending the owner's decision.

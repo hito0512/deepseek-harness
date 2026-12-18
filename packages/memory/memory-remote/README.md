@@ -35,6 +35,7 @@ Mount the Host service after scene-memory; the browser side calls it through `ct
 | `notices()` | `{ text }` | The cross-scene notice board, newest first |
 | `postNotice(text)` | `{ text }` | Append one notice as `命令台` and return the refreshed board; owner only |
 | `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | Create/seed the `command` domain if needed and bind the command console session to it; owner only |
+| `bindDomain(sessionId, domain)` | `{ domain, fingerprint, stale }` | Bind a scene's AI session to an existing memory domain, taking it over from the previous holder; owner only |
 | `commandBoard()` | `{ dispatches, inbox, pending }` | Dispatch orders sent by `command`, requests addressed to it, and pending rule proposals |
 
 `SceneView.state` is `ok` for a fresh binding, `warn` when §〇 passed the freshness window, and `err` for an unclaimed domain. The workbench maps these to the green, amber, and red diagnostic bar states.

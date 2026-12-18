@@ -35,6 +35,7 @@ kind: "package-reference"
 | `notices()` | `{ text }` | 跨场景通知板，最新在前 |
 | `postNotice(text)` | `{ text }` | 以 `命令台` 追加一条通知并返回刷新后的通知板；仅机主可调 |
 | `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | 需要时创建并播种 `command` 域，把命令台会话绑定到它；仅机主可调 |
+| `bindDomain(sessionId, domain)` | `{ domain, fingerprint, stale }` | 把场景 AI 会话绑定到已有记忆域（从旧持有者接管）；仅机主可调 |
 | `commandBoard()` | `{ dispatches, inbox, pending }` | `command` 发出的派单、发给它的请求、待机主确认的规则提议 |
 
 `SceneView.state` 取值：`ok` 表示新鲜绑定，`warn` 表示 §〇 已过新鲜窗口，`err` 表示未认领。工作台把它们映射为诊断条的绿、琥珀、红三态。
