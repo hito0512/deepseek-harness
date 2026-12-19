@@ -29,6 +29,7 @@ interface StoreStub {
   currentDomain?: string
   confirmError?: Error
   executors: Map<string, SceneExecutor | null>
+  executorWrites: { domain: string; executor: SceneExecutor; sessionId?: string }[]
   executorError?: Error
   notices: string | undefined
   posted: { fromDomain: string; text: string }[]
@@ -81,8 +82,16 @@ function ctxWith(stub: StoreStub): Context {
         if (stub.executorError !== undefined) throw stub.executorError
         return stub.executors.get(domain) ?? null
       },
-      setSceneExecutor: async (domain: string, executor: SceneExecutor) => {
+      setSceneExecutor: async (domain: string, executor: SceneExecutor, sessionId?: string) => {
         if (stub.executorError !== undefined) throw stub.executorError
+        const bound = sessionId === undefined ? undefined : stub.bindings.get(sessionId)?.domain
+        if (sessionId !== undefined && bound !== undefined && bound !== domain) {
+          throw new Error(`DOMAIN_FOREIGN: session ${sessionId} is bound to ${bound}, not ${domain}`)
+        }
+        if (sessionId === undefined && stub.currentDomain !== undefined && stub.currentDomain !== domain) {
+          throw new Error(`DOMAIN_FOREIGN: domain ${domain} is not the bound domain ${stub.currentDomain}`)
+        }
+        stub.executorWrites.push({ domain, executor, ...(sessionId === undefined ? {} : { sessionId }) })
         stub.executors.set(domain, executor)
         return { domain, executor }
       },
@@ -150,6 +159,7 @@ function stub(): StoreStub {
     confirmed: [],
     currentDomain: 'memory',
     executors: new Map(),
+    executorWrites: [],
     notices: undefined,
     posted: [],
     ledger: [],
@@ -377,6 +387,25 @@ describe('memory-remote — Host RPC', () => {
       domain: '行情盯盘', executor: 'workbuddy',
     })
     expect(data.executors.get('行情盯盘')).toBe('workbuddy')
+    expect(data.executorWrites).toEqual([{ domain: '行情盯盘', executor: 'workbuddy', sessionId: 's-1' }])
+  })
+
+  it('setSceneExecutor 用绑定会话鉴权，不被旧的 current-domain 标记误拒', async () => {
+    const data = stub()
+    data.currentDomain = 'memory'
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.setSceneExecutor('写作工坊', 'qwen')).resolves.toEqual({
+      domain: '写作工坊', executor: 'qwen',
+    })
+    expect(data.executorWrites).toEqual([{ domain: '写作工坊', executor: 'qwen', sessionId: 's-2' }])
+  })
+
+  it('setSceneExecutor 拒绝未绑定域且不回退旧的 current-domain 标记', async () => {
+    const data = stub()
+    data.currentDomain = '开发值班'
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.setSceneExecutor('开发值班', 'qwen')).rejects.toMatchObject({ code: 'memory/domain-unbound' })
+    expect(data.executorWrites).toEqual([])
   })
 
   it('执行方读写拒绝非 owner，且不触碰共享偏好', async () => {

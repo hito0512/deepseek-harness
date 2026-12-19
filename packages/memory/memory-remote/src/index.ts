@@ -144,7 +144,9 @@ export class MemoryRemoteService extends TypertRemoteService {
    * @param domain - Domain whose preference is written.
    * @param executor - Agent family that will carry follow-up tasks.
    * @returns the written preference.
-   * @throws {RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.
+   * @throws {RemoteError} `memory/owner-only` for a non-owner,
+   *   `memory/executor-invalid` for an unknown choice, `memory/domain-unbound`
+   *   when no session holds the domain.
    */
   @Remote
   async setSceneExecutor(domain: string, executor: SceneExecutor): Promise<SceneExecutorView> {
@@ -154,7 +156,13 @@ export class MemoryRemoteService extends TypertRemoteService {
     if (executor !== 'workbuddy' && executor !== 'qwen') {
       throw new RemoteError('memory/executor-invalid', `unsupported scene executor: ${String(executor)}`, { value: String(executor) })
     }
-    return await this.ctx.sceneMemory.setSceneExecutor(domain, executor)
+    const bindings = await this.ctx.sceneMemory.bindings()
+    const bound = [...bindings].find(([, row]) => row.domain === domain)
+    if (bound === undefined) {
+      throw new RemoteError('memory/domain-unbound', `no session is bound to domain ${domain}`, { domain })
+    }
+    const [sessionId] = bound
+    return await this.ctx.sceneMemory.setSceneExecutor(domain, executor, sessionId)
   }
 
   /**
