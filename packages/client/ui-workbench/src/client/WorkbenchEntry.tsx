@@ -12,7 +12,7 @@ import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
-  PanelStage, SceneChatBody,
+  chatPanel, commandCards, memoryCards, PanelStage, planningCards,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
@@ -196,24 +196,50 @@ function scenePanels(
   ]
 }
 
-/** Domain stage: real tasks plus the scene's own AI conversation panel. */
-function DomainStage({ scene, domain, chat, t, confirmTask }: {
-  scene: SceneView | undefined
-  domain: string
-  chat: SceneChatBridge | undefined
-  t: (key: WorkbenchKey) => string
-  confirmTask: (domain: string, id: string) => Promise<boolean>
-}): ReactNode {
-  const title = scene?.title ?? domain
-  const panels: StagePanel[] = [...scenePanels(scene, domain, t, confirmTask)]
-  if (chat !== undefined) {
-    panels.push({
-      id: 'chat',
-      title: `${CHROME.scene.aiPrefix}${title}`,
-      content: <SceneChatBody bridge={chat} placeholder={CHROME.scene.placeholder} />,
-    })
+/**
+ * Per-domain stage spec: the domain's data cards plus its AI panel copy.
+ * Domains not listed fall back to the generic duty/handoff stage. Extend this
+ * map to give any domain its own bespoke cards.
+ */
+interface DomainStageSpec {
+  readonly cards: readonly StagePanel[]
+  readonly aiTitle: string
+  readonly aiPlaceholder: string
+}
+
+/**
+ * Resolve a domain's stage from its live context. The three functional domains
+ * (command / planning / memory) render their own cards; every other domain uses
+ * the generic duty/handoff cards built from the scene snapshot.
+ */
+function stageSpec(
+  domain: string,
+  mem: SharedMemory,
+  scene: SceneView | undefined,
+  t: (key: WorkbenchKey) => string,
+  confirmTask: (domain: string, id: string) => Promise<boolean>,
+): DomainStageSpec {
+  switch (domain) {
+    case 'command':
+      return { cards: commandCards(mem), aiTitle: CHROME.cmd.ai, aiPlaceholder: CHROME.cmd.placeholder }
+    case 'planning':
+      return { cards: planningCards(), aiTitle: CHROME.plan.ai, aiPlaceholder: CHROME.plan.placeholder }
+    case 'memory':
+      return { cards: memoryCards(), aiTitle: CHROME.mem.ai, aiPlaceholder: CHROME.mem.placeholder }
+    default: {
+      const title = scene?.title ?? domain
+      return {
+        cards: scenePanels(scene, domain, t, confirmTask),
+        aiTitle: `${CHROME.scene.aiPrefix}${title}`,
+        aiPlaceholder: CHROME.scene.placeholder,
+      }
+    }
   }
-  return <PanelStage view="scene" panels={panels} />
+}
+
+/** PanelStage layout id for a domain (must match a DEFAULT_TREES key). */
+function stageLayout(domain: string): string {
+  return domain === 'command' || domain === 'planning' || domain === 'memory' ? domain : 'scene'
 }
 
 /**
@@ -244,7 +270,11 @@ export function WorkbenchEntry({
   const stage = (): ReactNode => {
     if (state.domain !== '') {
       const scene = mem.scenes.find(item => item.domain === state.domain)
-      return <DomainStage scene={scene} domain={state.domain} chat={sceneChat(state.domain)} t={t} confirmTask={confirmTask} />
+      const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
+      const chat = sceneChat(state.domain)
+      const panels: StagePanel[] = [...spec.cards]
+      if (chat !== undefined) panels.push(chatPanel(spec.aiTitle, chat, spec.aiPlaceholder))
+      return <PanelStage view={stageLayout(state.domain)} panels={panels} />
     }
     return null
   }
@@ -254,11 +284,11 @@ export function WorkbenchEntry({
   if (!sceneActive) return children
   if (!hero) {
     const scene = mem.scenes.find(item => item.domain === state.domain)
-    const cards = scenePanels(scene, state.domain, t, confirmTask)
+    const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
     return (
       <div className={css.sessionSplit}>
         <aside className={css.sessionCards}>
-          {cards.map(panel => (
+          {spec.cards.map(panel => (
             <section key={panel.id} className={css.sessionCard}>
               <div className={css.sessionCardHead}>{panel.title}</div>
               <div className={css.sessionCardBody}>{panel.content}</div>

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-workbench` 提供 Web 客户端顶部场景条与空白首页场景舞台。每个场景记忆域——包括 `command`、`planning`、`memory`——都是 Host `memory.scenes()` 的域，没有写死的内置视图。场景条读取 `memory/scenes`，舞台渲染所选域的职责/收件箱卡片、交接卡与它自己的 AI 对话。在打开的会话里，场景条保持可见，职责/交接卡留在会话正文旁边。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
+`dsh-client-ui-workbench` 提供 Web 客户端顶部场景条与空白首页场景舞台。每个场景记忆域——包括 `command`、`planning`、`memory`——都是 Host `memory.scenes()` 的域，没有写死的内置视图。场景条读取 `memory/scenes`，舞台按域分派：`command`、`planning`、`memory` 渲染各自的功能卡片，其它域渲染通用的职责/交接卡片——每个域都有自己的 AI 对话。在打开的会话里，场景条保持可见，所选域的数据卡片留在会话正文旁边。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
 
 ## 目录
 
@@ -32,10 +32,13 @@ kind: "package-reference"
 | 区域 | 数据源 |
 |---|---|
 | 场景条 | `memory/scenes()`——每个记忆域一个按钮（鲸鱼主页 + 全部域） |
-| 场景舞台 | 所选域的职责/收件箱卡片、交接卡与它的 AI 对话 |
-| 场景 AI 对话 | 该域绑定的会话，经 `ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
+| `command` 舞台 | 派单板、通知板、收件箱、仅机主可确认的待确认规则，取自 `memory/commandBoard()` + `memory/notices()` |
+| `planning` 舞台 | 按批次的待实现清单、验收门禁、清单指针，取自 proposed note 快照 |
+| `memory` 舞台 | 可点击的记忆库浏览器，浏览真实保存的记忆投影 |
+| 其它域 | 该域的职责/收件箱卡片、交接卡与它的 AI 对话 |
+| 场景 AI 对话 | 每个域绑定的会话，经统一的 `sceneChat(domain)` 桥接、`ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
 
-`command`、`planning`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
+`command`、`planning`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图，但舞台按域分派，各自渲染自己的功能卡片；其它域走通用的职责/交接舞台。在 `WorkbenchEntry.tsx` 的舞台注册表里给某个域加一项，即可为它配专属卡片。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
 
 ### 组合
 
@@ -72,8 +75,9 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/client/mount.ts`](src/client/mount.ts) | slot 注册、Host RPC 读取、会话绑定、快照存储 |
-| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | 顶部场景条、空白首页场景舞台、会话内职责/交接卡 |
-| [`src/client/SceneViews.tsx`](src/client/SceneViews.tsx) | 平铺面板舞台、内嵌对话、场景 AI 输入框 |
+| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | 顶部场景条、按域舞台分派、会话内数据卡片 |
+| [`src/client/SceneViews.tsx`](src/client/SceneViews.tsx) | 平铺面板舞台、各域卡片构建器、内嵌对话、场景 AI 输入框 |
+| [`src/client/sceneData.ts`](src/client/sceneData.ts) | 各域专属卡片背后的只读快照 |
 | [`src/client/activeScene.ts`](src/client/activeScene.ts) | 当前域持久化与旧视图迁移 |
 | [`src/client/locales.ts`](src/client/locales.ts) | 八语言字典 |
 

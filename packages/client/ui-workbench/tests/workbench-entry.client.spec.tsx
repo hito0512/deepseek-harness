@@ -5,9 +5,10 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { SceneStrip, WorkbenchEntry, type SceneStripProps, type WorkbenchEntryProps } from '../src/client/WorkbenchEntry.tsx'
-import type { ActiveScene, SharedMemory } from '../src/client/mount.ts'
+import type { ActiveScene, CommandChatState, SceneChatBridge, SharedMemory } from '../src/client/mount.ts'
 
 /** One memory domain the stage can open. */
 function scene(domain: string): SceneView {
@@ -40,7 +41,7 @@ const translate = ((key: string) => key) as SceneStripProps['t']
 
 function face(hero: boolean) {
   const shared = createSnapshotStore<SharedMemory>({
-    scenes: [scene('枢密院')], notices: '', error: '',
+    scenes: [scene('枢密院')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '',
   })
   const active = createSnapshotStore<ActiveScene>({ domain: '枢密院' })
   const heroFlag = createSnapshotStore(hero)
@@ -48,7 +49,11 @@ function face(hero: boolean) {
     shared,
     active,
     heroFlag,
-    sceneChat: () => undefined,
+    sceneChat: () => ({
+      chat: createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' }),
+      reference: createSnapshotStore<SessionReference | undefined>(undefined),
+      send: async () => true,
+    } satisfies SceneChatBridge),
     onHome: () => {},
     onOpenScene: () => {},
     confirmTask: async () => false,
@@ -113,5 +118,91 @@ describe('workbench scene stage', () => {
     const props = face(true)
     const { container } = render(<SceneStrip {...props} t={translate} />)
     expect(container.querySelector('nav')?.getAttribute('data-workbench-active')).toBe('true')
+  })
+})
+
+
+/** A face whose board carries one row in each command panel, plus sample notices. */
+function commandFace(hero: boolean) {
+  const base = face(hero)
+  base.shared.set({
+    scenes: [scene('command')],
+    notices: '- 2026-12-16T14:08:23.455Z（来自 枢密院）：派单演示，等回执。',
+    board: {
+      dispatches: [{ hash: 'd1', from: 'command', to: '枢密院', text: '盯一下收盘', state: 'dispatched', at: '' }],
+      inbox: [{ hash: 'i1', from: '行情盯盘', to: 'command', text: '收到', state: 'acknowledged', at: '' }],
+      pending: [{ id: 'r1', text: '允许自动派单', why: '规则', source: '', from: '枢密院', at: '' }],
+    },
+    error: '',
+  })
+  base.active.set({ domain: 'command' })
+  return base
+}
+
+/** Render a stage for a given domain face at the given hero state. */
+function renderStage(props: ReturnType<typeof face>, hero: boolean) {
+  return render(
+    <WorkbenchEntry
+      {...props}
+      hero={hero}
+      t={translate}
+      renderSlot={(() => null) as WorkbenchEntryProps['renderSlot']}
+      SessionProvider={(({ children }: { children?: ReactNode }) => <>{children}</>) as WorkbenchEntryProps['SessionProvider']}
+    >
+      <div data-testid="session-body">session body</div>
+    </WorkbenchEntry>,
+  )
+}
+
+describe('per-domain stage cards', () => {
+  it('shows the command console cards on the home stage', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    renderStage(commandFace(true), true)
+    expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
+    expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
+    expect(screen.getByText('收件箱')).toBeTruthy()
+    expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
+    expect(screen.getByText('AI · 命令台')).toBeTruthy()
+    expect(screen.getByText('盯一下收盘')).toBeTruthy()
+    expect(screen.getByText('枢密院：派单演示，等回执。')).toBeTruthy()
+  })
+
+  it('keeps the command cards in the Session side column without the AI card', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    renderStage(commandFace(false), false)
+    expect(screen.getByTestId('session-body')).toBeTruthy()
+    expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
+    expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
+    expect(screen.queryByText('AI · 命令台')).toBeNull()
+  })
+
+  it('shows the planning worklist cards on the home stage', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    const props = face(true)
+    props.shared.set({ scenes: [scene('planning')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '' })
+    props.active.set({ domain: 'planning' })
+    renderStage(props, true)
+    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
+    expect(screen.getByText('验收 / 门禁动态')).toBeTruthy()
+    expect(screen.getByText('清单指针')).toBeTruthy()
+    expect(screen.getByText('AI · 规划台')).toBeTruthy()
+    expect(screen.getByText('areas 场景区域表')).toBeTruthy()
+  })
+
+  it('shows the memory library browse card on the home stage', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    const props = face(true)
+    props.shared.set({ scenes: [scene('memory')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '' })
+    props.active.set({ domain: 'memory' })
+    renderStage(props, true)
+    expect(screen.getByText('记忆库 · 全部已保存记忆')).toBeTruthy()
+    expect(screen.getByText('AI · 记忆库')).toBeTruthy()
+    expect(screen.getByText('点一个节点，看它真实保存的内容')).toBeTruthy()
   })
 })

@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
+import type { CommandBoardView, SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
 import {
   parseActiveScene, persistActiveScene, restoreActiveScene,
 } from './activeScene.ts'
@@ -111,6 +111,8 @@ export interface ActiveScene {
 export interface SharedMemory {
   scenes: readonly SceneView[]
   notices: string
+  /** Real shared-layer data for the command domain's panels. */
+  board: CommandBoardView
   error: string
 }
 
@@ -197,8 +199,10 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const active = createSnapshotStore<ActiveScene>({ domain: '' })
     /** Whether the hero seat currently wraps the blank standalone home. */
     const heroFlag = createSnapshotStore(false)
+    /** Empty command board until the Host RPC resolves. */
+    const emptyBoard: CommandBoardView = { dispatches: [], inbox: [], pending: [] }
     /** Remote data the strip and stages read reactively. */
-    const shared = createSnapshotStore<SharedMemory>({ scenes: [], notices: '', error: '' })
+    const shared = createSnapshotStore<SharedMemory>({ scenes: [], notices: '', board: emptyBoard, error: '' })
     /** Restore the persisted scene exactly once, after the first successful scenes load. */
     let restoredActive = false
     const tryRestoreActive = (): void => {
@@ -220,23 +224,29 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       void Promise.all([
         scope.remote.memory.scenes(),
         scope.remote.memory.notices(),
+        scope.remote.memory.commandBoard(),
       ]).then(
-        ([scenes, notices]) => {
+        ([scenes, notices, board]) => {
           if (!scenes.ok) {
-            shared.set({ scenes: [], notices: '', error: scenes.error.message })
+            shared.set({ scenes: [], notices: '', board: emptyBoard, error: scenes.error.message })
             return
           }
           if (!notices.ok) {
-            shared.set({ scenes: scenes.value, notices: '', error: notices.error.message })
+            shared.set({ scenes: scenes.value, notices: '', board: emptyBoard, error: notices.error.message })
             tryRestoreActive()
             return
           }
-          shared.set({ scenes: scenes.value, notices: notices.value.text, error: '' })
+          if (!board.ok) {
+            shared.set({ scenes: scenes.value, notices: notices.value.text, board: emptyBoard, error: board.error.message })
+            tryRestoreActive()
+            return
+          }
+          shared.set({ scenes: scenes.value, notices: notices.value.text, board: board.value, error: '' })
           tryRestoreActive()
         },
         (error: unknown) => {
           const message = error instanceof Error ? error.message : String(error)
-          shared.set({ scenes: [], notices: '', error: message })
+          shared.set({ scenes: [], notices: '', board: emptyBoard, error: message })
         },
       )
     }
