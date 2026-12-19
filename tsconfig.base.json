@@ -665,6 +665,8 @@
       "@deepseek-ai/dsh-ptc-runtime": ["./packages/ptc-runtime/ptc-runtime/src"],
       "@deepseek-ai/dsh-ptc-runtime-node": ["./packages/ptc-runtime/ptc-runtime-node/src"],
       "@deepseek-ai/dsh-pwsh-sandbox": ["./packages/shell/pwsh-sandbox/src"],
+      "@deepseek-ai/dsh-qwen-core": ["./packages/qwen/qwen-core/src"],
+      "@deepseek-ai/dsh-qwen-tools": ["./packages/qwen/qwen-tools/src"],
       "@deepseek-ai/dsh-read-aloud": ["./packages/experimental/read-aloud/src"],
       "@deepseek-ai/dsh-read-aloud-bundle": ["./packages/experimental/read-aloud-bundle/src"],
       "@deepseek-ai/dsh-remote-config": ["./packages/boot/remote-config/src"],

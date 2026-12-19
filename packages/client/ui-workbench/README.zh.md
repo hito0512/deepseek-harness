@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-workbench` 提供 Web 客户端顶部场景条与空白首页场景舞台。每个场景记忆域——包括 `command`、`planning`、`memory`——都是 Host `memory.scenes()` 的域，没有写死的内置视图。场景条读取 `memory/scenes`，舞台按域分派：`command`、`planning`、`memory` 渲染各自的功能卡片，其它域渲染通用的职责/交接卡片——每个域都有自己的 AI 对话。在打开的会话里，场景条保持可见，所选域的数据卡片留在会话正文旁边。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
+`dsh-client-ui-workbench` 提供 Web 客户端顶部场景条与空白首页场景舞台。每个场景记忆域——包括 `command`（总览）、`项目`、`memory`——都是 Host `memory.scenes()` 的域，没有写死的内置视图。场景条读取 `memory/scenes`，舞台按域分派：`command`（总览）、`项目`、`memory` 渲染各自的功能卡片，其它域渲染通用的职责/交接卡片——每个域都有自己的 AI 对话。在打开的会话里，场景条保持可见，所选域的数据卡片留在会话正文旁边。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
 
 ## 目录
 
@@ -32,13 +32,13 @@ kind: "package-reference"
 | 区域 | 数据源 |
 |---|---|
 | 场景条 | `memory/scenes()`——每个记忆域一个按钮（鲸鱼主页 + 全部域） |
-| `command` 舞台 | 派单板、通知板、收件箱、仅机主可确认的待确认规则，取自 `memory/commandBoard()` + `memory/notices()` |
-| `planning` 舞台 | 按批次的待实现清单、验收门禁、清单指针，取自 proposed note 快照 |
+| `command` 舞台（总览） | 派单板、通知板、收件箱、仅机主可确认的待确认规则，取自 `memory/commandBoard()` + `memory/notices()`；并按批次的待实现清单、验收门禁、清单指针，取自 proposed note 快照 |
+| `项目` 舞台 | 项目清单与项目详情卡片，取自该域 `projects/项目清单.md` 七列表格（`memory/scenes()` → `projects`） |
 | `memory` 舞台 | 可点击的记忆库浏览器，浏览真实保存的记忆投影 |
 | 其它域 | 该域的职责/收件箱卡片、交接卡与它的 AI 对话 |
 | 场景 AI 对话 | 每个域绑定的会话，经统一的 `sceneChat(domain)` 桥接、`ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
 
-`command`、`planning`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图，但舞台按域分派，各自渲染自己的功能卡片；其它域走通用的职责/交接舞台。在 `WorkbenchEntry.tsx` 的舞台注册表里给某个域加一项，即可为它配专属卡片。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
+`command`（总览）、`项目`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图，但舞台按域分派，各自渲染自己的功能卡片；其它域走通用的职责/交接舞台。在 `WorkbenchEntry.tsx` 的舞台注册表里给某个域加一项，即可为它配专属卡片。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
 
 ### 组合
 

@@ -8,7 +8,7 @@ import {
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import type { DispatchView } from '@deepseek-ai/dsh-memory-remote'
+import type { DispatchView, SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { sceneImageMediaType, type SceneChatBridge, type SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import {
@@ -43,12 +43,14 @@ const clampNum = (value: number, low: number, high: number): number =>
 
 /** Default tiling per view, mirroring the prototype's grid layout. */
 const DEFAULT_TREES: Record<string, TileNode> = {
-  command: tileSplit('h', 0.47,
-    tileSplit('v', 0.53, tileLeaf('board'), tileSplit('v', 0.48, tileLeaf('inbox'), tileLeaf('pending'))),
-    tileSplit('v', 0.53, tileLeaf('notice'), tileLeaf('chat'))),
-  planning: tileSplit('h', 0.47,
-    tileSplit('v', 0.53, tileLeaf('list'), tileLeaf('pointers')),
-    tileSplit('v', 0.53, tileLeaf('gates'), tileLeaf('chat'))),
+  command: tileSplit('h', 0.32,
+    tileSplit('v', 0.5, tileLeaf('board'), tileLeaf('notice')),
+    tileSplit('h', 0.5,
+      tileSplit('v', 0.34, tileLeaf('inbox'), tileSplit('v', 0.5, tileLeaf('pending'), tileLeaf('list'))),
+      tileSplit('v', 0.34, tileLeaf('gates'), tileSplit('v', 0.5, tileLeaf('pointers'), tileLeaf('chat'))))),
+  project: tileSplit('h', 0.47,
+    tileSplit('v', 0.5, tileLeaf('projects'), tileLeaf('projectDetail')),
+    tileLeaf('chat')),
   memory: tileSplit('h', 0.62, tileLeaf('library'), tileLeaf('chat')),
   scene: tileSplit('h', 0.47, tileSplit('v', 0.50, tileLeaf('identity'), tileLeaf('handoff')), tileLeaf('chat')),
 }
@@ -730,6 +732,50 @@ export function planningCards(): StagePanel[] {
           <div className={css.pd}>{pointer.note}</div>
         </div>
       )),
+    },
+  ]
+}
+
+/** Build the project domain's data cards from the scene snapshot's project table. */
+export function projectCards(scene: SceneView | undefined): StagePanel[] {
+  const p = CHROME.project
+  const projects = scene?.projects ?? []
+  return [
+    {
+      id: 'projects',
+      title: p.list,
+      sub: `${projects.length}`,
+      content: projects.length === 0
+        ? <div className={css.empty}>{p.listEmpty}</div>
+        : projects.map((project, index) => (
+          <div key={`${project.name}-${index}`} className={css.card}>
+            <span className={css.info}>
+              <span className={css.ct}>{`${project.status} ${project.name}`}</span>
+              <span className={css.cs}>
+                {`${p.deadline} ${project.deadline === '' ? p.deadlineUnset : project.deadline} · ${p.done} ${project.done}`}
+              </span>
+            </span>
+          </div>
+        )),
+    },
+    {
+      id: 'projectDetail',
+      title: p.detail,
+      sub: `${projects.length}`,
+      content: projects.length === 0
+        ? <div className={css.empty}>{p.detailEmpty}</div>
+        : projects.map((project, index) => (
+          <div key={`${project.name}-${index}`} className={css.ptr}>
+            <div className={css.pp}>{`${p.name}：${project.name}`}</div>
+            <div className={css.pd}>{`${p.path}：${project.path}`}</div>
+            <div className={css.pd}>{`${p.description}：${project.description}`}</div>
+            <div className={css.pd}>{`${p.done}：${project.done}`}</div>
+            <div className={css.pd}>{`${p.next}：${project.next}`}</div>
+            <div className={css.pd}>
+              {`${p.deadline}：${project.deadline === '' ? p.deadlineUnset : project.deadline}`}
+            </div>
+          </div>
+        )),
     },
   ]
 }

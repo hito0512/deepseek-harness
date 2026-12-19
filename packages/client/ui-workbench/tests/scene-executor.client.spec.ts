@@ -20,6 +20,7 @@ function scene(domain: string, sessionId: string): SceneView {
     handoff: null,
     tasks: [],
     inbox: [],
+    projects: [],
   }
 }
 

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-workbench` contributes a Web client header scene strip and a blank-home scene stage. Every scene-memory domain — including `command`, `planning`, and `memory` — is a Host `memory.scenes()` domain; there are no hard-coded built-in views. The strip reads the `memory/scenes` Host RPC, and the stage dispatches by domain: `command`, `planning`, and `memory` render their own functional cards, while every other domain renders the generic duty/handoff cards — each with its own AI conversation. Inside an open Session the strip stays visible and the selected domain's data cards remain beside the Session body. The workbench writes no memory data itself and is intended for Web profiles that mount `dsh-memory-remote`.
+`dsh-client-ui-workbench` contributes a Web client header scene strip and a blank-home scene stage. Every scene-memory domain — including `command` (总览), `项目`, and `memory` — is a Host `memory.scenes()` domain; there are no hard-coded built-in views. The strip reads the `memory/scenes` Host RPC, and the stage dispatches by domain: `command` (总览), `项目`, and `memory` render their own functional cards, while every other domain renders the generic duty/handoff cards — each with its own AI conversation. Inside an open Session the strip stays visible and the selected domain's data cards remain beside the Session body. The workbench writes no memory data itself and is intended for Web profiles that mount `dsh-memory-remote`.
 
 ## Table of Contents
 
@@ -32,13 +32,13 @@ Compose the client plugin into a Web profile that also mounts the Host service. 
 | Area | Data source |
 |---|---|
 | Scene strip | `memory/scenes()` — one button per memory domain (whale home plus every domain) |
-| `command` stage | Dispatch board, notice board, inbox, and owner-only pending rules from `memory/commandBoard()` + `memory/notices()` |
-| `planning` stage | Batched worklist, acceptance gates, and note pointers from the proposed-note snapshot |
+| `command` stage (总览) | Dispatch board, notice board, inbox, and owner-only pending rules from `memory/commandBoard()` + `memory/notices()`, plus the batched worklist, acceptance gates, and note pointers from the proposed-note snapshot |
+| `项目` stage | Project list and project detail cards from the scene's `projects/项目清单.md` seven-column table (`memory/scenes()` → `projects`) |
 | `memory` stage | Clickable memory-library browser over the real saved-memory projection |
 | Other domains | The domain's duty/inbox cards, handoff card, and its AI conversation |
 | Scene AI conversation | Every domain's bound session via `ctx.sessions` (`create` / `retain` / `prompt`), shared through one `sceneChat(domain)` bridge; the session is created only when the user sends a message; the composer accepts pasted or picked PNG / JPEG / WebP / GIF images and sends them as prompt image parts |
 
-`command`, `planning`, and `memory` are ordinary memory domains on the strip, not hard-coded views, but the stage dispatches by domain so each renders its own functional cards; any other domain gets the generic duty/handoff stage. Add a domain to the stage registry in `WorkbenchEntry.tsx` to give it bespoke cards. Each scene AI panel renders the shared Conversation content (`conversation.content`) for its own retained Session, so Markdown, tool calls, reasoning, and streaming match the main conversation.
+`command` (总览), `项目`, and `memory` are ordinary memory domains on the strip, not hard-coded views, but the stage dispatches by domain so each renders its own functional cards; any other domain gets the generic duty/handoff stage. Add a domain to the stage registry in `WorkbenchEntry.tsx` to give it bespoke cards. Each scene AI panel renders the shared Conversation content (`conversation.content`) for its own retained Session, so Markdown, tool calls, reasoning, and streaming match the main conversation.
 
 ### Compose it
 

@@ -45,6 +45,24 @@ export interface SceneTaskView {
   readonly next: string
 }
 
+/** One row of a scene's `projects/项目清单.md` Markdown project table. */
+export interface SceneProjectView {
+  /** Project name. */
+  readonly name: string
+  /** Current project status. */
+  readonly status: string
+  /** Deadline text; empty when no deadline was recorded. */
+  readonly deadline: string
+  /** Completed-work summary. */
+  readonly done: string
+  /** Next step text. */
+  readonly next: string
+  /** Project path on disk. */
+  readonly path: string
+  /** Short project description. */
+  readonly description: string
+}
+
 /** One scene as shown on the workbench: a memory domain plus its binding state. */
 export interface SceneView {
   /** Stable domain id, also the scene's identity on the memory store. */
@@ -67,6 +85,8 @@ export interface SceneView {
   readonly handoff: SceneHandoffView | null
   /** Rows parsed from `projects/任务清单.md`; empty when absent or blank. */
   readonly tasks: readonly SceneTaskView[]
+  /** Rows parsed from `projects/项目清单.md`; empty when absent or blank. */
+  readonly projects: readonly SceneProjectView[]
   /** Unclosed dispatch orders addressed to this domain, newest first as stored. */
   readonly inbox: readonly DispatchView[]
 }

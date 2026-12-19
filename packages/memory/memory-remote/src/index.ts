@@ -19,6 +19,7 @@ import type {
   SceneExecutor,
   SceneExecutorView,
   SceneHandoffView,
+  SceneProjectView,
   SceneTaskView,
   SceneView,
   TaskConfirmationView,
@@ -69,11 +70,13 @@ export class MemoryRemoteService extends TypertRemoteService {
       const identity = await this.ctx.sceneMemory.readIdentity(domain).catch(() => undefined)
       const handoffRaw = await this.ctx.sceneMemory.readHandoff(domain).catch(() => undefined)
       const taskMd = await this.ctx.sceneMemory.readProject(domain, '任务清单.md').catch(() => undefined)
+      const projectMd = await this.ctx.sceneMemory.readProject(domain, '项目清单.md').catch(() => undefined)
       const ledger = await this.ctx.sceneMemory.inboxFor(domain).catch(() => [])
       const inbox = ledger
         .filter(record => record.to === domain && record.state !== 'closed')
         .map(dispatchView)
       const tasks = parseTaskTable(taskMd)
+      const projects = parseProjectTable(projectMd)
       const state: SceneBindState = binding === undefined
         ? 'err'
         : age !== undefined && age > HANDOFF_FRESH_WINDOW_MS ? 'warn' : 'ok'
@@ -93,6 +96,7 @@ export class MemoryRemoteService extends TypertRemoteService {
         boundaries: identity?.boundaries ?? '',
         handoff,
         tasks,
+        projects,
         inbox,
       }
     }))
@@ -262,6 +266,26 @@ function parseTaskTable(markdown: string | undefined): readonly SceneTaskView[] 
     tasks.push({ id, source, demand, status, location, next })
   }
   return tasks
+}
+
+/**
+ * Parse the seven-column project table from a scene's `项目清单.md`.
+ * The header row (`项目`), `---` separators, and rows whose cell count is not
+ * seven are skipped; every other row is split into seven trimmed cells.
+ */
+function parseProjectTable(markdown: string | undefined): readonly SceneProjectView[] {
+  if (markdown === undefined) return []
+  const projects: SceneProjectView[] = []
+  for (const line of markdown.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('|')) continue
+    const cells = trimmed.split('|').slice(1, -1).map(cell => cell.trim())
+    if (cells.length !== 7) continue
+    const [name = '', status = '', deadline = '', done = '', next = '', path = '', description = ''] = cells
+    if (name === '项目' || /^[-: ]+$/.test(name)) continue
+    projects.push({ name, status, deadline, done, next, path, description })
+  }
+  return projects
 }
 
 /** Project one ledger record onto the browser-safe dispatch view. */

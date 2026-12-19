@@ -187,7 +187,7 @@ function base64ImageOf(file: File): Promise<string> {
 /**
  * Register the scene workbench: the header scene strip in the conversation
  * header's leading seat and the scene stage in the hero seat. Every domain —
- * including command, planning, and memory — is a Host `memory.scenes()` domain;
+ * including command, 项目, and memory — is a Host `memory.scenes()` domain;
  * data comes from the Host remote, never from local files.
  * @param ctx - Client Context carrying slots, locale, and remotes.
  */

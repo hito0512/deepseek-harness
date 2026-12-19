@@ -12,7 +12,7 @@ import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
-  chatPanel, commandCards, memoryCards, PanelStage, planningCards,
+  chatPanel, commandCards, memoryCards, PanelStage, planningCards, projectCards,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
@@ -56,7 +56,7 @@ function glyph(scene: SceneView): string {
  * It stays visible inside open Sessions too, but the header-compress marker
  * applies only on the blank home where the scene stage is shown. Only the
  * selected scene button expands to show its full label; the others stay
- * icon-only. Command, planning, and memory are ordinary domains here.
+ * icon-only. Overview, project, and memory are ordinary domains here.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
@@ -208,9 +208,9 @@ interface DomainStageSpec {
 }
 
 /**
- * Resolve a domain's stage from its live context. The three functional domains
- * (command / planning / memory) render their own cards; every other domain uses
- * the generic duty/handoff cards built from the scene snapshot.
+ * Resolve a domain's stage from its live context. Overview (command), project
+ * (项目), and memory render their own cards; every other domain uses the
+ * generic duty/handoff cards built from the scene snapshot.
  */
 function stageSpec(
   domain: string,
@@ -221,9 +221,13 @@ function stageSpec(
 ): DomainStageSpec {
   switch (domain) {
     case 'command':
-      return { cards: commandCards(mem), aiTitle: CHROME.cmd.ai, aiPlaceholder: CHROME.cmd.placeholder }
-    case 'planning':
-      return { cards: planningCards(), aiTitle: CHROME.plan.ai, aiPlaceholder: CHROME.plan.placeholder }
+      return {
+        cards: [...commandCards(mem), ...planningCards()],
+        aiTitle: CHROME.overview.ai,
+        aiPlaceholder: CHROME.overview.placeholder,
+      }
+    case '项目':
+      return { cards: projectCards(scene), aiTitle: CHROME.project.ai, aiPlaceholder: CHROME.project.placeholder }
     case 'memory':
       return { cards: memoryCards(), aiTitle: CHROME.mem.ai, aiPlaceholder: CHROME.mem.placeholder }
     default: {
@@ -239,7 +243,10 @@ function stageSpec(
 
 /** PanelStage layout id for a domain (must match a DEFAULT_TREES key). */
 function stageLayout(domain: string): string {
-  return domain === 'command' || domain === 'planning' || domain === 'memory' ? domain : 'scene'
+  if (domain === 'command') return 'command'
+  if (domain === '项目') return 'project'
+  if (domain === 'memory') return 'memory'
+  return 'scene'
 }
 
 /**

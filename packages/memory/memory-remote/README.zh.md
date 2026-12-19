@@ -31,7 +31,7 @@ kind: "package-reference"
 
 | 方法 | 返回 | 用途 |
 |---|---|---|
-| `scenes()` | `SceneView[]` | 每个域的绑定状态、会话、指纹与 §〇 年龄 |
+| `scenes()` | `SceneView[]` | 每个域的绑定状态、会话、指纹、§〇 年龄，以及解析出的 `tasks` / `projects` 表格 |
 | `notices()` | `{ text }` | 跨场景通知板，最新在前 |
 | `postNotice(text)` | `{ text }` | 以 `命令台` 追加一条通知并返回刷新后的通知板；仅机主可调 |
 | `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | 需要时创建并播种 `command` 域，把命令台会话绑定到它；仅机主可调 |

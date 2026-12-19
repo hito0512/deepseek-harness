@@ -155,6 +155,15 @@ function stub(): StoreStub {
         '| 261219-02 | 命令台 | 异动提醒 | 🔄 进行中 | projects/b.md | 等回执 |',
         '|  |  | 空编号行 | ⏳ 待定 | — | — |',
       ].join('\n')],
+      ['行情盯盘/项目清单.md', [
+        '# 项目清单',
+        '',
+        '| 项目 | 状态 | 截止 | 已完成 | 下一步 | 路径 | 简介 |',
+        '|---|---|---|---|---|---|---|',
+        '| 行情看板 | 进行中 | 2026-12-31 | 接口对接 | 页面联调 | D:\\work\\board | 实时行情面板 |',
+        '| 周报 | 已完成 |  | 全部交付 |  | D:\\work\\weekly | 每周归档 |',
+        '| 缺列项目 | 进行中 | 2026-12-31 |',
+      ].join('\n')],
     ]),
     confirmed: [],
     currentDomain: 'memory',
@@ -243,6 +252,32 @@ describe('memory-remote — Host RPC', () => {
     const dev = scenes.find(s => s.domain === '开发值班')!
     expect(dev.tasks).toEqual([])
     expect(dev.inbox).toEqual([])
+  })
+
+  it('scenes 解析项目清单七列表格（跳表头/分隔行，列数不等于 7 跳过）', async () => {
+    const data = stub()
+    data.projects.set('行情盯盘/项目清单.md', [
+      '| 项目 | 状态 | 截止 | 已完成 | 下一步 | 路径 | 简介 |',
+      '|---|---|---|---|---|---|---|',
+      '| 行情看板 | 进行中 | 2026-12-31 | 接口对接 | 页面联调 | D:\\work\\board | 实时行情面板 |',
+      '| 周报 | 已完成 |  | 全部交付 |  | D:\\work\\weekly | 每周归档 |',
+      '| 缺列项目 | 进行中 | 2026-12-31 |',
+      '没有竖线的说明行',
+    ].join('\n'))
+    const scenes = await new MemoryRemoteService(ctxWith(data)).scenes()
+    const hq = scenes.find(s => s.domain === '行情盯盘')!
+    expect(hq.projects).toEqual([
+      {
+        name: '行情看板', status: '进行中', deadline: '2026-12-31', done: '接口对接',
+        next: '页面联调', path: 'D:\\work\\board', description: '实时行情面板',
+      },
+      {
+        name: '周报', status: '已完成', deadline: '', done: '全部交付',
+        next: '', path: 'D:\\work\\weekly', description: '每周归档',
+      },
+    ])
+    const dev = scenes.find(s => s.domain === '开发值班')!
+    expect(dev.projects).toEqual([])
   })
 
   it('scenes 在项目文件/台账读取抛错时按空处理，不影响其他域', async () => {

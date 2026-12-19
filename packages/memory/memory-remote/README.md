@@ -31,7 +31,7 @@ Mount the Host service after scene-memory; the browser side calls it through `ct
 
 | Method | Result | Purpose |
 |---|---|---|
-| `scenes()` | `SceneView[]` | Every domain with its binding state, session, fingerprint, and §〇 age |
+| `scenes()` | `SceneView[]` | Every domain with its binding state, session, fingerprint, §〇 age, and parsed `tasks` / `projects` tables |
 | `notices()` | `{ text }` | The cross-scene notice board, newest first |
 | `postNotice(text)` | `{ text }` | Append one notice as `命令台` and return the refreshed board; owner only |
 | `bindCommand(sessionId)` | `{ domain, fingerprint, stale }` | Create/seed the `command` domain if needed and bind the command console session to it; owner only |

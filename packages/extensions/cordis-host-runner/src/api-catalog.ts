@@ -12731,12 +12731,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SceneHandoffView {\n    readonly lastHandover: string;\n    readonly next: readonly string[];\n    readonly blockers: readonly string[];\n}',
   },
   {
+    name: 'SceneProjectView',
+    declaration: 'export interface SceneProjectView {\n    readonly name: string;\n    readonly status: string;\n    readonly deadline: string;\n    readonly done: string;\n    readonly next: string;\n    readonly path: string;\n    readonly description: string;\n}',
+  },
+  {
     name: 'SceneTaskView',
     declaration: 'export interface SceneTaskView {\n    readonly id: string;\n    readonly source: string;\n    readonly demand: string;\n    readonly status: string;\n    readonly location: string;\n    readonly next: string;\n}',
   },
   {
     name: 'SceneView',
-    declaration: 'export interface SceneView {\n    readonly domain: string;\n    readonly title: string;\n    readonly state: SceneBindState;\n    readonly sessionId: string;\n    readonly fingerprint: string;\n    readonly handoffAgeMs: number | null;\n    readonly duties: readonly string[];\n    readonly boundaries: string;\n    readonly handoff: SceneHandoffView | null;\n    readonly tasks: readonly SceneTaskView[];\n    readonly inbox: readonly DispatchView[];\n}',
+    declaration: 'export interface SceneView {\n    readonly domain: string;\n    readonly title: string;\n    readonly state: SceneBindState;\n    readonly sessionId: string;\n    readonly fingerprint: string;\n    readonly handoffAgeMs: number | null;\n    readonly duties: readonly string[];\n    readonly boundaries: string;\n    readonly handoff: SceneHandoffView | null;\n    readonly tasks: readonly SceneTaskView[];\n    readonly projects: readonly SceneProjectView[];\n    readonly inbox: readonly DispatchView[];\n}',
   },
   {
     name: 'ScheduleCatalogEntry',

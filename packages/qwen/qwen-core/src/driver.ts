@@ -6,19 +6,26 @@
  */
 
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { QwenError } from './errors.ts'
 import type { Driver, ModelView } from './types.ts'
 
-/** Locate the bundled driver script relative to this compiled module. */
+/** Locate the bundled driver script by walking up from this module (source or bundled lib). */
 function scriptPath(): string {
-  // Source: src/driver.ts -> ../scripts/qwen_driver.py. Built: lib/driver.js similarly.
   const here = fileURLToPath(import.meta.url)
-  const base = here.replace(/[\\/]lib[\\/]driver\.js$/, '').replace(/[\\/]src[\\/]driver\.ts$/, '')
-  return join(base, 'scripts', 'qwen_driver.py')
+  let dir = dirname(here)
+  for (let i = 0; i < 5; i += 1) {
+    const candidate = join(dir, 'scripts', 'qwen_driver.py')
+    if (existsSync(candidate)) return candidate
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  return join(dirname(dirname(here)), 'scripts', 'qwen_driver.py')
 }
 
 /** Python executable: config override, then PATH. */
