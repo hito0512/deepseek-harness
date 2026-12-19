@@ -3,7 +3,7 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { PeerId, Principal, RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol'
-import type { BindingRow } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
+import type { BindingRow, Handoff, Identity } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import { MemoryRemoteService } from '../src/index.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
@@ -20,6 +20,9 @@ interface StoreStub {
   bindings: Map<string, BindingRow>
   titles: Map<string, string | undefined>
   ages: Map<string, number | undefined>
+  identities: Map<string, Identity | undefined>
+  handoffs: Map<string, Handoff | undefined>
+  projects: Map<string, string | undefined>
   notices: string | undefined
   posted: { fromDomain: string; text: string }[]
   postError?: Error
@@ -48,6 +51,13 @@ function ctxWith(stub: StoreStub): Context {
         domain, title: stub.titles.get(domain), sessionId: undefined, cardPath: undefined, duties: 0,
       })),
       handoffAge: async (domain: string) => stub.ages.get(domain),
+      readIdentity: async (domain: string) => stub.identities.get(domain),
+      readHandoff: async (domain: string) => {
+        const handoff = stub.handoffs.get(domain)
+        if (handoff === undefined) throw new Error('DOMAIN_MISSING')
+        return handoff
+      },
+      readProject: async (domain: string, name: string) => stub.projects.get(`${domain}/${name}`),
       readNotices: async () => stub.notices,
       postNotice: async (fromDomain: string, text: string) => {
         if (stub.postError !== undefined) throw stub.postError
@@ -80,6 +90,34 @@ function stub(): StoreStub {
     ages: new Map([
       ['行情盯盘', 12 * 60 * 1000],
       ['写作工坊', 3 * 60 * 60 * 1000],
+    ]),
+    identities: new Map([
+      ['行情盯盘', {
+        id: '行情盯盘', title: '行情盯盘职责卡',
+        duties: ['盯盘上证与深证收盘', '异常波动时推送提醒'],
+        boundaries: '只管行情盯盘，跨场景走共享层。',
+        fingerprint: 'f1270644a2b5',
+      } satisfies Identity],
+    ]),
+    handoffs: new Map([
+      ['行情盯盘', {
+        lastHandover: '上次交接：盯盘口径已确认',
+        projects: [],
+        changes: [],
+        next: [{ text: '盘后归档昨日行情' }, { text: '复核异动提醒' }],
+        blockers: [{ text: '数据源待接入' }],
+      } satisfies Handoff],
+    ]),
+    projects: new Map([
+      ['行情盯盘/任务清单.md', [
+        '# 盯盘任务清单',
+        '',
+        '| 编号 | 来源 | 需求 | 状态 | 落点 | 下一步 |',
+        '|---|---|---|---|---|---|',
+        '| 261219-01 | 机主 | 盯上证收盘 | ✅ 完成 | projects/a.md | 已验收 |',
+        '| 261219-02 | 命令台 | 异动提醒 | 🔄 进行中 | projects/b.md | 等回执 |',
+        '|  |  | 空编号行 | ⏳ 待定 | — | — |',
+      ].join('\n')],
     ]),
     notices: undefined,
     posted: [],
@@ -127,6 +165,67 @@ describe('memory-remote — Host RPC', () => {
     expect(dev.title).toBe('开发值班')
     expect(dev.sessionId).toBe('')
     expect(dev.handoffAgeMs).toBeNull()
+  })
+
+  it('scenes 带出真实职责卡与交接内容，缺失时给出空值兜底', async () => {
+    const service = new MemoryRemoteService(ctxWith(stub()))
+    const scenes = await service.scenes()
+    const hq = scenes.find(s => s.domain === '行情盯盘')!
+    expect(hq.duties).toEqual(['盯盘上证与深证收盘', '异常波动时推送提醒'])
+    expect(hq.boundaries).toBe('只管行情盯盘，跨场景走共享层。')
+    expect(hq.handoff).toEqual({
+      lastHandover: '上次交接：盯盘口径已确认',
+      next: ['盘后归档昨日行情', '复核异动提醒'],
+      blockers: ['数据源待接入'],
+    })
+    const dev = scenes.find(s => s.domain === '开发值班')!
+    expect(dev.duties).toEqual([])
+    expect(dev.boundaries).toBe('')
+    expect(dev.handoff).toBeNull()
+  })
+
+  it('scenes 解析任务清单表格（跳表头/分隔/空行），收件只含未关闭的派单', async () => {
+    const data = stub()
+    data.ledger = [
+      { hash: 'in-1', from: 'command', to: '行情盯盘', text: '派单正文首行\n第二行', state: 'dispatched', at: '2026-12-18T00:00:00.000Z' },
+      { hash: 'in-2', from: '写作工坊', to: '行情盯盘', text: '已回执的单', state: 'acknowledged', at: '2026-12-18T00:01:00.000Z' },
+      { hash: 'in-3', from: 'command', to: '行情盯盘', text: '已关闭的单', state: 'closed', at: '2026-12-18T00:02:00.000Z' },
+      { hash: 'in-4', from: '行情盯盘', to: 'command', text: '我发出的单', state: 'dispatched', at: '2026-12-18T00:03:00.000Z' },
+    ]
+    const scenes = await new MemoryRemoteService(ctxWith(data)).scenes()
+    const hq = scenes.find(s => s.domain === '行情盯盘')!
+    expect(hq.tasks).toEqual([
+      { id: '261219-01', source: '机主', demand: '盯上证收盘', status: '✅ 完成', location: 'projects/a.md', next: '已验收' },
+      { id: '261219-02', source: '命令台', demand: '异动提醒', status: '🔄 进行中', location: 'projects/b.md', next: '等回执' },
+    ])
+    expect(hq.inbox.map(row => row.hash)).toEqual(['in-1', 'in-2'])
+    const dev = scenes.find(s => s.domain === '开发值班')!
+    expect(dev.tasks).toEqual([])
+    expect(dev.inbox).toEqual([])
+  })
+
+  it('scenes 在项目文件/台账读取抛错时按空处理，不影响其他域', async () => {
+    const data = stub()
+    data.projects = new Map()
+    const service = new MemoryRemoteService(ctxWith(data))
+    // readProject 缺失返回 undefined（不抛错）；ledger 为空
+    const hq = (await service.scenes()).find(s => s.domain === '行情盯盘')!
+    expect(hq.tasks).toEqual([])
+    expect(hq.inbox).toEqual([])
+  })
+
+  it('scenes 在身份卡/交接读取抛错时按缺失处理，不影响其他域', async () => {
+    const data = stub()
+    data.identities = new Map([['行情盯盘', {
+      id: '行情盯盘', title: '行情盯盘职责卡', duties: [], boundaries: '', fingerprint: 'x',
+    } satisfies Identity]])
+    data.handoffs = new Map()
+    const service = new MemoryRemoteService(ctxWith(data))
+    const scenes = await service.scenes()
+    const hq = scenes.find(s => s.domain === '行情盯盘')!
+    expect(hq.duties).toEqual([])
+    expect(hq.handoff).toBeNull()
+    expect(scenes).toHaveLength(3)
   })
 
   it('未认领场景即使有 §〇 年龄也为 err', async () => {

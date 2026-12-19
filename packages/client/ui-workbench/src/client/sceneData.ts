@@ -56,9 +56,7 @@ export const CHROME = {
   scene: {
     aiPrefix: 'AI · ',
     identityHead: '职责卡',
-    identitySub: '绑定状态 · memory RPC',
     handoffHead: '交接',
-    handoffSub: '§〇 新鲜度',
     handoffNotes: [
       '身份卡与 §〇 交接由场景记忆域维护',
       '这里通过 memory RPC 读取绑定状态（state / fingerprint / §〇 年龄）',

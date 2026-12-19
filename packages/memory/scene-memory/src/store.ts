@@ -960,6 +960,24 @@ export class SceneMemoryStore extends Service {
     return JSON.parse(raw) as Identity
   }
 
+  /**
+   * Read one file from a domain's projects directory by bare file name.
+   * `name` is a file name only — path separators and `..` are rejected — so a
+   * caller cannot reach outside `<domain>/projects/`. Missing files read as
+   * `undefined` instead of throwing.
+   * @param domain - Domain id owning the projects directory.
+   * @param name - Bare file name, e.g. `任务清单.md`.
+   * @returns the UTF-8 file contents, or undefined when absent.
+   * @throws {SceneMemoryError} `IO_ERROR` when the name is not a bare file name.
+   */
+  async readProject(domain: string, name: string): Promise<string | undefined> {
+    if (name === '' || name === '.' || name === '..' || name.includes('..')
+      || name.includes('/') || name.includes('\\')) {
+      throw new SceneMemoryError('IO_ERROR', `invalid project file name: ${name}`)
+    }
+    return await readIfPresent(join(this.domainRoot(domain), FILES.projects, name))
+  }
+
   /** Overwrite the file index with the supplied entries. */
   async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void> {
     const lines = ['# 文件索引', '']

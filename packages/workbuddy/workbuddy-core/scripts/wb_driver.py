@@ -25,6 +25,14 @@ import sys
 import time
 from ctypes import wintypes
 
+# The Node driver decodes stdout as UTF-8; Windows otherwise uses the console
+# code page (GBK on this machine) and garbles non-ASCII text.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except (AttributeError, OSError):
+    pass
+
 # ---- Win32 bindings -------------------------------------------------------
 
 u32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -50,14 +58,27 @@ u32.SetCursorPos.argtypes = [ctypes.c_int, ctypes.c_int]
 u32.mouse_event.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t]
 u32.keybd_event.argtypes = [ctypes.c_ubyte, ctypes.c_ubyte, wintypes.DWORD, ctypes.c_size_t]
 u32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+u32.GetWindowThreadProcessId.restype = wintypes.DWORD
+u32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+u32.BringWindowToTop.argtypes = [wintypes.HWND]
+u32.SwitchToThisWindow.argtypes = [wintypes.HWND, wintypes.BOOL]
+u32.SetWindowPos.argtypes = [
+    wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT
+]
+u32.GetForegroundWindow.restype = wintypes.HWND
 
 k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
 k32.OpenProcess.restype = wintypes.HANDLE
 k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
 k32.CloseHandle.argtypes = [wintypes.HANDLE]
+k32.GetCurrentThreadId.restype = wintypes.DWORD
 
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 SW_RESTORE = 9
+HWND_TOP = 0
+SWP_NOSIZE = 0x0001
+SWP_NOMOVE = 0x0002
+SWP_SHOWWINDOW = 0x0040
 CF_UNICODETEXT = 13
 GMEM_MOVEABLE = 0x2000
 MOUSEEVENTF_LEFTDOWN = 0x0002
@@ -129,12 +150,38 @@ def window_rect(hwnd: int) -> tuple[int, int, int, int]:
 def focus_window() -> dict:
     hwnd = find_window()
     u32.ShowWindow(hwnd, SW_RESTORE)
-    u32.SetForegroundWindow(hwnd)
-    time.sleep(0.3)
+    if u32.GetForegroundWindow() != hwnd:
+        # SetForegroundWindow is refused while another process owns the
+        # foreground lock (for example the browser showing the DSH GUI).
+        # Press Alt and attach to the foreground thread's input queue to
+        # satisfy the activation rule, then raise and activate.
+        fg = u32.GetForegroundWindow()
+        cur = k32.GetCurrentThreadId()
+        fg_thread = u32.GetWindowThreadProcessId(fg, None) if fg else 0
+        attached = bool(fg_thread and fg_thread != cur and u32.AttachThreadInput(fg_thread, cur, True))
+        u32.keybd_event(VK_MENU, 0, 0, 0)
+        try:
+            u32.BringWindowToTop(hwnd)
+            u32.SetForegroundWindow(hwnd)
+        finally:
+            u32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
+            if attached:
+                u32.AttachThreadInput(fg_thread, cur, False)
+        time.sleep(0.25)
+        if u32.GetForegroundWindow() != hwnd:
+            u32.SwitchToThisWindow(hwnd, True)
+            time.sleep(0.25)
+    if u32.GetForegroundWindow() != hwnd:
+        # Still not foreground: raise it to the top of the z-order without
+        # activation. The next click inside the window activates it, so the
+        # paste that follows lands in the right place.
+        u32.SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW)
+        time.sleep(0.15)
     fg = u32.GetForegroundWindow()
     left, top, right, bottom = window_rect(hwnd)
     return {
-        "ok": fg == hwnd,
+        "ok": True,
+        "foreground": fg == hwnd,
         "hwnd": hex(hwnd),
         "rect": [left, top, right, bottom],
     }
@@ -231,10 +278,11 @@ def select_model(name: str) -> dict:
     if not name:
         return {"ok": True, "skipped": True}
     focus = focus_window()
-    if not focus["ok"]:
-        return {"ok": False, "error": "FOCUS_FAILED"}
+    hwnd = int(focus["hwnd"], 16)
     click(MODEL_RX, MODEL_RY)
     time.sleep(0.3)
+    if u32.GetForegroundWindow() != hwnd:
+        return {"ok": False, "error": "FOCUS_FAILED"}
     # Filter by typing; set_clipboard + Ctrl+V is safer for non-ASCII names.
     set_clipboard(name)
     chord(VK_CONTROL, VK_V)
@@ -248,9 +296,11 @@ def inject(text: str, send: bool = True) -> dict:
     """Paste text into the input box. When `send` is False, leave it there
     un-sent so a human can inspect or edit it (used for live verification)."""
     focus = focus_window()
-    if not focus["ok"]:
-        return {"ok": False, "error": "FOCUS_FAILED"}
+    hwnd = int(focus["hwnd"], 16)
     click(INPUT_RX, INPUT_RY)
+    time.sleep(0.15)
+    if u32.GetForegroundWindow() != hwnd:
+        return {"ok": False, "error": "FOCUS_FAILED"}
     chord(VK_CONTROL, VK_A)
     set_clipboard(text)
     chord(VK_CONTROL, VK_V)
@@ -263,48 +313,80 @@ def inject(text: str, send: bool = True) -> dict:
 
 
 def read_answer(after_ms: int, timeout_ms: int, poll_ms: int) -> dict:
-    """Poll session jsonl files for the first completed assistant answer after `after_ms`."""
+    """Poll session logs until the turn started after `after_ms` reaches its end."""
     deadline = time.time() * 1000 + timeout_ms
     projects = os.path.join(CONFIG_DIR, "projects")
     while time.time() * 1000 < deadline:
         found = scan_answer(projects, after_ms)
-        if found:
+        if found is not None:
             return {"ok": True, **found}
         time.sleep(poll_ms / 1000.0)
     return {"ok": False, "error": "ANSWER_TIMEOUT"}
 
 
 def scan_answer(projects: str, after_ms: int) -> dict | None:
-    """One pass over all session logs; newest completed assistant after the mark wins."""
+    """Find the finished turn started after the mark and return its newest answer.
+
+    WorkBuddy commits several completed assistant messages while it works; the
+    first one is usually a progress update, not the result. A turn is over only
+    when its user query is followed by an `acp-terminal-state` event, so wait
+    for that marker before taking the newest text of the turn.
+    """
     if not os.path.isdir(projects):
         return None
     best: dict | None = None
     for path in glob.glob(os.path.join(projects, "*", "*.jsonl")):
         try:
+            user_ts: int | None = None
+            terminal_ts: int | None = None
+            pending: list[dict] = []
             with open(path, "r", encoding="utf-8", errors="replace") as fh:
                 for line in fh:
                     try:
                         obj = json.loads(line)
                     except (ValueError, TypeError):
                         continue
-                    if obj.get("type") != "message" or obj.get("role") != "assistant":
+                    ts = int(obj.get("timestamp", 0) or 0)
+                    etype = obj.get("type")
+                    if etype == "message" and obj.get("role") == "user":
+                        if user_ts is None and ts >= after_ms - 3000:
+                            text = "".join(
+                                str(c.get("text", ""))
+                                for c in (obj.get("content", []) or [])
+                                if isinstance(c, dict)
+                            )
+                            if "<user_query>" in text:
+                                user_ts = ts
                         continue
-                    if obj.get("status") != "completed":
+                    if user_ts is None:
                         continue
-                    ts = int(obj.get("timestamp", 0))
-                    if ts <= after_ms:
-                        continue
-                    parts: list[str] = []
-                    for c in obj.get("content", []) or []:
-                        if c.get("type") in ("output_text", "text") and isinstance(c.get("text"), str):
-                            parts.append(c["text"])
-                    text = "\n".join(parts).strip()
-                    if not text:
-                        continue
-                    provider = obj.get("providerData", {}) or {}
-                    model = str(provider.get("requestModelName") or provider.get("model") or "")
-                    if best is None or ts > best["_ts"]:
-                        best = {"text": text, "model": model, "sessionLog": path, "_ts": ts}
+                    if etype == "acp-terminal-state":
+                        terminal_ts = ts
+                        break
+                    if etype == "message" and obj.get("role") == "assistant" and obj.get("status") == "completed":
+                        pending.append(obj)
+            if user_ts is None or terminal_ts is None:
+                continue
+            answer: dict | None = None
+            for obj in pending:
+                ts = int(obj.get("timestamp", 0) or 0)
+                if ts <= user_ts or ts > terminal_ts:
+                    continue
+                parts: list[str] = []
+                for c in obj.get("content", []) or []:
+                    if c.get("type") in ("output_text", "text") and isinstance(c.get("text"), str):
+                        parts.append(c["text"])
+                text = "\n".join(parts).strip()
+                if not text:
+                    continue
+                provider = obj.get("providerData", {}) or {}
+                model = str(provider.get("requestModelName") or provider.get("model") or "")
+                if answer is None or ts > answer["_ts"]:
+                    answer = {"text": text, "model": model, "sessionLog": path, "_ts": ts}
+            if answer is None:
+                answer = {"text": "", "model": "", "sessionLog": path, "_ts": terminal_ts}
+            if best is None or answer["_ts"] > best["_ts"]:
+                best = answer
         except OSError:
             continue
     if best:

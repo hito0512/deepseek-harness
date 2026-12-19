@@ -115,46 +115,63 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
   )
 }
 
-/** Domain stage: real binding state plus the scene's own AI conversation panel. */
+/** Truncate a dispatch body to its first line within a compact budget. */
+function inboxLine(text: string, from: string): string {
+  const first = text.split('\n')[0]?.trim() ?? ''
+  const body = first.length > 80 ? `${first.slice(0, 80)}…` : first
+  return `📥 来自 ${from}：${body}`
+}
+
+/** Domain stage: real tasks plus the scene's own AI conversation panel. */
 function DomainStage({ scene, domain, chat }: {
   scene: SceneView | undefined
   domain: string
   chat: SceneChatBridge | undefined
 }): ReactNode {
   const title = scene?.title ?? domain
-  const state = scene === undefined
-    ? '未找到该场景'
-    : scene.state === 'ok' ? '已绑定 · §〇 新鲜' : scene.state === 'warn' ? '已绑定 · §〇 临期' : '未认领'
-  const age = scene?.handoffAgeMs === null || scene?.handoffAgeMs === undefined
-    ? '—'
-    : `${Math.max(0, Math.round(scene.handoffAgeMs / 60_000))} 分钟前`
-  const rows = [
-    { k: 'title', v: title },
-    { k: 'domain', v: domain },
-    { k: 'state', v: state },
-    { k: 'sessionId', v: scene?.sessionId !== undefined && scene.sessionId !== '' ? scene.sessionId : '—' },
-    { k: 'fingerprint', v: scene?.fingerprint !== undefined && scene.fingerprint !== '' ? scene.fingerprint : '—' },
-    { k: 'handoffAge', v: age },
-  ]
+  const inbox = scene?.inbox ?? []
+  const tasks = scene?.tasks ?? []
+  const handoff = scene?.handoff ?? null
   const panels: StagePanel[] = [
     {
       id: 'identity',
       title: `${title} · ${CHROME.scene.identityHead}`,
-      sub: CHROME.scene.identitySub,
-      content: rows.map(row => (
-        <div key={row.k} className={css.hqKv}>
-          <span className={css.hqK}>{row.k}</span>
-          <span className={css.hqV}>{row.v}</span>
-        </div>
-      )),
+      content: (
+        <>
+          {inbox.length === 0 ? (
+            <div className={css.hqGate}>暂无收件</div>
+          ) : inbox.map(row => (
+            <div key={row.hash} className={css.hqRow}>
+              <span className={css.hqCell}>{inboxLine(row.text, row.from)}</span>
+            </div>
+          ))}
+          {tasks.length === 0 ? (
+            <div className={css.hqGate}>暂无任务</div>
+          ) : tasks.map(task => (
+            <div key={task.id} className={css.hqRow}>
+              <span className={css.hqCell}>{task.status} {task.id} · {task.demand}</span>
+              <span className={css.hqSub}>来源 {task.source} · 落点 {task.location} · 下一步 {task.next}</span>
+            </div>
+          ))}
+        </>
+      ),
     },
     {
       id: 'handoff',
       title: `${title} · ${CHROME.scene.handoffHead}`,
-      sub: CHROME.scene.handoffSub,
-      content: CHROME.scene.handoffNotes.map(note => (
-        <div key={note} className={css.hqGate}>{note}</div>
-      )),
+      content: handoff === null ? (
+        <div className={css.hqGate}>暂无交接</div>
+      ) : (
+        <>
+          <div className={css.hqPara}>{handoff.lastHandover}</div>
+          {handoff.next.map((step, index) => (
+            <div key={`next-${index}`} className={css.hqGate}>{step}</div>
+          ))}
+          {handoff.blockers.map((blocker, index) => (
+            <div key={`blocker-${index}`} className={css.hqGate}>{blocker}</div>
+          ))}
+        </>
+      ),
     },
   ]
   if (chat !== undefined) {

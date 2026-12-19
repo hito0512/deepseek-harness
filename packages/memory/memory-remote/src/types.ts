@@ -15,6 +15,32 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 /** The three diagnostic states of one AI panel's binding bar. */
 export type SceneBindState = 'ok' | 'warn' | 'err'
 
+/** Real §〇 handoff content of a scene, for the workbench's handoff panel. */
+export interface SceneHandoffView {
+  /** The latest handover signature. */
+  readonly lastHandover: string
+  /** Pending next steps carried in §〇. */
+  readonly next: readonly string[]
+  /** Open blockers carried in §〇. */
+  readonly blockers: readonly string[]
+}
+
+/** One row of a scene's `projects/任务清单.md` Markdown task table. */
+export interface SceneTaskView {
+  /** Task id, e.g. `261219-01`. */
+  readonly id: string
+  /** Who requested the task. */
+  readonly source: string
+  /** Task requirement text. */
+  readonly demand: string
+  /** Status cell including its emoji, e.g. `✅ 完成`. */
+  readonly status: string
+  /** Landing spot (files / parameters). */
+  readonly location: string
+  /** Next step text. */
+  readonly next: string
+}
+
 /** One scene as shown on the workbench: a memory domain plus its binding state. */
 export interface SceneView {
   /** Stable domain id, also the scene's identity on the memory store. */
@@ -29,6 +55,16 @@ export interface SceneView {
   readonly fingerprint: string
   /** Age of §〇 in milliseconds; null when the domain has no handoff. */
   readonly handoffAgeMs: number | null
+  /** Duties from the identity card; empty when the card is missing. */
+  readonly duties: readonly string[]
+  /** Boundaries paragraph from the identity card; empty when the card is missing. */
+  readonly boundaries: string
+  /** Real §〇 handoff content; null when the domain has no handoff. */
+  readonly handoff: SceneHandoffView | null
+  /** Rows parsed from `projects/任务清单.md`; empty when absent or blank. */
+  readonly tasks: readonly SceneTaskView[]
+  /** Unclosed dispatch orders addressed to this domain, newest first as stored. */
+  readonly inbox: readonly DispatchView[]
 }
 
 /** Cross-scene notice board content, newest first as stored. */

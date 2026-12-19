@@ -10,7 +10,7 @@ import type {} from '@deepseek-ai/dsh-scene-memory'
 import type { DispatchRecord, RuleProposal } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import type {
-  CommandBindingView, CommandBoardView, DispatchView, NoticeView, RuleView, SceneBindState, SceneView,
+  CommandBindingView, CommandBoardView, DispatchView, NoticeView, RuleView, SceneBindState, SceneHandoffView, SceneTaskView, SceneView,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -55,9 +55,22 @@ export class MemoryRemoteService extends TypertRemoteService {
     return await Promise.all(domains.map(async (domain): Promise<SceneView> => {
       const binding = boundByDomain.get(domain)
       const age = await this.ctx.sceneMemory.handoffAge(domain).catch(() => undefined)
+      const identity = await this.ctx.sceneMemory.readIdentity(domain).catch(() => undefined)
+      const handoffRaw = await this.ctx.sceneMemory.readHandoff(domain).catch(() => undefined)
+      const taskMd = await this.ctx.sceneMemory.readProject(domain, '任务清单.md').catch(() => undefined)
+      const ledger = await this.ctx.sceneMemory.inboxFor(domain).catch(() => [])
+      const inbox = ledger
+        .filter(record => record.to === domain && record.state !== 'closed')
+        .map(dispatchView)
+      const tasks = parseTaskTable(taskMd)
       const state: SceneBindState = binding === undefined
         ? 'err'
         : age !== undefined && age > HANDOFF_FRESH_WINDOW_MS ? 'warn' : 'ok'
+      const handoff: SceneHandoffView | null = handoffRaw === undefined ? null : {
+        lastHandover: handoffRaw.lastHandover,
+        next: handoffRaw.next.map(item => item.text),
+        blockers: handoffRaw.blockers.map(item => item.text),
+      }
       return {
         domain,
         title: titles.get(domain) ?? domain,
@@ -65,6 +78,11 @@ export class MemoryRemoteService extends TypertRemoteService {
         sessionId: binding?.sessionId ?? '',
         fingerprint: binding?.fingerprint ?? '',
         handoffAgeMs: age ?? null,
+        duties: identity?.duties ?? [],
+        boundaries: identity?.boundaries ?? '',
+        handoff,
+        tasks,
+        inbox,
       }
     }))
   }
@@ -145,6 +163,27 @@ export class MemoryRemoteService extends TypertRemoteService {
       pending: rules.pending.map(ruleView),
     }
   }
+}
+
+/**
+ * Parse the six-column task table from a scene's `任务清单.md`.
+ * Header rows, `---` separators, and blank/`—` rows are skipped; every other
+ * row is split into exactly six trimmed cells.
+ */
+function parseTaskTable(markdown: string | undefined): readonly SceneTaskView[] {
+  if (markdown === undefined) return []
+  const tasks: SceneTaskView[] = []
+  for (const line of markdown.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('|')) continue
+    const cells = trimmed.split('|').slice(1, -1).map(cell => cell.trim())
+    if (cells.length !== 6) continue
+    const [id = '', source = '', demand = '', status = '', location = '', next = ''] = cells
+    if (id === '编号' || id === '' || id === '—' || id === '-') continue
+    if (/^[-: ]+$/.test(id)) continue
+    tasks.push({ id, source, demand, status, location, next })
+  }
+  return tasks
 }
 
 /** Project one ledger record onto the browser-safe dispatch view. */
