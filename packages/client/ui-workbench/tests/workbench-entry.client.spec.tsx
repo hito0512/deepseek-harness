@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Scene strip stays in every header; the scene stage replaces only the blank home body. */
 
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -58,6 +58,7 @@ function face(hero: boolean) {
     onHome: () => {},
     onOpenScene: () => {},
     confirmTask: async () => false,
+    handoverAndNew: async () => {},
   }
 }
 
@@ -119,6 +120,29 @@ describe('workbench scene stage', () => {
     const props = face(true)
     const { container } = render(<SceneStrip {...props} t={translate} />)
     expect(container.querySelector('nav')?.getAttribute('data-workbench-active')).toBe('true')
+  })
+
+  it('shows the handover action only on a scene and disables it while running', async () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    const homeProps = face(true)
+    homeProps.active.set({ domain: '' })
+    const homeView = render(<SceneStrip {...homeProps} t={translate} />)
+    expect(screen.queryByRole('button', { name: 'scene.handover' })).toBeNull()
+    homeView.unmount()
+
+    let finish: (() => void) | undefined
+    const props = face(true)
+    props.handoverAndNew = () => new Promise<void>((resolve) => { finish = resolve })
+    render(<SceneStrip {...props} t={translate} />)
+    const button = screen.getByRole('button', { name: 'scene.handover' }) as HTMLButtonElement
+    expect(button.title).toBe('scene.handoverTitle')
+    fireEvent.click(button)
+    expect(button.disabled).toBe(true)
+    expect(screen.getByText('scene.handingOver')).toBeTruthy()
+
+    await act(async () => { finish?.() })
+    expect(button.disabled).toBe(false)
+    expect(screen.getByText('scene.handover')).toBeTruthy()
   })
 })
 

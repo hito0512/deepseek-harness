@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { checkValue, claimValue, MEMORY_POLICY, setupDuties } from '../src/internal.ts'
+import { checkValue, claimValue, MEMORY_POLICY, mergeHandover, setupDuties } from '../src/internal.ts'
 import { emptyHandoff } from '@deepseek-ai/dsh-scene-memory/src/handoff.ts'
-import type { BindingStatus, ClaimResult, Identity } from '@deepseek-ai/dsh-scene-memory'
+import type { BindingStatus, ClaimResult, Handoff, Identity } from '@deepseek-ai/dsh-scene-memory'
 
 function identity(): Identity {
   return { id: 'cmd', title: '命令场景', duties: ['跑命令', '看日志', '查状态'], boundaries: '只管命令', sessionId: 'session-cmd', fingerprint: 'f'.repeat(64) }
@@ -105,5 +105,46 @@ describe('MEMORY_POLICY', () => {
     expect(MEMORY_POLICY).toContain('不要替机主猜场景归属')
     expect(MEMORY_POLICY).toContain('memory_check')
     expect(MEMORY_POLICY).toContain('指纹')
+  })
+})
+
+describe('mergeHandover', () => {
+  const current: Handoff = {
+    ...emptyHandoff(),
+    lastHandover: '旧结论',
+    projects: [{ id: '设置', title: '工作台设定', state: 'active' }],
+    changes: [{ text: '旧变更' }],
+    next: [{ text: '旧下一步' }],
+    blockers: [{ text: '旧卡点' }],
+    updatedAt: '2026-12-18T00:00:00.000Z',
+  }
+
+  it('replaces lastHandover and keeps untouched lists', () => {
+    expect(mergeHandover(current, { lastHandover: '新结论 · projects/a.md' })).toEqual({
+      ...current,
+      lastHandover: '新结论 · projects/a.md',
+    })
+  })
+
+  it('replaces next and blockers when supplied and appends one change', () => {
+    expect(mergeHandover(current, {
+      lastHandover: '新结论',
+      next: ['下一步一', '下一步二'],
+      blockers: ['卡点一'],
+      change: '本轮改动',
+    })).toEqual({
+      ...current,
+      lastHandover: '新结论',
+      next: [{ text: '下一步一' }, { text: '下一步二' }],
+      blockers: [{ text: '卡点一' }],
+      changes: [{ text: '旧变更' }, { text: '本轮改动' }],
+    })
+  })
+
+  it('clears next and blockers when given empty arrays', () => {
+    expect(mergeHandover(current, { lastHandover: '新结论', next: [], blockers: [] })).toMatchObject({
+      next: [],
+      blockers: [],
+    })
   })
 })

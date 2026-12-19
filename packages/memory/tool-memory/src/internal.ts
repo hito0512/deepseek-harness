@@ -6,7 +6,7 @@
  */
 
 import type { InferValue } from '@deepseek-ai/dsh-tools'
-import type { BindingStatus, ClaimResult } from '@deepseek-ai/dsh-scene-memory'
+import type { BindingStatus, ClaimResult, Handoff } from '@deepseek-ai/dsh-scene-memory'
 
 /** Standing guidance that makes the model claim first and report the binding. */
 export const MEMORY_POLICY = `本会话接入场景记忆（scene-memory）。
@@ -165,3 +165,39 @@ export const BOARD_OUTPUT_SCHEMA = {
     rows: { type: 'array', items: { type: 'object', additionalProperties: true }, description: '列表动作返回的行' },
   },
 } as const
+
+/** Model-facing record of one §〇 handover write. */
+export const HANDOVER_OUTPUT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    domain: { type: 'string', required: true, description: '写入 §〇 的域 id' },
+    updated_at: { type: 'string', required: true, description: '写回后 §〇 交接的更新时间（ISO）' },
+    snapshot: { type: 'string', description: '写回前旧 §〇 的归档快照路径（若有）' },
+  },
+} as const
+
+/** Patch accepted by the memory_handover tool. */
+export interface HandoverPatch {
+  readonly lastHandover: string
+  readonly next?: readonly string[]
+  readonly blockers?: readonly string[]
+  readonly change?: string
+}
+
+/**
+ * Build the next §〇 from the current handoff and a memory_handover patch.
+ * Omitted next/blockers keep the current lists; a supplied change appends one entry.
+ * @param current - Current §〇 handoff.
+ * @param patch - Fields supplied by the tool call.
+ * @returns The handoff document to write.
+ */
+export function mergeHandover(current: Handoff, patch: HandoverPatch): Handoff {
+  return {
+    ...current,
+    lastHandover: patch.lastHandover,
+    next: patch.next === undefined ? current.next : patch.next.map(text => ({ text })),
+    blockers: patch.blockers === undefined ? current.blockers : patch.blockers.map(text => ({ text })),
+    changes: patch.change === undefined ? current.changes : [...current.changes, { text: patch.change }],
+  }
+}

@@ -12,6 +12,9 @@ export const zh = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': '主页面',
+  'scene.handover': '交接并新开',
+  'scene.handingOver': '交接中…',
+  'scene.handoverTitle': '把当前会话进度写进本域 §〇 并新开干净会话',
 } satisfies Record<string, string>
 
 /**
@@ -30,6 +33,9 @@ export const en = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Home',
+  'scene.handover': 'Handover & new',
+  'scene.handingOver': 'Handing over…',
+  'scene.handoverTitle': 'Write this session’s progress to §〇 and open a fresh session',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -43,6 +49,9 @@ export const ja = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'ホーム',
+  'scene.handover': '引き継いで新規',
+  'scene.handingOver': '引き継ぎ中…',
+  'scene.handoverTitle': '現在のセッションの進捗を §〇 に書き、新しいセッションを開く',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -56,6 +65,9 @@ export const es = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Inicio',
+  'scene.handover': 'Entregar y abrir',
+  'scene.handingOver': 'Entregando…',
+  'scene.handoverTitle': 'Guardar el progreso de esta sesión en §〇 y abrir una sesión nueva',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -69,6 +81,9 @@ export const fr = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Accueil',
+  'scene.handover': 'Relais et nouvelle',
+  'scene.handingOver': 'Transmission…',
+  'scene.handoverTitle': 'Enregistrer la progression de cette session dans §〇 et ouvrir une nouvelle session',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -82,6 +97,9 @@ export const de = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Startseite',
+  'scene.handover': 'Übergabe & neu',
+  'scene.handingOver': 'Übergabe läuft…',
+  'scene.handoverTitle': 'Fortschritt dieser Sitzung in §〇 sichern und eine neue Sitzung öffnen',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -95,6 +113,9 @@ export const ru = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Главная',
+  'scene.handover': 'Передать и открыть',
+  'scene.handingOver': 'Передача…',
+  'scene.handoverTitle': 'Записать прогресс этой сессии в §〇 и открыть новую сессию',
 } satisfies Record<WorkbenchKey, string>
 
 /**
@@ -108,4 +129,7 @@ export const pt = {
   'executor.workbuddy': 'WorkBuddy',
   'executor.qwen': 'Qwen',
   'homeScene': 'Início',
+  'scene.handover': 'Passar e abrir',
+  'scene.handingOver': 'Passando…',
+  'scene.handoverTitle': 'Gravar o progresso desta sessão em §〇 e abrir uma nova sessão',
 } satisfies Record<WorkbenchKey, string>

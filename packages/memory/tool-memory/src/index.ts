@@ -23,11 +23,13 @@ import {
   CHECK_OUTPUT_SCHEMA,
   CLAIM_OUTPUT_SCHEMA,
   DISPATCH_OUTPUT_SCHEMA,
+  HANDOVER_OUTPUT_SCHEMA,
   MEMORY_POLICY,
   NOTIFY_OUTPUT_SCHEMA,
   REPLY_ACTIONS,
   checkValue,
   claimValue,
+  mergeHandover,
   setupDuties,
 } from './internal.ts'
 
@@ -247,6 +249,40 @@ export function apply(ctx: Context): void {
       return { posted: true, from, text: args.text }
     },
   })), 'tool-memory.memory_notify')
+
+  ctx.effect(() => ctx.tools.register(defineTool({
+    name: 'memory_handover',
+    host: 'independent',
+    description: '把当前会话的进度写回本域 §〇 交接：lastHandover 写一句话结论 + 关键文件路径，next 列下一步，blockers 列卡点，change 追加一条变更记录。只写本域交接，不改其它文件；收尾或交接新开前调用。',
+    parameters: {
+      lastHandover: { type: 'string', required: true, description: '一句话结论 + 关键文件路径（写回预算 10 行 / 2 KiB 内）' },
+      next: { type: 'array', items: { type: 'string' }, description: '下一步清单；缺省保留原下一步' },
+      blockers: { type: 'array', items: { type: 'string' }, description: '卡点清单；缺省保留原卡点' },
+      change: { type: 'string', description: '追加一条变更记录到 changes；缺省不追加' },
+    },
+    output: {
+      schema: HANDOVER_OUTPUT_SCHEMA,
+      render: (_args, value) => [{ type: 'text', text: `交接已写回 ${value.domain} 域 §〇（${value.updated_at}）` }],
+    },
+    async execute(args, exec) {
+      const agent = callingAgent(exec.agent, 'memory_handover')
+      const domain = await ctx.sceneMemory.bindingFor(agent.id)
+      if (domain === undefined) throw new ToolArgsError(['本会话尚未绑定记忆域，先 memory_claim 或 /memory use；交接以本域名义写入'])
+      const current = await ctx.sceneMemory.readHandoff(domain)
+      const handoff = mergeHandover(current, {
+        lastHandover: args.lastHandover,
+        ...(args.next === undefined ? {} : { next: args.next }),
+        ...(args.blockers === undefined ? {} : { blockers: args.blockers }),
+        ...(args.change === undefined ? {} : { change: args.change }),
+      })
+      const result = await ctx.sceneMemory.writeHandoff(domain, handoff, agent.id)
+      return {
+        domain,
+        updated_at: result.handoff.updatedAt ?? '',
+        ...(result.snapshot === undefined ? {} : { snapshot: result.snapshot }),
+      }
+    },
+  })), 'tool-memory.memory_handover')
 
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'memory_board',

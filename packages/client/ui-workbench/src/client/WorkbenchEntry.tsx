@@ -34,6 +34,8 @@ export interface WorkbenchSceneFace {
   onOpenScene: (domain: string) => void
   /** Owner-only task confirmation; resolves true when the task list was rewritten. */
   confirmTask: (domain: string, id: string) => Promise<boolean>
+  /** Write the active session's §〇 handover, then show a fresh session in the same domain. */
+  handoverAndNew: () => Promise<void>
 }
 
 /** Props of the conversation.header.leading occupant. */
@@ -56,14 +58,17 @@ function glyph(scene: SceneView): string {
  * It stays visible inside open Sessions too, but the header-compress marker
  * applies only on the blank home where the scene stage is shown. Only the
  * selected scene button expands to show its full label; the others stay
- * icon-only. Overview, project, and memory are ordinary domains here.
+ * icon-only. Overview, project, and memory are ordinary domains here. When a
+ * scene is active, a small action button hands the session over and opens a
+ * fresh one in the same domain.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
-export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, t }: SceneStripProps): ReactNode {
+export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, handoverAndNew, t }: SceneStripProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
   const hero = useStore(heroFlag)
+  const [handingOver, setHandingOver] = useState(false)
   const isHome = state.domain === ''
   const sceneActive = !isHome
   return (
@@ -93,6 +98,22 @@ export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, t }:
           </button>
         )
       })}
+      {sceneActive && (
+        <button
+          type="button"
+          className={css.handoverBtn}
+          disabled={handingOver}
+          onClick={() => {
+            if (handingOver) return
+            setHandingOver(true)
+            void handoverAndNew().finally(() => { setHandingOver(false) })
+          }}
+          title={t('scene.handoverTitle')}
+          aria-label={t('scene.handover')}
+        >
+          {handingOver ? t('scene.handingOver') : t('scene.handover')}
+        </button>
+      )}
     </nav>
   )
 }

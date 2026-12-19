@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` binds the session from a stamped identity card and returns the §〇 handoff; `memory_setup` creates and binds a new domain in one call without overwriting an existing one. `memory_dispatch` and `memory_reply` carry task orders with receipts, while `memory_board` maintains shared boards, rules, rings, and triage views. Rule creation stays owner-only, and a fixed system-prompt section guides claiming.
+`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` binds the session from a stamped identity card and returns the §〇 handoff; `memory_setup` creates and binds a new domain in one call without overwriting an existing one. `memory_dispatch` and `memory_reply` carry task orders with receipts, `memory_handover` writes the bound domain's §〇 handoff on demand, while `memory_board` maintains shared boards, rules, rings, and triage views. Rule creation stays owner-only, and a fixed system-prompt section guides claiming.
 
 ## Table of Contents
 
@@ -36,6 +36,7 @@ Mount the tool plugin together with the `scene-memory` service, next to `command
 | `memory_check` | no parameters | Verify the current session's binding: domain, fingerprint, §〇 age and freshness, plus the session's binding-table row |
 | `memory_dispatch` | `to` (required), `text` (required) | Dispatch a task order to another domain; the four-part text lands in the recipient's inbox and the ledger; a duplicate active line for the same task is rejected |
 | `memory_reply` | `action` (`ack`/`close`, required), `hash` (required), `text` (required) | Reply on one dispatch thread: `ack` as the recipient (conclusion + evidence), `close` as the sender (at most one, ends with 【结束】); a thread caps at three messages |
+| `memory_handover` | `lastHandover` (required), `next`, `blockers`, `change` | Write the calling domain's §〇 handoff: `lastHandover` is the one-line conclusion plus key file paths, `next`/`blockers` replace their lists when supplied, `change` appends one change entry; omitted fields keep the current §〇 |
 | `memory_board` | `action` (required), plus per-action fields | Read and write the shared layer: todo board (one line per task), master index (活/常备/留档/待清), latest health report, own inbox, the two-list dispatch ledger, the owner-only pending-rules list, the nine-ring self-check, and the triage sweep |
 
 Claim matching: an identity card's `sessionId` equals the current session id exactly. The session id comes from the tool execution context (`exec.agent.id`), the same source as `$env:DSH_SESSION_ID` in workbench deployments. After a claim, the `context-memory` injection section immediately carries the domain summary.

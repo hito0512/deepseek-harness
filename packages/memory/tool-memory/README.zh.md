@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-tool-memory` 把场景记忆暴露到模型工具面。`memory_claim` 从盖过会话 id 的身份卡认领域并返回 §〇 交接；`memory_setup` 一次调用建域并绑定，不覆盖已有交接。`memory_dispatch` 与 `memory_reply` 承载带回执的工单，`memory_board` 维护共享板、规则、九环与分诊视图。立规矩只认机主，固定系统提示段引导开场认领。
+`dsh-tool-memory` 把场景记忆暴露到模型工具面。`memory_claim` 从盖过会话 id 的身份卡认领域并返回 §〇 交接；`memory_setup` 一次调用建域并绑定，不覆盖已有交接。`memory_dispatch` 与 `memory_reply` 承载带回执的工单，`memory_handover` 按需写回本域 §〇 交接，`memory_board` 维护共享板、规则、九环与分诊视图。立规矩只认机主，固定系统提示段引导开场认领。
 
 ## 目录
 
@@ -36,6 +36,7 @@ kind: "package-reference"
 | `memory_check` | 无参数 | 核验当前会话的绑定：域、指纹、§〇 年龄与新鲜度，以及绑定表本会话行 |
 | `memory_dispatch` | `to`（必填）、`text`（必填） | 向另一个域派单；四件套正文落对方收件箱并记台账；同一件事的活跃线重复派单被拒 |
 | `memory_reply` | `action`（`ack`/`close`，必填）、`hash`（必填）、`text`（必填） | 在一条派单线上回话：`ack` 以受单方名义发回执（结论+证据），`close` 以发起方名义收尾（最多一条，末行【结束】）；一条线最多 3 条消息 |
+| `memory_handover` | `lastHandover`（必填）、`next`、`blockers`、`change` | 把当前会话进度写回本域 §〇 交接：`lastHandover` 写一句话结论 + 关键文件路径，`next`/`blockers` 传入时替换原清单，`change` 追加一条变更记录；缺省字段保留原 §〇 |
 | `memory_board` | `action`（必填）加各动作字段 | 读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、最新体检结果、本域收件箱、两张单派单台账、只认机主的待确认清单、九环自检与分诊出口 |
 
 认领的匹配规则：身份卡 `sessionId` 与当前会话 id 完全相等。会话 id 由工具执行上下文提供（`exec.agent.id`），与工作台部署的 `$env:DSH_SESSION_ID` 同源。绑定后 `context-memory` 的注入 section 立即携带该域摘要。

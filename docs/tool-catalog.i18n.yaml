@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 4c403de013fb71fc
-  zh: 5f7d7d3b5dfc6a89
+  en: 84e2c2238572386b
+  zh: d70816d896d198e6
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -350,6 +350,9 @@
 /tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-dispatch:
   en: 16f94446c399fb68
   zh: 16f94446c399fb68
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-handover:
+  en: 95db559d6f06a03f
+  zh: 95db559d6f06a03f
 /tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-notify:
   en: 861a36c3527efb4d
   zh: 861a36c3527efb4d

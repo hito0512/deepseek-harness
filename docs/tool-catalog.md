@@ -47,7 +47,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`, `subagent` | `ctx.tools`, `ctx.subagents`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.llm for model discovery and selected-route validation` | `tool/call`, `tool/result`, `child session events through the chosen provider` | `subagent`, `subagent_fork` | The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields and leave `subagent_fork` route fields disabled. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child's name promptly; local children accept follow-ups, while external backends report their single execution automatically. |
 | `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`, `list_agents`, `send_message`, `wait_agent` | `ctx.tools`, `ctx.subagents`, `ctx.agents` | `tool/call`, `tool/result`, `child session events through ctx.subagents` | - | The shared control tools discover and contact agents in the subagent tree, interrupt owned descendants, and wait for input in the caller’s inbox. Provider-bound `tool-subagent` instances supply delegation tools. |
 | `@deepseek-ai/dsh-tool-jobs` | `job_kill`, `job_list`, `job_output` | `ctx.tools`, `ctx.jobs`, `ctx.systemPrompt` | `tool/call`, `tool/result`, `user/message via agent.inject() for background completion notices` | - | The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`. |
-| `@deepseek-ai/dsh-tool-memory` | `memory_board`, `memory_check`, `memory_claim`, `memory_dispatch`, `memory_notify`, `memory_reply`, `memory_setup` | `ctx.tools`, `ctx.sceneMemory`, `ctx.systemPrompt`, `ctx.skills`, `a calling Agent` | `tool/call`, `tool/result` | - | Scene-memory tools claim one domain for the calling session from its identity card and set up a new domain in one call. Board tools maintain todos, dispatch messages, rules, rings, and triage views; skill candidates come from the bound domain. |
+| `@deepseek-ai/dsh-tool-memory` | `memory_board`, `memory_check`, `memory_claim`, `memory_dispatch`, `memory_handover`, `memory_notify`, `memory_reply`, `memory_setup` | `ctx.tools`, `ctx.sceneMemory`, `ctx.systemPrompt`, `ctx.skills`, `a calling Agent` | `tool/call`, `tool/result` | - | Scene-memory tools claim one domain for the calling session from its identity card and set up a new domain in one call. Board tools maintain todos, dispatch messages, rules, rings, and triage views; skill candidates come from the bound domain. |
 | `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | Four task-board tools share the subagent tree’s root Session. Enabling Team mode on the root Session adds task-board guidance alongside standard subagent delegation and control tools. Standard subagent controls provide required identity independently of Team mode; their result report instruction appears only while Team mode is off. |
 | `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`, `owning Agent session` | `tool/call`, `todo/write`, `tool/result` | - | todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task. |
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
@@ -2800,6 +2800,45 @@ Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-mem
   "required": [
     "to",
     "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_handover`
+
+把当前会话的进度写回本域 §〇 交接：lastHandover 写一句话结论 + 关键文件路径，next 列下一步，blockers 列卡点，change 追加一条变更记录。只写本域交接，不改其它文件；收尾或交接新开前调用。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "lastHandover": {
+      "type": "string",
+      "description": "一句话结论 + 关键文件路径（写回预算 10 行 / 2 KiB 内）"
+    },
+    "next": {
+      "type": "array",
+      "description": "下一步清单；缺省保留原下一步",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "description": "卡点清单；缺省保留原卡点",
+      "items": {
+        "type": "string"
+      }
+    },
+    "change": {
+      "type": "string",
+      "description": "追加一条变更记录到 changes；缺省不追加"
+    }
+  },
+  "required": [
+    "lastHandover"
   ]
 }
 ```

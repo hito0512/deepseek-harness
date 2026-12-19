@@ -100,7 +100,117 @@ export interface SceneChatControllerDeps {
 /** Verbs of one scene chat controller. */
 export interface ChatController extends SceneChatBridge {
   readonly open: (allowCreate?: boolean) => Promise<SessionBinding | undefined>
+  /** Detach the current session and clear chat state so a later open() attaches the domain's new session. */
+  readonly reset: () => void
   readonly dispose: () => void
+}
+
+/** Fixed instruction sent to the old scene session before starting a fresh one. */
+export const HANDOVER_PROMPT = '【交接并新开】请立刻把当前会话的进度写进本域 §〇 交接：调用 memory_handover 工具，lastHandover 写一句话结论 + 关键文件路径，next 列下一步，blockers 列卡点；只写结论和路径，不要改其它文件，写完只回复“交接完成”。不要新建会话。'
+
+/** Default wait budget for the old session's handover turn. */
+export const HANDOVER_TIMEOUT_MS = 120_000
+
+/** Dependencies of the “handover and start a fresh session” flow. */
+export interface SceneHandoverDeps {
+  /** Chat controller of the active domain; kept across the switch to the new session. */
+  readonly controller: ChatController
+  /** Sessions service used to create and retain the fresh session. */
+  readonly sessions: ISessions
+  /** Bind the fresh session to the same domain; rejects when the Host binding fails. */
+  readonly bindDomain: (sessionId: CommandSessionId, domain: string) => Promise<void>
+  /** Reload shared scenes so the controller's preferred() resolves the fresh session. */
+  readonly reloadScenes: () => Promise<void>
+  /** Scene title used to rename the fresh session; omitted skips renaming. */
+  readonly sessionTitle?: string | undefined
+  /** Handover turn wait budget; defaults to HANDOVER_TIMEOUT_MS. */
+  readonly timeoutMs?: number | undefined
+  /** Prompt sent to the old session; defaults to HANDOVER_PROMPT. */
+  readonly prompt?: string | undefined
+}
+
+/** Wait for the handover turn to finish on the old session; resolves false on timeout. */
+function waitForHandoverTurn(
+  chat: SnapshotStore<CommandChatState>,
+  reference: SessionReference,
+  timeoutMs: number,
+): { done: Promise<boolean>; cancel: () => void } {
+  let finished = false
+  let sawRunning = false
+  let resolveDone: ((ok: boolean) => void) | undefined
+  function finish(ok: boolean): void {
+    if (finished) return
+    finished = true
+    clearTimeout(timer)
+    stopChat()
+    stopEvents()
+    resolveDone?.(ok)
+  }
+  const done = new Promise<boolean>((resolve) => { resolveDone = resolve })
+  const checkRunning = (): void => {
+    if (chat.getSnapshot().running) sawRunning = true
+    else if (sawRunning) finish(true)
+  }
+  const stopChat = chat.subscribe(checkRunning)
+  const stopEvents = reference.binding.eventSource.subscribe(() => {
+    const change = reference.binding.eventSource.getSnapshot().change
+    if (change.kind === 'append' && change.entries.some(entry => entry.event.type === 'turn/end')) finish(true)
+  })
+  const timer = setTimeout(() => { finish(false) }, timeoutMs)
+  checkRunning()
+  return { done, cancel: () => { finish(false) } }
+}
+
+/**
+ * Ask the old bound session to write its §〇 handoff, then create a fresh
+ * session, bind it to the same domain, and swap the controller onto it.
+ * A failed or timed-out handover aborts before any session is created.
+ * @param domain - Active memory domain id.
+ * @param deps - Controller, session service, binding, and reload callbacks.
+ * @returns Resolves after the controller is attached to the fresh session.
+ */
+export async function handoverAndReopen(domain: string, deps: SceneHandoverDeps): Promise<void> {
+  if (domain === '') throw new Error('workbench: 没有当前场景，无法交接并新开')
+  const controller = deps.controller
+  const timeoutMs = deps.timeoutMs ?? HANDOVER_TIMEOUT_MS
+
+  const opened = await controller.open()
+  const oldReference = controller.reference.getSnapshot()
+  if (opened !== undefined && oldReference !== undefined) {
+    const turn = waitForHandoverTurn(controller.chat, oldReference, timeoutMs)
+    try {
+      const result = await oldReference.binding.session.prompt(
+        [{ type: 'text', text: deps.prompt ?? HANDOVER_PROMPT }],
+        'queue',
+      )
+      if (!result.ok) throw new Error(`交接指令发送失败：${result.error.message}`)
+      const completed = await turn.done
+      if (!completed) throw new Error('交接超时：旧会话没有在限定时间内完成交接')
+    } catch (error: unknown) {
+      turn.cancel()
+      throw error instanceof Error ? error : new Error(String(error))
+    }
+  }
+
+  const createdId = await deps.sessions.create({})
+  const fresh = deps.sessions.retain(createdId, { source: 'workbenchChat', facets: { conversation: true } })
+  try {
+    await fresh.ready
+    await deps.bindDomain(createdId, domain)
+    if (deps.sessionTitle !== undefined && deps.sessionTitle !== '') {
+      try {
+        await fresh.binding.session.rename(`${deps.sessionTitle} · 交接后`)
+      } catch (error: unknown) {
+        console.warn('workbench: renaming the fresh scene session failed', error)
+      }
+    }
+    await deps.reloadScenes()
+    controller.reset()
+    const reopened = await controller.open()
+    if (reopened === undefined) throw new Error('workbench: 新会话未能挂载到场景')
+  } finally {
+    fresh.release()
+  }
 }
 
 /** Total wait budget for reopening a scene chat's bound session (list hold plus retries). */
@@ -472,6 +582,20 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
     }
   }
 
+  /** Detach the current session and clear conversation state so open() attaches a fresh session. */
+  const reset = (): void => {
+    cancelWait?.()
+    cancelWait = undefined
+    stopChat?.()
+    stopChat = undefined
+    referenceStore.set(undefined)
+    reference?.release()
+    reference = undefined
+    binding = undefined
+    openingPromise = undefined
+    chat.set({ messages: [], running: false, busy: false, opening: false, error: '' })
+  }
+
   /** Release this chat's session reference, subscriptions, and any pending retry wait. */
   const dispose = (): void => {
     disposed = true
@@ -486,7 +610,7 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
     openingPromise = undefined
   }
 
-  return { chat, reference: referenceStore, open, send, dispose }
+  return { chat, reference: referenceStore, open, send, reset, dispose }
 }
 
 /**
@@ -525,36 +649,34 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       if (target.domain !== '') openScene(target.domain)
       else if (saved.domain !== '') persistActiveScene({ domain: '' })
     }
-    const load = (): void => {
-      void Promise.all([
-        scope.remote.memory.scenes(),
-        scope.remote.memory.notices(),
-        scope.remote.memory.commandBoard(),
-      ]).then(
-        ([scenes, notices, board]) => {
-          if (!scenes.ok) {
-            shared.set({ scenes: [], notices: '', board: emptyBoard, error: scenes.error.message })
-            return
-          }
-          if (!notices.ok) {
-            shared.set({ scenes: scenes.value, notices: '', board: emptyBoard, error: notices.error.message })
-            tryRestoreActive()
-            return
-          }
-          if (!board.ok) {
-            shared.set({ scenes: scenes.value, notices: notices.value.text, board: emptyBoard, error: board.error.message })
-            tryRestoreActive()
-            return
-          }
-          shared.set({ scenes: scenes.value, notices: notices.value.text, board: board.value, error: '' })
+    const load = (): Promise<void> => Promise.all([
+      scope.remote.memory.scenes(),
+      scope.remote.memory.notices(),
+      scope.remote.memory.commandBoard(),
+    ]).then(
+      ([scenes, notices, board]) => {
+        if (!scenes.ok) {
+          shared.set({ scenes: [], notices: '', board: emptyBoard, error: scenes.error.message })
+          return
+        }
+        if (!notices.ok) {
+          shared.set({ scenes: scenes.value, notices: '', board: emptyBoard, error: notices.error.message })
           tryRestoreActive()
-        },
-        (error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error)
-          shared.set({ scenes: [], notices: '', board: emptyBoard, error: message })
-        },
-      )
-    }
+          return
+        }
+        if (!board.ok) {
+          shared.set({ scenes: scenes.value, notices: notices.value.text, board: emptyBoard, error: board.error.message })
+          tryRestoreActive()
+          return
+        }
+        shared.set({ scenes: scenes.value, notices: notices.value.text, board: board.value, error: '' })
+        tryRestoreActive()
+      },
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        shared.set({ scenes: [], notices: '', board: emptyBoard, error: message })
+      },
+    )
 
     /** Confirm one duty-card task through the owner-only Host RPC, then reload scenes. */
     const confirmTask = async (domain: string, id: string): Promise<boolean> => {
@@ -564,7 +686,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
           shared.set({ ...shared.getSnapshot(), error: result.error.message })
           return false
         }
-        load()
+        void load()
         return true
       } catch (error: unknown) {
         shared.set({
@@ -594,7 +716,10 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const ensureSceneChat = (domain: string): ChatController => {
       let controller = sceneChats.get(domain)
       if (controller === undefined) {
-        controller = createSceneChatController({ sessions: scope.sessions, onTurnEnd: load }, {
+        controller = createSceneChatController({
+          sessions: scope.sessions,
+          onTurnEnd: () => { void load() },
+        }, {
           storageKey: `dsh.client.workbench.scene-chat.${domain}`,
           persist: false,
           createOnOpen: false,
@@ -607,7 +732,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
             try {
               const bound = await scope.remote.memory.bindDomain(sessionBinding.sessionId, domain)
               if (!bound.ok) console.warn('workbench: binding the scene domain failed', bound.error.message)
-              else load()
+              else void load()
             } catch (error: unknown) {
               console.warn('workbench: binding the scene domain failed', error)
             }
@@ -660,6 +785,41 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       showHome()
     }
 
+    /** Serializes the header strip's handover-and-new action. */
+    let handoverPending = false
+    /**
+     * Ask the old session to write its §〇 handover, then bind a fresh session
+     * to the same domain and show it in the scene chat. Errors land in the
+     * shared infobar without creating a session.
+     */
+    const handoverAndNew = async (): Promise<void> => {
+      const domain = active.getSnapshot().domain
+      if (domain === '' || handoverPending) return
+      handoverPending = true
+      const controller = ensureSceneChat(domain)
+      try {
+        const scene = shared.getSnapshot().scenes.find(item => item.domain === domain)
+        await handoverAndReopen(domain, {
+          controller,
+          sessions: scope.sessions,
+          bindDomain: async (sessionId, target) => {
+            const bound = await scope.remote.memory.bindDomain(sessionId, target)
+            if (!bound.ok) throw new Error(bound.error.message)
+          },
+          reloadScenes: load,
+          sessionTitle: scene?.title,
+        })
+        shared.set({ ...shared.getSnapshot(), error: '' })
+      } catch (error: unknown) {
+        shared.set({
+          ...shared.getSnapshot(),
+          error: error instanceof Error ? error.message : String(error),
+        })
+      } finally {
+        handoverPending = false
+      }
+    }
+
     /** Face shared by the header strip and the stage. */
     const face = (): WorkbenchSceneFace => ({
       shared,
@@ -669,6 +829,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       onHome: goHome,
       onOpenScene: showScene,
       confirmTask,
+      handoverAndNew,
     })
 
     scope.slots.inject('conversation.header.leading', () => scope.slots.register({
@@ -700,6 +861,6 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       sceneChats.clear()
     }, 'client-ui-workbench: scene chat sessions')
 
-    load()
+    void load()
   })
 }
