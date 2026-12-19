@@ -70,7 +70,8 @@ export interface SceneChatBridge {
   readonly send: (text: string, images?: readonly File[]) => Promise<boolean>
 }
 
-interface ChatOptions {
+/** Configuration of one scene chat controller. */
+export interface SceneChatOptions {
   readonly storageKey: string
   /** Whether the session id persists in localStorage across page loads. */
   readonly persist: boolean
@@ -88,10 +89,26 @@ interface ChatOptions {
   readonly bindAlways?: boolean
 }
 
-interface ChatController extends SceneChatBridge {
+/** Browser-side services a scene chat controller depends on. */
+export interface SceneChatControllerDeps {
+  /** Sessions service used to retain, ready, and create the chat's session. */
+  readonly sessions: ISessions
+  /** Called after a chat turn ends so the workbench reloads shared scene data. */
+  readonly onTurnEnd: () => void
+}
+
+/** Verbs of one scene chat controller. */
+export interface ChatController extends SceneChatBridge {
   readonly open: (allowCreate?: boolean) => Promise<SessionBinding | undefined>
   readonly dispose: () => void
 }
+
+/** Retry window for reopening a scene chat's bound session while the sessions list settles. */
+const SCENE_OPEN_RETRY_WINDOW_MS = 12_000
+/** Delay between retry rounds inside the retry window. */
+const SCENE_OPEN_RETRY_INTERVAL_MS = 500
+/** Hard cap on retry rounds so a stuck service cannot hold the panel open forever. */
+const SCENE_OPEN_RETRY_MAX_ATTEMPTS = Math.ceil(SCENE_OPEN_RETRY_WINDOW_MS / SCENE_OPEN_RETRY_INTERVAL_MS) + 1
 
 /**
  * The scene the header strip selects and the blank-home stage renders.
@@ -182,6 +199,249 @@ function base64ImageOf(file: File): Promise<string> {
     }
     reader.readAsDataURL(file)
   })
+}
+
+/**
+ * Build one scene chat controller: its conversation store, its model
+ * store, and the session-open / prompt / select verbs behind them.
+ * @param deps - Sessions service and turn-end callback the controller drives.
+ * @param options - Per-chat configuration.
+ * @returns the controller.
+ */
+export function createSceneChatController(deps: SceneChatControllerDeps, options: SceneChatOptions): ChatController {
+  const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' })
+  const referenceStore = createSnapshotStore<SessionReference | undefined>(undefined)
+  let reference: SessionReference | undefined
+  let binding: SessionBinding | undefined
+  let openingPromise: Promise<SessionBinding | undefined> | undefined
+  let stopChat: (() => void) | undefined
+  let disposed = false
+  let cancelWait: (() => void) | undefined
+
+  /** Whether dispose has run; read through a call so async continuations see the latest state. */
+  const isDisposed = (): boolean => disposed
+
+  /** Subscribe the chat store to the retained session's event feed and lifecycle. */
+  const attachChat = (ref: SessionReference, bound: SessionBinding): void => {
+    reference = ref
+    binding = bound
+    referenceStore.set(ref)
+    const sync = (): void => {
+      chat.set({
+        ...chat.getSnapshot(),
+        messages: chatMessagesFrom(bound.eventSource.getSnapshot().entries),
+        running: bound.session.getSnapshot().running,
+      })
+    }
+    const stopEvents = bound.eventSource.subscribe(() => {
+      const change = bound.eventSource.getSnapshot().change
+      sync()
+      if (change.kind === 'append' && change.entries.some(entry => entry.event.type === 'turn/end')) deps.onTurnEnd()
+    })
+    const stopSession = bound.session.subscribe(sync)
+    stopChat = (): void => {
+      stopEvents()
+      stopSession()
+    }
+    sync()
+  }
+
+  /** Delay one retry round; resolves false when the controller is disposed mid-wait. */
+  const waitRetry = (delayMs: number): Promise<boolean> => new Promise((resolve) => {
+    if (isDisposed()) { resolve(false); return }
+    const timer = setTimeout(() => {
+      cancelWait = undefined
+      resolve(true)
+    }, delayMs)
+    cancelWait = () => {
+      clearTimeout(timer)
+      cancelWait = undefined
+      resolve(false)
+    }
+  })
+
+  /** Configured session id for this chat: persisted storage first, then the live scene binding. */
+  const targetSessionId = (): CommandSessionId | undefined => {
+    if (options.persist) {
+      try {
+        const stored = globalThis.localStorage.getItem(options.storageKey)
+        if (typeof stored === 'string' && stored !== '') return stored as CommandSessionId
+      } catch (error: unknown) {
+        // Storage is optional: without it the console still talks to a session for this page load.
+        void error
+      }
+    }
+    return options.preferred?.()
+  }
+
+  /** Retain and ready one session id, refreshing the list once when it is not catalogued yet. */
+  const retainReady = async (sessionId: CommandSessionId): Promise<SessionReference | undefined> => {
+    const retain = (): SessionReference =>
+      deps.sessions.retain(sessionId, { source: 'workbenchChat', facets: { conversation: true } })
+    let candidate: SessionReference | undefined
+    try {
+      candidate = retain()
+    } catch (error: unknown) {
+      // The list may still be loading right after a page load; refresh once before giving up this round.
+      void error
+      try {
+        await deps.sessions.refresh()
+        candidate = retain()
+      } catch (retryError: unknown) {
+        void retryError
+      }
+    }
+    if (candidate === undefined) return undefined
+    try {
+      await candidate.ready
+      return candidate
+    } catch (error: unknown) {
+      // A transient open failure: release this reference and let the caller retry later.
+      void error
+      candidate.release()
+      return undefined
+    }
+  }
+
+  /**
+   * Open, retain, and subscribe this chat's session. With `allowCreate`
+   * false (scene panels), an existing preferred Session that is temporarily
+   * unavailable — the list still loading or `ready` failing — is retried
+   * within a bounded window; this path never creates or rebinds a Session.
+   * Sending a message calls this with creation allowed.
+   */
+  const open = (allowCreate = options.createOnOpen ?? true): Promise<SessionBinding | undefined> => {
+    if (binding !== undefined) return Promise.resolve(binding)
+    if (openingPromise !== undefined) return openingPromise
+    chat.set({ ...chat.getSnapshot(), opening: true })
+    const attempt = (async (): Promise<SessionBinding | undefined> => {
+      let ref: SessionReference | undefined
+      if (allowCreate) {
+        const sessionId = targetSessionId()
+        if (sessionId !== undefined) ref = await retainReady(sessionId)
+      } else {
+        const deadline = Date.now() + SCENE_OPEN_RETRY_WINDOW_MS
+        for (let round = 0; round < SCENE_OPEN_RETRY_MAX_ATTEMPTS; round += 1) {
+          if (isDisposed()) return undefined
+          // Re-read each round: shared.scenes() may arrive after the panel opened.
+          const sessionId = options.preferred?.()
+          if (sessionId === undefined) break
+          ref = await retainReady(sessionId)
+          if (ref !== undefined) {
+            if (isDisposed()) { ref.release(); return undefined }
+            break
+          }
+          const remaining = deadline - Date.now()
+          if (remaining <= 0 || round + 1 >= SCENE_OPEN_RETRY_MAX_ATTEMPTS) break
+          const proceed = await waitRetry(Math.min(SCENE_OPEN_RETRY_INTERVAL_MS, remaining))
+          if (!proceed) return undefined
+        }
+      }
+      let created = false
+      if (ref === undefined) {
+        if (!allowCreate) return undefined
+        const createdId = await deps.sessions.create(
+          options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset },
+        )
+        const fresh = deps.sessions.retain(createdId, { source: 'workbenchChat', facets: { conversation: true } })
+        try {
+          await fresh.ready
+        } catch (error: unknown) {
+          fresh.release()
+          throw error
+        }
+        ref = fresh
+        created = true
+        if (options.rename !== undefined) {
+          try {
+            await ref.binding.session.rename(options.rename)
+          } catch (error: unknown) {
+            console.warn('workbench: renaming the scene session failed', error)
+          }
+        }
+      }
+      if (isDisposed()) { ref.release(); return undefined }
+      const bound = ref.binding
+      if (created || options.bindAlways === true) {
+        try {
+          await options.bind(bound)
+        } catch (error: unknown) {
+          console.warn('workbench: binding the scene domain failed', error)
+        }
+      }
+      if (options.persist) {
+        try {
+          globalThis.localStorage.setItem(options.storageKey, bound.sessionId)
+        } catch (error: unknown) {
+          // Session persistence is best effort; a reload without storage opens a new session.
+          void error
+        }
+      }
+      attachChat(ref, bound)
+      return bound
+    })()
+    openingPromise = attempt
+    const settle = (): void => {
+      if (openingPromise === attempt) openingPromise = undefined
+      chat.set({ ...chat.getSnapshot(), opening: false })
+    }
+    attempt.then(settle, settle)
+    return attempt
+  }
+
+  /** Send one message (text and optional pasted images) to this chat's session. */
+  const send = async (text: string, images?: readonly File[]): Promise<boolean> => {
+    const contentText = text.trim()
+    const imageFiles = images ?? []
+    if (contentText === '' && imageFiles.length === 0) return false
+    chat.set({ ...chat.getSnapshot(), error: '', busy: true })
+    try {
+      const bound = await open(true)
+      if (bound === undefined) throw new Error('workbench: scene session unavailable')
+      const content: PromptContentPart[] = []
+      if (contentText !== '') content.push({ type: 'text', text: contentText })
+      for (const file of imageFiles) {
+        const mediaType = sceneImageMediaType(file.type)
+        if (mediaType === undefined) throw new Error(`unsupported image media type: ${file.type || '(empty)'}`)
+        content.push({
+          type: 'image',
+          mediaType,
+          data: await base64ImageOf(file),
+          ...(file.name === '' ? {} : { name: file.name }),
+        })
+      }
+      const result = await bound.session.prompt(content, 'queue')
+      if (!result.ok) {
+        chat.set({ ...chat.getSnapshot(), error: result.error.message })
+        return false
+      }
+      return true
+    } catch (error: unknown) {
+      chat.set({
+        ...chat.getSnapshot(),
+        error: error instanceof Error ? error.message : String(error),
+      })
+      return false
+    } finally {
+      chat.set({ ...chat.getSnapshot(), busy: false })
+    }
+  }
+
+  /** Release this chat's session reference, subscriptions, and any pending retry wait. */
+  const dispose = (): void => {
+    disposed = true
+    cancelWait?.()
+    cancelWait = undefined
+    stopChat?.()
+    stopChat = undefined
+    referenceStore.set(undefined)
+    reference?.release()
+    reference = undefined
+    binding = undefined
+    openingPromise = undefined
+  }
+
+  return { chat, reference: referenceStore, open, send, dispose }
 }
 
 /**
@@ -284,201 +544,12 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       return result.value
     }
 
-    /**
-     * Build one scene chat controller: its conversation store, its model
-     * store, and the session-open / prompt / select verbs behind them.
-     */
-    const createChatController = (options: ChatOptions): ChatController => {
-      const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' })
-      const referenceStore = createSnapshotStore<SessionReference | undefined>(undefined)
-      let reference: SessionReference | undefined
-      let binding: SessionBinding | undefined
-      let openingPromise: Promise<SessionBinding | undefined> | undefined
-      let stopChat: (() => void) | undefined
-
-      /** Subscribe the chat store to the retained session's event feed and lifecycle. */
-      const attachChat = (ref: SessionReference, bound: SessionBinding): void => {
-        reference = ref
-        binding = bound
-        referenceStore.set(ref)
-        const sync = (): void => {
-          chat.set({
-            ...chat.getSnapshot(),
-            messages: chatMessagesFrom(bound.eventSource.getSnapshot().entries),
-            running: bound.session.getSnapshot().running,
-          })
-        }
-        const stopEvents = bound.eventSource.subscribe(() => {
-          const change = bound.eventSource.getSnapshot().change
-          sync()
-          if (change.kind === 'append' && change.entries.some(entry => entry.event.type === 'turn/end')) load()
-        })
-        const stopSession = bound.session.subscribe(sync)
-        stopChat = (): void => {
-          stopEvents()
-          stopSession()
-        }
-        sync()
-      }
-
-      /**
-       * Open, retain, and subscribe this chat's session. With `allowCreate`
-       * false (scene panels), a missing bound Session leaves the panel without
-       * a reference instead of creating a blank Session and rebinding the
-       * domain; sending a message then calls this with creation allowed.
-       */
-      const open = (allowCreate = options.createOnOpen ?? true): Promise<SessionBinding | undefined> => {
-        if (binding !== undefined) return Promise.resolve(binding)
-        if (openingPromise !== undefined) return openingPromise
-        chat.set({ ...chat.getSnapshot(), opening: true })
-        const attempt = (async (): Promise<SessionBinding | undefined> => {
-          let sessionId: CommandSessionId | undefined
-          if (options.persist) {
-            try {
-              const stored = globalThis.localStorage.getItem(options.storageKey)
-              if (typeof stored === 'string' && stored !== '') sessionId = stored as CommandSessionId
-            } catch (error: unknown) {
-              // Storage is optional: without it the console still talks to a session for this page load.
-              void error
-            }
-          }
-          if (sessionId === undefined) sessionId = options.preferred?.()
-          let ref: SessionReference | undefined
-          if (sessionId !== undefined) {
-            const retain = (): SessionReference =>
-              scope.sessions.retain(sessionId, { source: 'workbenchChat', facets: { conversation: true } })
-            let candidate: SessionReference | undefined
-            try {
-              candidate = retain()
-            } catch (error: unknown) {
-              // The list may still be loading right after a page load; refresh once before dropping the stored id.
-              try {
-                await scope.sessions.refresh()
-                candidate = retain()
-              } catch {
-                void error
-              }
-            }
-            if (candidate !== undefined) {
-              try {
-                await candidate.ready
-                ref = candidate
-              } catch (error: unknown) {
-                // The remembered session may be gone; fall back to a fresh one below.
-                void error
-                candidate.release()
-              }
-            }
-          }
-          let created = false
-          if (ref === undefined) {
-            if (!allowCreate) return undefined
-            const createdId = await scope.sessions.create(
-              options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset },
-            )
-            const fresh = scope.sessions.retain(createdId, { source: 'workbenchChat', facets: { conversation: true } })
-            try {
-              await fresh.ready
-            } catch (error: unknown) {
-              fresh.release()
-              throw error
-            }
-            ref = fresh
-            created = true
-            if (options.rename !== undefined) {
-              try {
-                await ref.binding.session.rename(options.rename)
-              } catch (error: unknown) {
-                console.warn('workbench: renaming the scene session failed', error)
-              }
-            }
-          }
-          const bound = ref.binding
-          if (created || options.bindAlways === true) {
-            try {
-              await options.bind(bound)
-            } catch (error: unknown) {
-              console.warn('workbench: binding the scene domain failed', error)
-            }
-          }
-          if (options.persist) {
-            try {
-              globalThis.localStorage.setItem(options.storageKey, bound.sessionId)
-            } catch (error: unknown) {
-              // Session persistence is best effort; a reload without storage opens a new session.
-              void error
-            }
-          }
-          attachChat(ref, bound)
-          return bound
-        })()
-        openingPromise = attempt
-        const settle = (): void => {
-          if (openingPromise === attempt) openingPromise = undefined
-          chat.set({ ...chat.getSnapshot(), opening: false })
-        }
-        attempt.then(settle, settle)
-        return attempt
-      }
-
-      /** Send one message (text and optional pasted images) to this chat's session. */
-      const send = async (text: string, images?: readonly File[]): Promise<boolean> => {
-        const contentText = text.trim()
-        const imageFiles = images ?? []
-        if (contentText === '' && imageFiles.length === 0) return false
-        chat.set({ ...chat.getSnapshot(), error: '', busy: true })
-        try {
-          const bound = await open(true)
-          if (bound === undefined) throw new Error('workbench: scene session unavailable')
-          const content: PromptContentPart[] = []
-          if (contentText !== '') content.push({ type: 'text', text: contentText })
-          for (const file of imageFiles) {
-            const mediaType = sceneImageMediaType(file.type)
-            if (mediaType === undefined) throw new Error(`unsupported image media type: ${file.type || '(empty)'}`)
-            content.push({
-              type: 'image',
-              mediaType,
-              data: await base64ImageOf(file),
-              ...(file.name === '' ? {} : { name: file.name }),
-            })
-          }
-          const result = await bound.session.prompt(content, 'queue')
-          if (!result.ok) {
-            chat.set({ ...chat.getSnapshot(), error: result.error.message })
-            return false
-          }
-          return true
-        } catch (error: unknown) {
-          chat.set({
-            ...chat.getSnapshot(),
-            error: error instanceof Error ? error.message : String(error),
-          })
-          return false
-        } finally {
-          chat.set({ ...chat.getSnapshot(), busy: false })
-        }
-      }
-
-      /** Release this chat's session reference and subscriptions. */
-      const dispose = (): void => {
-        stopChat?.()
-        stopChat = undefined
-        referenceStore.set(undefined)
-        reference?.release()
-        reference = undefined
-        binding = undefined
-        openingPromise = undefined
-      }
-
-      return { chat, reference: referenceStore, open, send, dispose }
-    }
-
     /** One chat controller per memory-domain scene, created on first open. */
     const sceneChats = new Map<string, ChatController>()
     const ensureSceneChat = (domain: string): ChatController => {
       let controller = sceneChats.get(domain)
       if (controller === undefined) {
-        controller = createChatController({
+        controller = createSceneChatController({ sessions: scope.sessions, onTurnEnd: load }, {
           storageKey: `dsh.client.workbench.scene-chat.${domain}`,
           persist: false,
           createOnOpen: false,
