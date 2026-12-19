@@ -70,7 +70,7 @@ afterEach(() => {
 })
 
 describe('workbench scene stage', () => {
-  it('renders the Session conversation instead of the stage inside an open Session', () => {
+  it('keeps the duty and handoff cards beside the Session conversation inside an open Session', () => {
     vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
     const props = face(false)
     render(
@@ -85,7 +85,8 @@ describe('workbench scene stage', () => {
       </WorkbenchEntry>,
     )
     expect(screen.getByTestId('session-body')).toBeTruthy()
-    expect(screen.queryByText('枢密院 · 职责卡')).toBeNull()
+    expect(screen.getByText('枢密院 · 职责卡')).toBeTruthy()
+    expect(screen.getByText('枢密院 · 交接')).toBeTruthy()
   })
 
   it('renders the scene stage on the blank home when a scene is active', () => {

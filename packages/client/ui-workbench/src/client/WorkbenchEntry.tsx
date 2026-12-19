@@ -133,20 +133,45 @@ function inboxLine(text: string, from: string): string {
   return `📥 来自 ${from}：${body}`
 }
 
-/** Domain stage: real tasks plus the scene's own AI conversation panel. */
-function DomainStage({ scene, domain, chat, t, confirmTask }: {
-  scene: SceneView | undefined
+/** Owner-only task confirmation button; disables itself while the write runs. */
+function TaskConfirm({ domain, id, t, confirmTask }: {
   domain: string
-  chat: SceneChatBridge | undefined
+  id: string
   t: (key: WorkbenchKey) => string
   confirmTask: (domain: string, id: string) => Promise<boolean>
 }): ReactNode {
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <button
+      type="button"
+      className={css.hqConfirm}
+      disabled={confirming}
+      onClick={(event) => {
+        event.stopPropagation()
+        setConfirming(true)
+        void confirmTask(domain, id).finally(() => { setConfirming(false) })
+      }}
+    >
+      {t('task.confirm')}
+    </button>
+  )
+}
+
+/**
+ * Duty and handoff panels: the blank-home stage tiles them on the left, and an
+ * open Session keeps them as the side column beside its own conversation.
+ */
+function scenePanels(
+  scene: SceneView | undefined,
+  domain: string,
+  t: (key: WorkbenchKey) => string,
+  confirmTask: (domain: string, id: string) => Promise<boolean>,
+): StagePanel[] {
   const title = scene?.title ?? domain
   const inbox = scene?.inbox ?? []
   const tasks = scene?.tasks ?? []
   const handoff = scene?.handoff ?? null
-  const [confirming, setConfirming] = useState('')
-  const panels: StagePanel[] = [
+  return [
     {
       id: 'identity',
       title: `${title} · ${CHROME.scene.identityHead}`,
@@ -172,18 +197,7 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
                 <span className={css.hqCell}>{task.status} {task.id} · {task.demand}</span>
                 <span className={css.hqSub}>来源 {task.source} · 下一步 {task.next}</span>
                 {!done && (
-                  <button
-                    type="button"
-                    className={css.hqConfirm}
-                    disabled={confirming === task.id}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setConfirming(task.id)
-                      void confirmTask(domain, task.id).finally(() => { setConfirming('') })
-                    }}
-                  >
-                    {t('task.confirm')}
-                  </button>
+                  <TaskConfirm domain={domain} id={task.id} t={t} confirmTask={confirmTask} />
                 )}
               </div>
             )
@@ -209,6 +223,18 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
       ),
     },
   ]
+}
+
+/** Domain stage: real tasks plus the scene's own AI conversation panel. */
+function DomainStage({ scene, domain, chat, t, confirmTask }: {
+  scene: SceneView | undefined
+  domain: string
+  chat: SceneChatBridge | undefined
+  t: (key: WorkbenchKey) => string
+  confirmTask: (domain: string, id: string) => Promise<boolean>
+}): ReactNode {
+  const title = scene?.title ?? domain
+  const panels: StagePanel[] = [...scenePanels(scene, domain, t, confirmTask)]
   if (chat !== undefined) {
     panels.push({
       id: 'chat',
@@ -223,8 +249,9 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
  * Wrap the Conversation scroll body. On the blank home the real home children
  * render untouched while no scene is active; with one active, the scene
  * infobar and stage replace the body in place — no duplicated sidebar or
- * composer. Inside an open Session the Conversation children always render so
- * the Session's own conversation and switching between Sessions stay visible.
+ * composer. Inside an open Session the scene's duty and handoff cards stay in
+ * a side column beside the Session's own conversation, so switching Sessions
+ * replaces only the conversation.
  * @param props - blank-home flag, shared face, locale, wrapped body.
  * @returns a layout-neutral layer around the children.
  */
@@ -256,7 +283,25 @@ export function WorkbenchEntry({
 
   const sceneActive = state.view !== '' || state.domain !== ''
   if (nested) return children
-  if (!hero || !sceneActive) return children
+  if (!sceneActive) return children
+  if (!hero) {
+    if (state.domain === '') return children
+    const scene = mem.scenes.find(item => item.domain === state.domain)
+    const cards = scenePanels(scene, state.domain, t, confirmTask)
+    return (
+      <div className={css.sessionSplit}>
+        <aside className={css.sessionCards}>
+          {cards.map(panel => (
+            <section key={panel.id} className={css.sessionCard}>
+              <div className={css.sessionCardHead}>{panel.title}</div>
+              <div className={css.sessionCardBody}>{panel.content}</div>
+            </section>
+          ))}
+        </aside>
+        <div className={css.sessionChat}>{children}</div>
+      </div>
+    )
+  }
   return (
     <>
       {mem.error !== '' && (
