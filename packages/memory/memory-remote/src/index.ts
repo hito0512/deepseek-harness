@@ -10,7 +10,16 @@ import type {} from '@deepseek-ai/dsh-scene-memory'
 import type { DispatchRecord, RuleProposal } from '@deepseek-ai/dsh-scene-memory/src/board-types.ts'
 import { HANDOFF_FRESH_WINDOW_MS } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import type {
-  CommandBindingView, CommandBoardView, DispatchView, NoticeView, RuleView, SceneBindState, SceneHandoffView, SceneTaskView, SceneView,
+  CommandBindingView,
+  CommandBoardView,
+  DispatchView,
+  NoticeView,
+  RuleView,
+  SceneBindState,
+  SceneHandoffView,
+  SceneTaskView,
+  SceneView,
+  TaskConfirmationView,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -85,6 +94,23 @@ export class MemoryRemoteService extends TypertRemoteService {
         inbox,
       }
     }))
+  }
+
+  /**
+   * Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its
+   * domain's `projects/任务清单.md` and return the written status.
+   * @param domain - Domain whose task list owns the row.
+   * @param id - Task id in the table's first column.
+   * @returns the confirmed domain, id, and written status.
+   * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async confirmTask(domain: string, id: string): Promise<TaskConfirmationView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may confirm tasks', {})
+    }
+    const result = await this.ctx.sceneMemory.updateTaskStatus(domain, '任务清单.md', id, '✅ 完成')
+    return { domain: result.domain, id: result.id, status: result.status }
   }
 
   /**

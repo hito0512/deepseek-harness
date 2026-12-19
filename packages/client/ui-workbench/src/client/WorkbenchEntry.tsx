@@ -1,6 +1,6 @@
 /** Header scene strip (conversation.header.leading) plus the blank-home stage it drives. */
 
-import { useContext, useLayoutEffect, useMemo } from 'react'
+import { useContext, useLayoutEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -9,7 +9,7 @@ import type { PropsLocale, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-s
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import type { ActiveScene, BuiltinView, SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
-import type { NS } from './locales.ts'
+import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
   CommandView, MemoryView, PlanningView, PanelStage, SceneChatBody, SceneChatHead,
@@ -44,6 +44,8 @@ export interface WorkbenchSceneFace {
   onHome: () => void
   onOpenScene: (domain: string) => void
   onOpenView: (view: BuiltinView) => void
+  /** Owner-only task confirmation; resolves true when the task list was rewritten. */
+  confirmTask: (domain: string, id: string) => Promise<boolean>
 }
 
 /** Props of the conversation.header.leading occupant. */
@@ -123,15 +125,18 @@ function inboxLine(text: string, from: string): string {
 }
 
 /** Domain stage: real tasks plus the scene's own AI conversation panel. */
-function DomainStage({ scene, domain, chat }: {
+function DomainStage({ scene, domain, chat, t, confirmTask }: {
   scene: SceneView | undefined
   domain: string
   chat: SceneChatBridge | undefined
+  t: (key: WorkbenchKey) => string
+  confirmTask: (domain: string, id: string) => Promise<boolean>
 }): ReactNode {
   const title = scene?.title ?? domain
   const inbox = scene?.inbox ?? []
   const tasks = scene?.tasks ?? []
   const handoff = scene?.handoff ?? null
+  const [confirming, setConfirming] = useState('')
   const panels: StagePanel[] = [
     {
       id: 'identity',
@@ -147,12 +152,33 @@ function DomainStage({ scene, domain, chat }: {
           ))}
           {tasks.length === 0 ? (
             <div className={css.hqGate}>暂无任务</div>
-          ) : tasks.map(task => (
-            <div key={task.id} className={css.hqRow}>
-              <span className={css.hqCell}>{task.status} {task.id} · {task.demand}</span>
-              <span className={css.hqSub}>来源 {task.source} · 落点 {task.location} · 下一步 {task.next}</span>
-            </div>
-          ))}
+          ) : tasks.map((task) => {
+            const done = task.status.includes('✅')
+            return (
+              <div
+                key={task.id}
+                className={`${css.hqRow}${done ? '' : ` ${css.hqTaskRow}`}`}
+                tabIndex={done ? undefined : 0}
+              >
+                <span className={css.hqCell}>{task.status} {task.id} · {task.demand}</span>
+                <span className={css.hqSub}>来源 {task.source} · 下一步 {task.next}</span>
+                {!done && (
+                  <button
+                    type="button"
+                    className={css.hqConfirm}
+                    disabled={confirming === task.id}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      setConfirming(task.id)
+                      void confirmTask(domain, task.id).finally(() => { setConfirming('') })
+                    }}
+                  >
+                    {t('task.confirm')}
+                  </button>
+                )}
+              </div>
+            )
+          })}
         </>
       ),
     },
@@ -194,7 +220,7 @@ function DomainStage({ scene, domain, chat }: {
  * @returns a layout-neutral layer around the children.
  */
 export function WorkbenchEntry({
-  hero, shared, active, heroFlag, commandChat, sceneChat, viewChat, renderSlot, SessionProvider, children,
+  hero, shared, active, heroFlag, commandChat, sceneChat, viewChat, renderSlot, SessionProvider, children, t, confirmTask,
 }: WorkbenchEntryProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
@@ -214,7 +240,7 @@ export function WorkbenchEntry({
     if (state.view === 'memory') return <MemoryView chat={viewChat('memory')} />
     if (state.domain !== '') {
       const scene = mem.scenes.find(item => item.domain === state.domain)
-      return <DomainStage scene={scene} domain={state.domain} chat={sceneChat(state.domain)} />
+      return <DomainStage scene={scene} domain={state.domain} chat={sceneChat(state.domain)} t={t} confirmTask={confirmTask} />
     }
     return null
   }

@@ -1504,6 +1504,8 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   IndexEntry: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
   IndexStatus: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
   InitializeResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  TaskConfirmationView: 'memory-remote service view is owned by packages/memory/memory-remote/src/types.ts',
+  TaskStatusUpdateResult: 'scene-memory service result is owned by packages/memory/scene-memory/src/store.ts',
   LedgerEntry: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
   LedgerView: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
   NoticeView: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',

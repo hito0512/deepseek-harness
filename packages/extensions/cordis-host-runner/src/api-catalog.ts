@@ -3545,6 +3545,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'one row per domain, ordered by domain id.',
       },
       {
+        signature: '@Remote async confirmTask(domain: string, id: string): Promise<TaskConfirmationView>',
+        description: 'Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its domain\'s `projects/任务清单.md` and return the written status.',
+        parameters: [{ name: 'domain', description: 'Domain whose task list owns the row.' }, { name: 'id', description: 'Task id in the table\'s first column.' }],
+        returns: 'the confirmed domain, id, and written status.',
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+      },
+      {
         signature: '@Remote async notices(): Promise<NoticeView>',
         description: 'The cross-scene notice board, newest first as stored by scene-memory.',
         parameters: [],
@@ -4419,6 +4426,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'domain', description: 'Domain id owning the projects directory.' }, { name: 'name', description: 'Bare file name, e.g. `任务清单.md`.' }],
         returns: 'the UTF-8 file contents, or undefined when absent.',
         throws: ['{SceneMemoryError} `IO_ERROR` when the name is not a bare file name.'],
+      },
+      {
+        signature: 'async updateTaskStatus(domain: string, name: string, id: string, status: string, sessionId?: string): Promise<TaskStatusUpdateResult>',
+        description: 'Change one task\'s status cell in a six-column `项目/任务清单.md` table. The bare file name and task id are validated, the file must exist, and the read-modify-write runs inside the binding queue before an atomic rename.',
+        parameters: [{ name: 'domain', description: 'Domain owning the project file.' }, { name: 'name', description: 'Bare project file name, e.g. `任务清单.md`.' }, { name: 'id', description: 'Task id in the table\'s first column.' }, { name: 'status', description: 'Replacement status for the fourth column.' }, { name: 'sessionId', description: 'Session id used for the scene sovereignty check.' }],
+        returns: 'the updated file and the written status.',
+        throws: ['{SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID` for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.'],
       },
       {
         signature: 'async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void>',
@@ -14247,6 +14261,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'TableValueOf',
     declaration: 'export type TableValueOf<S extends DomainSpec, N extends keyof S[\'tables\']> = S[\'tables\'][N] extends DomainTableSpec<string, infer V> ? V : never;',
+  },
+  {
+    name: 'TaskConfirmationView',
+    declaration: 'export interface TaskConfirmationView {\n    readonly domain: string;\n    readonly id: string;\n    readonly status: string;\n}',
+  },
+  {
+    name: 'TaskStatusUpdateResult',
+    declaration: 'export interface TaskStatusUpdateResult {\n    readonly domain: string;\n    readonly file: string;\n    readonly id: string;\n    readonly status: string;\n    readonly content: string;\n}',
   },
   {
     name: 'TeamTaskAction',

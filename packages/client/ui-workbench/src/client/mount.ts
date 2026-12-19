@@ -270,6 +270,25 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       )
     }
 
+    /** Confirm one duty-card task through the owner-only Host RPC, then reload scenes. */
+    const confirmTask = async (domain: string, id: string): Promise<boolean> => {
+      try {
+        const result = await scope.remote.memory.confirmTask(domain, id)
+        if (!result.ok) {
+          shared.set({ ...shared.getSnapshot(), error: result.error.message })
+          return false
+        }
+        load()
+        return true
+      } catch (error: unknown) {
+        shared.set({
+          ...shared.getSnapshot(),
+          error: error instanceof Error ? error.message : String(error),
+        })
+        return false
+      }
+    }
+
     /**
      * Build one scene chat controller: its conversation store, its model
      * store, and the session-open / prompt / select verbs behind them.
@@ -644,6 +663,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       onHome: goHome,
       onOpenScene: openScene,
       onOpenView: openView,
+      confirmTask,
     })
 
     /** Open the remembered command conversation when the command view is selected. */

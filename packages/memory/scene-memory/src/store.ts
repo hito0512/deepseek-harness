@@ -176,6 +176,20 @@ export interface InitializeResult {
   readonly root: string
 }
 
+/** Result of updating one task row's status cell. */
+export interface TaskStatusUpdateResult {
+  /** Domain whose project file was updated. */
+  readonly domain: string
+  /** Bare project file name that was rewritten. */
+  readonly file: string
+  /** Task id that was matched. */
+  readonly id: string
+  /** Status written into the fourth column. */
+  readonly status: string
+  /** Full file contents after the write. */
+  readonly content: string
+}
+
 /** Result of a handoff write, including the snapshot it archived first. */
 export interface HandoffWriteResult {
   readonly domain: string
@@ -236,6 +250,21 @@ export interface DomainRow {
  */
 export function isDomainId(value: string): boolean {
   return value.length > 0 && /^[\p{L}\p{N}_-]+$/u.test(value) && value !== '.' && value !== '..'
+}
+
+/** Reject anything but a bare file name inside a domain's projects directory. */
+function validateProjectFileName(name: string): void {
+  if (name === '' || name === '.' || name === '..' || name.includes('..')
+    || name.includes('/') || name.includes('\\')) {
+    throw new SceneMemoryError('IO_ERROR', `invalid project file name: ${name}`)
+  }
+}
+
+/** Reject task ids that cannot be matched safely inside a Markdown table cell. */
+function validateTaskId(id: string): void {
+  if (!/^[\p{L}\p{N}._-]+$/u.test(id) || id.length > 64) {
+    throw new SceneMemoryError('BOARD_INVALID', `invalid task id: ${id}`)
+  }
 }
 
 /** Atomic UTF-8 write: stage beside the target, then rename over it. */
@@ -1076,11 +1105,61 @@ export class SceneMemoryStore extends Service {
    * @throws {SceneMemoryError} `IO_ERROR` when the name is not a bare file name.
    */
   async readProject(domain: string, name: string): Promise<string | undefined> {
-    if (name === '' || name === '.' || name === '..' || name.includes('..')
-      || name.includes('/') || name.includes('\\')) {
-      throw new SceneMemoryError('IO_ERROR', `invalid project file name: ${name}`)
-    }
+    validateProjectFileName(name)
     return await readIfPresent(join(this.domainRoot(domain), FILES.projects, name))
+  }
+
+  /**
+   * Change one task's status cell in a six-column `项目/任务清单.md` table.
+   * The bare file name and task id are validated, the file must exist, and the
+   * read-modify-write runs inside the binding queue before an atomic rename.
+   * @param domain - Domain owning the project file.
+   * @param name - Bare project file name, e.g. `任务清单.md`.
+   * @param id - Task id in the table's first column.
+   * @param status - Replacement status for the fourth column.
+   * @param sessionId - Session id used for the scene sovereignty check.
+   * @returns the updated file and the written status.
+   * @throws {SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID`
+   * for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.
+   */
+  async updateTaskStatus(domain: string, name: string, id: string, status: string, sessionId?: string): Promise<TaskStatusUpdateResult> {
+    await this.assertWritable(domain, sessionId)
+    validateProjectFileName(name)
+    const taskId = id.trim()
+    validateTaskId(taskId)
+    const nextStatus = status.trim()
+    if (nextStatus === '' || nextStatus.includes('|') || /[\r\n]/u.test(nextStatus)) {
+      throw new SceneMemoryError('BOARD_INVALID', `invalid task status: ${status}`)
+    }
+    const path = join(this.domainRoot(domain), FILES.projects, name)
+    const content = await this.enqueue(async () => {
+      const raw = await readIfPresent(path)
+      if (raw === undefined) throw new SceneMemoryError('DOMAIN_MISSING', `project file not found: ${name}`)
+      let matches = 0
+      const next = raw.split('\n').map((line) => {
+        if (!line.trim().startsWith('|')) return line
+        const cells = line.split('|')
+        if (cells.length !== 8) return line
+        const idCell = cells[1]
+        const cell = cells[4]
+        if (idCell === undefined || cell === undefined || idCell.trim() !== taskId) return line
+        matches += 1
+        const leading = cell.length - cell.trimStart().length
+        const trailing = cell.length - cell.trimEnd().length
+        const replacement = cell.trim() === ''
+          ? ` ${nextStatus} `
+          : `${cell.slice(0, leading)}${nextStatus}${trailing === 0 ? '' : cell.slice(cell.length - trailing)}`
+        const updated = [...cells]
+        updated[4] = replacement
+        return updated.join('|')
+      }).join('\n')
+      if (matches === 0) throw new SceneMemoryError('BOARD_INVALID', `task not found in ${name}: ${taskId}`)
+      if (matches !== 1) throw new SceneMemoryError('BOARD_INVALID', `duplicate task id in ${name}: ${taskId}`)
+      await atomicWrite(path, next)
+      return next
+    })
+    await this.appendAudit('task-status', domain, { id: taskId, status: nextStatus })
+    return { domain, file: name, id: taskId, status: nextStatus, content }
   }
 
   /**

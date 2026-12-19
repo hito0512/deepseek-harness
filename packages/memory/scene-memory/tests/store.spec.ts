@@ -619,3 +619,59 @@ describe('SceneMemoryStore 私有技能版本', () => {
     expect((await service.skills('cmd'))[0]?.status).toBe('deprecated')
   })
 })
+
+describe('SceneMemoryStore.updateTaskStatus', () => {
+  const table = [
+    '# 任务清单',
+    '',
+    '| 编号 | 来源 | 需求 | 状态 | 落点 | 下一步 |',
+    '|---|---|---|---|---|---|',
+    '| 261219-01 | 机主 | 盯上证收盘 | 🔄 进行中 | projects/a.md | 已验收 |',
+    '| 261219-02 | 命令台 | 异动提醒 | ⏳ 待定 | projects/b.md | 等回执 |',
+    '|  |  | 空编号行 | — | — | — |',
+  ].join('\n')
+
+  async function seed(markdown = table): Promise<{ service: SceneMemoryStore; path: string }> {
+    const service = store()
+    const { root } = await service.initialize('cmd')
+    const path = join(root, 'projects', '任务清单.md')
+    await writeFile(path, markdown, 'utf8')
+    return { service, path }
+  }
+
+  it('按编号只改状态列，原子写回并保留其余行', async () => {
+    const { service, path } = await seed()
+    const result = await service.updateTaskStatus('cmd', '任务清单.md', '261219-02', '✅ 完成')
+    expect(result).toMatchObject({ domain: 'cmd', file: '任务清单.md', id: '261219-02', status: '✅ 完成' })
+    const written = await readFile(path, 'utf8')
+    expect(written).toContain('| 261219-02 | 命令台 | 异动提醒 | ✅ 完成 | projects/b.md | 等回执 |')
+    expect(written).toContain('| 261219-01 | 机主 | 盯上证收盘 | 🔄 进行中 | projects/a.md | 已验收 |')
+    expect(written).toContain('|  |  | 空编号行 | — | — | — |')
+    expect(result.content).toBe(written)
+  })
+
+  it('拒绝非文件名、坏编号、缺失文件、缺失行与重复行', async () => {
+    const { service } = await seed()
+    await expect(service.updateTaskStatus('cmd', '../escape.md', '261219-01', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'IO_ERROR' })
+    await expect(service.updateTaskStatus('cmd', '任务清单.md', 'a|b', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.updateTaskStatus('cmd', '别的清单.md', '261219-01', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'DOMAIN_MISSING' })
+    await expect(service.updateTaskStatus('cmd', '任务清单.md', '261219-99', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    const duplicated = table.replace('| 261219-02 ', '| 261219-01 ')
+    const second = await seed(duplicated)
+    await expect(second.service.updateTaskStatus('cmd', '任务清单.md', '261219-01', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'BOARD_INVALID' })
+  })
+
+  it('绑定会话不能确认别的域的任务', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('other')
+    await service.bindSession('session-cmd', 'cmd')
+    await expect(service.updateTaskStatus('other', '任务清单.md', '261219-01', '✅ 完成', 'session-cmd'))
+      .rejects.toMatchObject({ code: 'DOMAIN_FOREIGN' })
+  })
+})

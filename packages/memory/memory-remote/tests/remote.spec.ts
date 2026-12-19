@@ -23,6 +23,8 @@ interface StoreStub {
   identities: Map<string, Identity | undefined>
   handoffs: Map<string, Handoff | undefined>
   projects: Map<string, string | undefined>
+  confirmed: { domain: string; name: string; id: string; status: string }[]
+  confirmError?: Error
   notices: string | undefined
   posted: { fromDomain: string; text: string }[]
   postError?: Error
@@ -58,6 +60,11 @@ function ctxWith(stub: StoreStub): Context {
         return handoff
       },
       readProject: async (domain: string, name: string) => stub.projects.get(`${domain}/${name}`),
+      updateTaskStatus: async (domain: string, name: string, id: string, status: string) => {
+        if (stub.confirmError !== undefined) throw stub.confirmError
+        stub.confirmed.push({ domain, name, id, status })
+        return { domain, file: name, id, status, content: stub.projects.get(`${domain}/${name}`) ?? '' }
+      },
       readNotices: async () => stub.notices,
       postNotice: async (fromDomain: string, text: string) => {
         if (stub.postError !== undefined) throw stub.postError
@@ -119,6 +126,7 @@ function stub(): StoreStub {
         '|  |  | 空编号行 | ⏳ 待定 | — | — |',
       ].join('\n')],
     ]),
+    confirmed: [],
     notices: undefined,
     posted: [],
     ledger: [],
@@ -284,6 +292,29 @@ describe('memory-remote — Host RPC', () => {
     const res = await service.postNotice('owner 通知')
     expect(res.text).toContain('（来自 命令台）：owner 通知')
     expect(data.posted).toEqual([{ fromDomain: '命令台', text: 'owner 通知' }])
+  })
+
+  it('confirmTask 允许 owner 把任务清单里的指定任务标为完成', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.confirmTask('行情盯盘', '261219-02')).resolves.toEqual({
+      domain: '行情盯盘', id: '261219-02', status: '✅ 完成',
+    })
+    expect(data.confirmed).toEqual([{ domain: '行情盯盘', name: '任务清单.md', id: '261219-02', status: '✅ 完成' }])
+  })
+
+  it('confirmTask 拒绝非 owner，且不触碰任务清单', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
+    await expect(service.confirmTask('行情盯盘', '261219-02')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.confirmed).toEqual([])
+  })
+
+  it('confirmTask 透传 store 的写回错误', async () => {
+    const data = stub()
+    data.confirmError = new Error('BOARD_INVALID: task not found in 任务清单.md: 261219-99')
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.confirmTask('行情盯盘', '261219-99')).rejects.toThrow('task not found')
   })
 
   it('commandBoard 只列出 command 发出与收到的单，以及待机主确认的规则', async () => {

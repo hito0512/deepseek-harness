@@ -193,6 +193,16 @@ Host service behind `ctx.remote.memory`.
 @Remote async scenes(): Promise<SceneView[]>
 
 /**
+ * Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its
+ * domain's `projects/任务清单.md` and return the written status.
+ * @param domain - Domain whose task list owns the row.
+ * @param id - Task id in the table's first column.
+ * @returns the confirmed domain, id, and written status.
+ * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+ */
+@Remote async confirmTask(domain: string, id: string): Promise<TaskConfirmationView>
+
+/**
  * The cross-scene notice board, newest first as stored by scene-memory.
  * @returns the raw notice board text; empty when nothing has been posted.
  */
@@ -420,6 +430,20 @@ async readIdentity(domain: string): Promise<Identity | undefined>
  * @throws {SceneMemoryError} `IO_ERROR` when the name is not a bare file name.
  */
 async readProject(domain: string, name: string): Promise<string | undefined>
+
+/**
+ * Change one task's status cell in a six-column `项目/任务清单.md` table.
+ * The bare file name and task id are validated, the file must exist, and the
+ * read-modify-write runs inside the binding queue before an atomic rename.
+ * @param domain - Domain owning the project file.
+ * @param name - Bare project file name, e.g. `任务清单.md`.
+ * @param id - Task id in the table's first column.
+ * @param status - Replacement status for the fourth column.
+ * @param sessionId - Session id used for the scene sovereignty check.
+ * @returns the updated file and the written status.
+ * @throws {SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID` for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.
+ */
+async updateTaskStatus(domain: string, name: string, id: string, status: string, sessionId?: string): Promise<TaskStatusUpdateResult>
 
 /**
  * Overwrite the file index with the supplied entries.

@@ -188,3 +188,41 @@ header:has([data-workbench-active='true']) > :not([data-conversation-header-lead
   color: var(--dsw-alias-label-tertiary);
   word-break: break-word;
 }
+
+.hqTaskRow {
+  position: relative;
+}
+
+.hqConfirm {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 6px;
+  border: 0;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .12s;
+}
+
+.hqTaskRow:focus-within .hqConfirm {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hqTaskRow:hover .hqConfirm {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+.hqConfirm:disabled {
+  cursor: default;
+  opacity: .5;
+}

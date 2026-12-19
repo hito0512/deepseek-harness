@@ -67,6 +67,16 @@ export interface SceneView {
   readonly inbox: readonly DispatchView[]
 }
 
+/** Result of the owner's manual task confirmation from a workbench duty card. */
+export interface TaskConfirmationView {
+  /** Domain whose task list was updated. */
+  readonly domain: string
+  /** Confirmed task id. */
+  readonly id: string
+  /** Status written into the task table. */
+  readonly status: string
+}
+
 /** Cross-scene notice board content, newest first as stored. */
 export interface NoticeView {
   /** Raw notice board text; empty when nothing has been posted. */
