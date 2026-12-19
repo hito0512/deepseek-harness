@@ -12,7 +12,7 @@ import type { DispatchView, SceneView } from '@deepseek-ai/dsh-memory-remote'
 import type { SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import {
-  CHROME, MEMORY_GROUPS, PLANNING, memoryNodes, type MemoryNode,
+  CHROME, MEMORY_GROUPS, memoryNodes, type MemoryNode,
 } from './sceneData.ts'
 import css from './SceneViews.module.css'
 
@@ -45,9 +45,9 @@ const clampNum = (value: number, low: number, high: number): number =>
 const DEFAULT_TREES: Record<string, TileNode> = {
   command: tileSplit('h', 0.32,
     tileSplit('v', 0.5, tileLeaf('board'), tileLeaf('notice')),
-    tileSplit('h', 0.5,
-      tileSplit('v', 0.34, tileLeaf('inbox'), tileSplit('v', 0.5, tileLeaf('pending'), tileLeaf('list'))),
-      tileSplit('v', 0.34, tileLeaf('gates'), tileSplit('v', 0.5, tileLeaf('pointers'), tileLeaf('chat'))))),
+    tileSplit('h', 0.42,
+      tileSplit('v', 0.5, tileLeaf('inbox'), tileLeaf('pending')),
+      tileLeaf('chat'))),
   project: tileSplit('h', 0.47,
     tileSplit('v', 0.5, tileLeaf('projects'), tileLeaf('projectDetail')),
     tileLeaf('chat')),
@@ -550,56 +550,6 @@ export function commandCards(mem: SharedMemory): StagePanel[] {
             </span>
           </div>
         )),
-    },
-  ]
-}
-
-/** Build the planning domain's data cards from the proposed-note snapshot. */
-export function planningCards(): StagePanel[] {
-  const p = CHROME.plan
-  return [
-    {
-      id: 'list',
-      title: p.list,
-      sub: p.listStat,
-      content: PLANNING.batches.map(batch => (
-        <div key={batch.id} className={css.batch}>
-          <div className={css.bh}>
-            <span className={css.bn}>{batch.name}</span>
-            <span className={css.bt}>{batch.note}</span>
-          </div>
-          {batch.items.map(item => (
-            <div key={item.id} className={css.pitem}>
-              <span className={css.no}>{item.id}</span>
-              <span className={css.pt}>{item.title}</span>
-              <span className={css.pstore}>{item.store}</span>
-            </div>
-          ))}
-        </div>
-      )),
-    },
-    {
-      id: 'gates',
-      title: p.gates,
-      sub: p.gatesStat,
-      content: PLANNING.gates.map(gate => (
-        <div key={gate.id} className={css.gate}>
-          <span className={css.gk}>{gate.id}</span>
-          <span className={css.gx}>{gate.text}</span>
-          <span className={gate.state === 'ok' ? css.gok : css.gwait}>{PLANNING.gateLabel[gate.state]}</span>
-        </div>
-      )),
-    },
-    {
-      id: 'pointers',
-      title: p.pointers,
-      sub: p.pointersStat,
-      content: PLANNING.pointers.map(pointer => (
-        <div key={pointer.id} className={css.ptr}>
-          <div className={css.pp}>{pointer.path}</div>
-          <div className={css.pd}>{pointer.note}</div>
-        </div>
-      )),
     },
   ]
 }

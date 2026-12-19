@@ -12,7 +12,7 @@ import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
-  chatPanel, commandCards, memoryCards, PanelStage, planningCards, projectCards,
+  chatPanel, commandCards, memoryCards, PanelStage, projectCards,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
@@ -257,7 +257,7 @@ function stageSpec(
   switch (domain) {
     case 'command':
       return {
-        cards: [...commandCards(mem), ...planningCards()],
+        cards: commandCards(mem),
         aiTitle: CHROME.overview.ai,
       }
     case '项目':

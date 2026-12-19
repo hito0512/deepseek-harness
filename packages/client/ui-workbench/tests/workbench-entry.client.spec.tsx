@@ -247,7 +247,7 @@ function renderStage(props: ReturnType<typeof face>, hero: boolean) {
 }
 
 describe('per-domain stage cards', () => {
-  it('shows the overview cards (command + planning) on the home stage', () => {
+  it('shows the five overview cards on the home stage without the removed planning snapshots', () => {
     vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
@@ -256,13 +256,13 @@ describe('per-domain stage cards', () => {
     expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
     expect(screen.getByText('收件箱')).toBeTruthy()
     expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
-    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
-    expect(screen.getByText('验收 / 门禁动态')).toBeTruthy()
-    expect(screen.getByText('清单指针')).toBeTruthy()
     expect(screen.getByText('AI · 总览')).toBeTruthy()
     expect(screen.getByText('盯一下收盘')).toBeTruthy()
     expect(screen.getByText('枢密院：派单演示，等回执。')).toBeTruthy()
-    expect(screen.getByText('areas 场景区域表')).toBeTruthy()
+    expect(screen.queryByText('待实现清单 · 按批次')).toBeNull()
+    expect(screen.queryByText('验收 / 门禁动态')).toBeNull()
+    expect(screen.queryByText('清单指针')).toBeNull()
+    expect(screen.queryByText('areas 场景区域表')).toBeNull()
   })
 
   it('keeps the overview cards in the Session side column without the AI card', () => {
@@ -271,7 +271,7 @@ describe('per-domain stage cards', () => {
     expect(screen.getByTestId('session-body')).toBeTruthy()
     expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
     expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
-    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
+    expect(screen.queryByText('待实现清单 · 按批次')).toBeNull()
     expect(screen.queryByText('AI · 总览')).toBeNull()
   })
 
@@ -369,15 +369,15 @@ describe('domain switch rebuilds the stage layout', () => {
     const view = switchableStage()
     const { rerender } = render(view('command'))
 
-    // 总览 / command: dispatch board, notices, inbox, pending, worklist, gates, pointers, AI
+    // 总览 / command: dispatch board, notices, inbox, pending, AI
     expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
     expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
     expect(screen.getByText('收件箱')).toBeTruthy()
     expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
-    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
-    expect(screen.getByText('验收 / 门禁动态')).toBeTruthy()
-    expect(screen.getByText('清单指针')).toBeTruthy()
     expect(screen.getByText('AI · 总览')).toBeTruthy()
+    expect(screen.queryByText('待实现清单 · 按批次')).toBeNull()
+    expect(screen.queryByText('验收 / 门禁动态')).toBeNull()
+    expect(screen.queryByText('清单指针')).toBeNull()
 
     // 项目: project list, project detail, AI
     rerender(view('项目'))
@@ -405,15 +405,15 @@ describe('domain switch rebuilds the stage layout', () => {
     expect(screen.getByText('枢密院 · 交接')).toBeTruthy()
     expect(screen.getByText('AI · 枢密院')).toBeTruthy()
 
-    // back to 总览 / command: all eight cards again
+    // back to 总览 / command: all five cards again
     rerender(view('command'))
     expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
     expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
     expect(screen.getByText('收件箱')).toBeTruthy()
     expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
-    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
-    expect(screen.getByText('验收 / 门禁动态')).toBeTruthy()
-    expect(screen.getByText('清单指针')).toBeTruthy()
     expect(screen.getByText('AI · 总览')).toBeTruthy()
+    expect(screen.queryByText('待实现清单 · 按批次')).toBeNull()
+    expect(screen.queryByText('验收 / 门禁动态')).toBeNull()
+    expect(screen.queryByText('清单指针')).toBeNull()
   })
 })

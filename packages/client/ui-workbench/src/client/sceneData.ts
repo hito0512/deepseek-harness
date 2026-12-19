@@ -36,14 +36,6 @@ export const CHROME = {
   overview: {
     ai: 'AI · 总览',
   },
-  plan: {
-    list: '待实现清单 · 按批次',
-    listStat: '12 项 · 六组 · 取自 proposed note',
-    gates: '验收 / 门禁动态',
-    gatesStat: '取自 Acceptance criteria',
-    pointers: '清单指针',
-    pointersStat: '详细决策留 Agent Note',
-  },
   project: {
     list: '项目清单',
     listSub: '机主口述 · 不扫描电脑',
@@ -81,76 +73,6 @@ export const CHROME = {
   state: { run: '进行', wait: '待接', done: '已回执' },
   field: { criteria: '判据', store: '落盘', ack: '回执' },
 } as const
-
-/** One item in a planning batch. */
-export interface PlanItem {
-  readonly id: string
-  readonly title: string
-  readonly store: string
-}
-
-/** One batch of pending work. */
-export interface PlanBatch {
-  readonly id: string
-  readonly name: string
-  readonly note: string
-  readonly items: readonly PlanItem[]
-}
-
-/** One acceptance gate row. */
-export interface GateRow {
-  readonly id: string
-  readonly text: string
-  readonly state: 'wait' | 'ok' | 'pending'
-}
-
-/** Planning view snapshot: batches, gates, and note pointers. */
-export const PLANNING = {
-  batches: [
-    { id: 'b1', name: '批次 1', note: '共享层补齐 + 场景骨架（地基）', items: [
-      { id: '1', title: 'areas 场景区域表', store: '_shared/areas/' },
-      { id: '2', title: '宿主画像', store: '_shared/宿主画像.md' },
-      { id: '3', title: '§一 §二 骨架与注入', store: '定位段' },
-      { id: '4', title: '专属技能入口', store: 'Identity.skill' },
-    ] },
-    { id: 'bp', name: '并行', note: '宪法机制（独立）', items: [
-      { id: '7', title: '宪法版本与留档', store: '待确认.json + version' },
-    ] },
-    { id: 'b2', name: '批次 2', note: '归档与审计', items: [
-      { id: '5', title: '归档恢复', store: 'restoreFromArchive' },
-      { id: '6', title: '审计覆盖面', store: 'check 扩三类' },
-    ] },
-    { id: 'b3', name: '批次 3', note: '跨场景广播', items: [
-      { id: '8', title: '广播派单与汇总回执', store: 'dispatchBroadcast' },
-    ] },
-    { id: 'b4', name: '批次 4', note: '授权与订阅', items: [
-      { id: '9', title: '授权强度分级与 observe 观察模式', store: 'strength' },
-      { id: '10', title: '规则变更在途工单与复检', store: 'Policy version' },
-      { id: '11', title: '工单按「在等谁」分 stage', store: '七类 stage' },
-      { id: '12', title: '订阅扇出：来源线程后续消息到工单', store: 'Subscription' },
-    ] },
-  ],
-  gates: [
-    { id: 'T1', text: '第 1–12 项各自验收通过行为测试，含 4 条负向路径', state: 'wait' },
-    { id: 'T2', text: 'npx vitest run packages/memory 全绿', state: 'wait' },
-    { id: 'T3', text: 'pnpm run verify-agent-note-format 通过', state: 'wait' },
-    { id: 'T4', text: '契约不变：域布局 / 审计 / check 分级 / 只增历史兼容', state: 'wait' },
-    { id: 'T5', text: '不新增删除用户数据路径；归档只复制或回写正本', state: 'ok' },
-    { id: 'G1', text: 'verify-translation-pairing 会拦单中文笔记，处理方式待机主定', state: 'pending' },
-  ],
-  gateLabel: { wait: '未跑', ok: '铁律', pending: '待定' },
-  pointers: [
-    { id: 'note1', path: '.agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md', note: '清单全文：每项的图上出处、DSH 现状、实现、落点、验收、风险。' },
-    { id: 'note2', path: '.agents/notes/proposed/feature/2026-12-17-plan-scene-for-roadmap-injection.md', note: '规划台交接：清单不自动进上下文，靠 planning 域把 next / blockers 注入开场。' },
-  ],
-  injection: '§〇 只放「当前批次 + 下一步指针」；注入上限 512 B，超长按条截断。',
-} satisfies {
-  batches: readonly PlanBatch[]
-  gates: readonly GateRow[]
-  gateLabel: { wait: string; ok: string; pending: string }
-  pointers: readonly { id: string; path: string; note: string }[]
-  injection: string
-}
 
 /** One memory file excerpt behind a graph node. */
 export interface MemoryFile {

@@ -33,7 +33,7 @@ Compose the client plugin into a Web profile that also mounts the Host service. 
 |---|---|
 | Scene strip | `memory/scenes()` — one button per memory domain (whale home plus every domain) |
 | Handover & new | On the scene stage, the action sits at the right of the AI panel title bar (`AI · <title>`); inside an open Session it stays in the scene strip. It asks the old session's agent to write its §〇 via `memory_handover`, then creates a fresh session, binds it to the same domain, and swaps the scene chat onto it; a failed or timed-out handover aborts before creating a session |
-| `command` stage (总览) | Dispatch board, notice board, inbox, and owner-only pending rules from `memory/commandBoard()` + `memory/notices()`, plus the batched worklist, acceptance gates, and note pointers from the proposed-note snapshot |
+| `command` stage (总览) | Dispatch board, notice board, inbox, and owner-only pending rules from `memory/commandBoard()` + `memory/notices()` |
 | `项目` stage | Project list and project detail cards from the scene's `projects/项目清单.md` seven-column table (`memory/scenes()` → `projects`) |
 | `memory` stage | Clickable memory-library browser over the real saved-memory projection |
 | Other domains | The domain's duty/inbox cards, handoff card, and its AI conversation |
