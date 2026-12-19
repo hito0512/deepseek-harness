@@ -177,6 +177,591 @@ type DomainChanged = DomainChangedPut | DomainChangedDeleted
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — the language sides differ only in locale-specific paired document paths. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxmemoryremote--memoryremoteservice"></a>
+
+### `ctx.memoryRemote` — `MemoryRemoteService`
+
+Host service behind `ctx.remote.memory`.
+
+```ts cordis-catalog
+/**
+ * Every initialized domain with the binding state of its AI panel. A domain
+ * with a live binding and a fresh §〇 reads `ok`; one whose §〇 passed the
+ * freshness window reads `warn`; an unclaimed domain reads `err`.
+ * @returns one row per domain, ordered by domain id.
+ */
+@Remote async scenes(): Promise<SceneView[]>
+
+/**
+ * The cross-scene notice board, newest first as stored by scene-memory.
+ * @returns the raw notice board text; empty when nothing has been posted.
+ */
+@Remote async notices(): Promise<NoticeView>
+
+/**
+ * Post one notice to the shared cross-domain board from the workbench
+ * command console. The store validates the write budget, appends the audit
+ * entry, and the return carries the refreshed board text.
+ * @param text - notice body, single line.
+ * @returns the refreshed board text.
+ * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+ */
+@Remote async postNotice(text: string): Promise<NoticeView>
+
+/**
+ * Ensure the workbench command console's session holds the `command` domain,
+ * creating and seeding the domain on first use.
+ * @param sessionId - Session that runs the command console assistant.
+ * @returns the bound domain's fingerprint and §〇 staleness.
+ * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+ */
+@Remote async bindCommand(sessionId: string): Promise<CommandBindingView>
+
+/**
+ * Bind a scene's AI session to an existing memory domain, taking over the
+ * domain from its previous holder.
+ * @param sessionId - Session that runs the scene's AI panel.
+ * @param domain - Existing memory domain id.
+ * @returns the bound domain's fingerprint and §〇 staleness.
+ * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+ */
+@Remote async bindDomain(sessionId: string, domain: string): Promise<CommandBindingView>
+
+/**
+ * Real shared-layer data for the workbench command console: dispatch orders
+ * sent from `command`, requests addressed to it, and rule proposals still
+ * pending the owner's decision.
+ * @returns the command console board view.
+ */
+@Remote async commandBoard(): Promise<CommandBoardView>
+```
+
+Source: [`packages/memory/memory-remote/src/index.ts`](../../packages/memory/memory-remote/src/index.ts)
+
+<a id="ctxscenememory--scenememorystore"></a>
+
+### `ctx.sceneMemory` — `SceneMemoryStore`
+
+Scene memory service. Owns one data set under the harness home: domains, their handoffs, appended decisions, identity cards, indexes, and archives.
+
+```ts cordis-catalog
+/**
+ * Absolute root for one domain's directory.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+domainRoot(domain: string): string
+
+/**
+ * List domain ids that exist on disk. Underscore-prefixed roots are shared-layer, not domains.
+ * @returns The computed result.
+ */
+async domains(): Promise<string[]>
+
+/**
+ * Create a domain skeleton. An existing handoff is left untouched.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async initialize(domain: string): Promise<InitializeResult>
+
+/**
+ * Read one domain's §〇 handoff.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async readHandoff(domain: string): Promise<Handoff>
+
+/**
+ * Write a new §〇. The previous version is copied into `archive/` before the
+ * current file changes; existing snapshots are never overwritten or removed.
+ * Each snapshot is registered in the file index at write time.
+ * @param domain - Domain id.
+ * @param handoff - Handoff document.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async writeHandoff(domain: string, handoff: Handoff, sessionId?: string): Promise<HandoffWriteResult>
+
+/**
+ * Append one line to the file index; existing lines are never rewritten.
+ * @param domain - Domain id.
+ * @param entry - Index entry.
+ */
+async appendIndexEntry(domain: string, entry: IndexEntry): Promise<void>
+
+/**
+ * Append one write-back payload to the durable decisions log.
+ * @param domain - Domain id.
+ * @param sessionId - Session id.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+async appendDecision(domain: string, text: string, sessionId?: string): Promise<Decision>
+
+/**
+ * Read one domain's candidate write-backs; a missing file means none.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async candidates(domain: string): Promise<readonly CandidateRecord[]>
+
+/**
+ * Record one candidate write-back extracted from a conversation. It stays
+ * pending until the owner accepts or rejects it; nothing else is modified.
+ * @param domain - Domain id.
+ * @param input - Input payload.
+ * @returns The computed result.
+ */
+async proposeCandidate(domain: string, input: { readonly kind?: string readonly text: string readonly evidence: string readonly sessionId?: string }): Promise<CandidateRecord>
+
+/**
+ * Owner accepts one pending candidate: append it to decisions.md and mark accepted.
+ * @param by - Actor performing the change.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async acceptCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord>
+
+/**
+ * Owner rejects one candidate: it stays recorded as rejected, never merged.
+ * @param by - Actor performing the change.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async rejectCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord>
+
+/**
+ * Read a domain's private skill registry; a missing file means none.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async skills(domain: string): Promise<readonly SkillRecord[]>
+
+/**
+ * Read one skill version body; the current version when omitted.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param version - The version argument.
+ * @returns The computed result.
+ */
+async readSkill(domain: string, id: string, version?: number): Promise<string | undefined>
+
+/**
+ * Owner accepts a skill-kind candidate into a draft skill (v1).
+ * @param by - Actor performing the change.
+ * @param candidateId - Candidate id.
+ * @param domain - Domain id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async acceptSkillCandidate(domain: string, candidateId: string, by: string, sessionId?: string): Promise<SkillRecord>
+
+/**
+ * Owner activates a draft skill after its structure check passes.
+ * @param by - Actor performing the change.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async activateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord>
+
+/**
+ * Owner writes a new immutable skill version (draft) without touching older files.
+ * @param by - Actor performing the change.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param sessionId - Session id.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+async reviseSkill(domain: string, id: string, text: string, by: string, sessionId?: string): Promise<SkillRecord>
+
+/**
+ * Owner retires a skill: history stays, status becomes deprecated.
+ * @param by - Actor performing the change.
+ * @param domain - Domain id.
+ * @param id - Record id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async deprecateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord>
+
+/**
+ * 重新生成身份卡与指纹。cardPath 指向现有定位卡时把卡内容哈希一并盖章，
+ * 之后改动定位卡会让 check 报 CARD_STALE。
+ * @param domain - Domain id.
+ * @param input - Input payload.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async stamp(domain: string, input: Omit<Identity, 'fingerprint'>, sessionId?: string): Promise<Identity>
+
+/**
+ * Read the current identity card.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async readIdentity(domain: string): Promise<Identity | undefined>
+
+/**
+ * Read one file from a domain's projects directory by bare file name.
+ * `name` is a file name only — path separators and `..` are rejected — so a
+ * caller cannot reach outside `<domain>/projects/`. Missing files read as
+ * `undefined` instead of throwing.
+ * @param domain - Domain id owning the projects directory.
+ * @param name - Bare file name, e.g. `任务清单.md`.
+ * @returns the UTF-8 file contents, or undefined when absent.
+ * @throws {SceneMemoryError} `IO_ERROR` when the name is not a bare file name.
+ */
+async readProject(domain: string, name: string): Promise<string | undefined>
+
+/**
+ * Overwrite the file index with the supplied entries.
+ * @param domain - Domain id.
+ * @param entries - Index entries.
+ */
+async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void>
+
+/**
+ * One exception entry from the shared exception list.
+ * @param exception - Exception entry.
+ * @returns The computed result.
+ */
+async checkException(exception: ExceptionEntry): Promise<CheckReport>
+
+/**
+ * Structural check over one domain, or every domain when none is given.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async check(domain?: string): Promise<CheckReport[]>
+
+/**
+ * One row per domain, listing missing required files.
+ * @returns The computed result.
+ */
+async list(): Promise<DomainRow[]>
+
+/**
+ * 兼容入口：把域绑定到进程主会话，并原样维护旧的 current-domain 标记。
+ * 主会话取域身份卡声明的会话 id；单会话进程即该会话。
+ * @param domain - Domain id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async useDomain(domain: string, sessionId?: string): Promise<UseResult>
+
+/**
+ * Age in milliseconds of the domain's current §〇 file, or undefined when absent.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async handoffAge(domain: string): Promise<number | undefined>
+
+/**
+ * 会话开场认领：绑定表命中则幂等返回；否则找身份卡盖着本会话 id 的域，
+ * 抢占其绑定（旧会话留一次性提示）、重盖身份卡并审计。全未命中返回 undefined。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async claimBySession(sessionId: string): Promise<ClaimResult | undefined>
+
+/**
+ * Read the shared exception list; entries are data, never scattered in code.
+ * @returns The computed result.
+ */
+async readExceptions(): Promise<Map<string, ExceptionEntry>>
+
+/**
+ * Post one notice to the shared cross-domain board, latest on top. The body
+ * is normalized to one line so it stays a single entry. When the board would
+ * exceed its red line, the oldest entries move to an archive file under
+ * `_shared/archive/`; archived entries are never removed or rewritten.
+ * @param fromDomain - Sending domain.
+ * @param text - Text content.
+ */
+async postNotice(fromDomain: string, text: string): Promise<void>
+
+/**
+ * Read the shared notice board verbatim.
+ * @returns The computed result.
+ */
+async readNotices(): Promise<string | undefined>
+
+/**
+ * Ensure the workbench command console's domain exists and is held by the
+ * given session. A new domain gets a stamped identity card and a §〇 whose
+ * next steps carry the routing rules; an existing domain only changes holder.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async bindCommandConsole(sessionId: string): Promise<UseResult>
+
+/**
+ * 待办板加一行：同一件只许一行，重复文本的未完成行会拒绝。
+ * @param from - Sending domain.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+async addTodo(text: string, from: string): Promise<TodoItem>
+
+/**
+ * 待办做完：填 doneAt，不删行（留档，数据一条不删）。
+ * @param from - Sending domain.
+ * @param id - Record id.
+ * @returns The computed result.
+ */
+async doneTodo(id: string, from: string): Promise<TodoItem>
+
+/**
+ * 挂起太久搬归档段：行保留，只标 archived。
+ * @param from - Sending domain.
+ * @param id - Record id.
+ * @returns The computed result.
+ */
+async archiveTodo(id: string, from: string): Promise<TodoItem>
+
+/**
+ * 待办板读取。
+ * @returns The computed result.
+ */
+async listTodos(): Promise<readonly TodoItem[]>
+
+/**
+ * 总索引登记：按 path upsert，新建或移动时就登记。
+ * @param from - Sending domain.
+ * @param note - Entry note.
+ * @param owner - Entry owner.
+ * @param path - Document path.
+ * @param status - Index status.
+ * @returns The computed result.
+ */
+async setIndexEntry(path: string, status: IndexStatus, from: string, owner?: string, note?: string): Promise<LedgerEntry>
+
+/**
+ * 总索引读取。
+ * @returns The computed result.
+ */
+async listIndex(): Promise<readonly LedgerEntry[]>
+
+/**
+ * 体检结果覆盖写：只留最新一份。
+ * @param report - Health report.
+ * @returns The computed result.
+ */
+async writeHealth(report: Omit<HealthDocument, 'at'> & { at?: string }): Promise<HealthDocument>
+
+/**
+ * 体检结果读取（只显示上一次）。
+ * @returns The computed result.
+ */
+async readHealth(): Promise<HealthDocument | undefined>
+
+/**
+ * 派单：四件套正文写进对方收件箱并落台账。台账只增；同一条活跃线拒绝重发。
+ * @param from - Sending domain.
+ * @param text - Text content.
+ * @param to - Receiving domain.
+ * @returns The computed result.
+ */
+async dispatchOrder(from: string, to: string, text: string): Promise<DispatchRecord>
+
+/**
+ * 回执：受单方带证据回给发起方，台账状态 dispatched → acknowledged，自动销账一半。
+ * @param from - Sending domain.
+ * @param hash - Dispatch hash.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+async acknowledgeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord>
+
+/**
+ * 收尾知悉：发起方可选发一条，台账 acknowledged → closed，本线结束。
+ * @param from - Sending domain.
+ * @param hash - Dispatch hash.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+async closeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord>
+
+/**
+ * 一个域的收件箱：从台账渲染的投递消息（最新在上）。
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async inboxFor(domain: string): Promise<readonly DispatchRecord[]>
+
+/**
+ * 台账两张单：我发出没回的 / 别人在等我回的；派出超过窗口没回执的按「未回执」口径由展示层标注。
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
+async ledgerFor(domain: string): Promise<LedgerView>
+
+/**
+ * 提一条「该立规矩」的候选。依据来源不是机主时只能进 pending——存储层
+ * 拒绝任何形式的自动升格，这是「规则只认机主」的强制力所在。
+ * @param input - Input payload.
+ * @returns The computed result.
+ */
+async proposeRule(input: { readonly text: string readonly why: string readonly source: RuleSource readonly from: string }): Promise<RuleProposal>
+
+/**
+ * 机主拍板：把一条 pending 升为 ruled。`by` 记机主原话，留痕不编造。
+ * @param by - Actor performing the change.
+ * @param decidedText - Decision text.
+ * @param id - Record id.
+ * @returns The computed result.
+ */
+async confirmRule(id: string, decidedText: string, by: string): Promise<RuleProposal>
+
+/**
+ * 机主驳回：留档不删，说明为什么没立。
+ * @param by - Actor performing the change.
+ * @param decidedText - Decision text.
+ * @param id - Record id.
+ * @returns The computed result.
+ */
+async rejectRule(id: string, decidedText: string, by: string): Promise<RuleProposal>
+
+/**
+ * 待确认清单按状态分栏；`ruled` 一栏就是当前生效的规矩集。
+ * @returns The computed result.
+ */
+async rulesView(): Promise<RulesView>
+
+/**
+ * 补写人工环的判据答案；实测环的答案写进来也不采信，只留档。
+ * @param input - Input payload.
+ * @returns The computed result.
+ */
+async writeRingsAnswer(input: { readonly ring: RingId; readonly answer: string; readonly from: string }): Promise<RingsDocument>
+
+/**
+ * 九环自检报告：实测环按台账、人工环按已填答案，指出断在第几环。
+ * @returns The computed result.
+ */
+async ringsReport(): Promise<RingsReport>
+
+/**
+ * 把最新一次自检结果落盘成可读视图。
+ * @returns The computed result.
+ */
+async writeRingsView(): Promise<RingsReport>
+
+/**
+ * 扫四个源头出两张单。`owned` 是已知该谁做但对方还没动的，`orphan` 是挂着
+ * 没人认领的；每件活都带一句「派单 / 自己做 / 问机主」的建议和依据。
+ * @returns The computed result.
+ */
+async triage(): Promise<TriageReport>
+
+/**
+ * 把最新一次分诊结果落盘成可读视图；分诊本身不改写任何源。
+ * @returns The computed result.
+ */
+async writeTriageView(): Promise<TriageReport>
+
+/**
+ * Aggregate identity view across domains: the "who am I" index rendered from
+ * the per-domain identity cards. A view, never a second registry.
+ * @returns The computed result.
+ */
+async identityMap(): Promise<IdentityMapRow[]>
+
+/**
+ * Read the current domain marker, when one was set.
+ * @returns The computed result.
+ */
+async currentDomain(): Promise<string | undefined>
+
+/**
+ * 从进程主会话的同步投影读取摘要，保留旧调用方。
+ * @returns The computed result.
+ */
+currentSummary(): HandoffSummary | undefined
+
+/**
+ * 刷新进程主会话的摘要投影。
+ * @returns The computed result.
+ */
+async refreshSummary(): Promise<HandoffSummary | undefined>
+
+/**
+ * 可等待的摘要读取：返回刷新后的投影。
+ * @returns The computed result.
+ */
+async summary(): Promise<HandoffSummary | undefined>
+
+/**
+ * 按会话同步读取摘要。被抢占会话首次读到一次性接管提示；
+ * 缓存未命中时返回 undefined 并触发一次回填，正确生效由绑定时的显式刷新保证。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+summaryFor(sessionId: string): HandoffSummary | undefined
+
+/**
+ * 从磁盘重算某会话的摘要投影；绑定域不存在时清掉该会话缓存。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async refreshSummaryFor(sessionId: string): Promise<HandoffSummary | undefined>
+
+/**
+ * 读取整张绑定表；首次读取时按 current-domain 迁移到指定会话。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async bindings(sessionId?: string): Promise<Map<string, BindingRow>>
+
+/**
+ * 查询某个会话当前绑定的域名。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async bindingFor(sessionId: string): Promise<string | undefined>
+
+/**
+ * 把域绑定到会话。绑定表是唯一真相：同域的旧持有者行被替换，旧会话留一次性
+ * 接管提示，随后重盖身份卡、刷新本会话摘要并记审计。
+ * @param domain - Domain id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async bindSession(sessionId: string, domain: string): Promise<UseResult>
+
+/**
+ * 只删本会话的绑定行，不触及任何域内数据。
+ * @param sessionId - Session id.
+ */
+async unbindSession(sessionId: string): Promise<void>
+
+/**
+ * 一个会话的绑定与 §〇 新鲜度，供验证工具与命令复用。
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async bindingStatus(sessionId: string): Promise<BindingStatus>
+
+/**
+ * 换会话：新鲜度闸 → 绑表迁移 → 身份卡回写 → 摘要刷新 → 审计；失败时返回原因。
+ * @param force - Whether to override the existing binding.
+ * @param newSessionId - Replacement session id.
+ * @param sessionId - Session id.
+ * @returns The computed result.
+ */
+async rotateSession(sessionId: string, newSessionId: string, force: boolean): Promise<RotateResult>
+```
+
+Source: [`packages/memory/scene-memory/src/store.ts`](../../packages/memory/scene-memory/src/store.ts)
+
 <a id="ctxstorage--storage"></a>
 
 ### `ctx.storage` — `Storage`

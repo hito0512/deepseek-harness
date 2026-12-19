@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-context-memory` 注册一条系统提示 section，承载当前绑定场景记忆域的简短 §〇 交接摘要。文本在每次组装时从存储的摘要投影同步读取，保持在固定字节预算内，只写当前的下一步与卡点；完整交接留在 `/memory` 之后。没有绑定域时该 section 为空且保持稳定。当持久交接需要对模型可见、又不想把完整记忆塞进每次请求时，与 `scene-memory` 一起使用。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -115,7 +115,7 @@ section 名为 `context:scene-memory`。绑定域后，文本写出该域名以�
 - **无完整交接** — 只注入下一步与卡点；完整交接需要 `/memory` 命令。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景 — 点击展开</summary>

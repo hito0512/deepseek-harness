@@ -27,6 +27,8 @@ The webai group turns logged-in web AI chat sites into local capabilities that c
 | [`webai-core`](webai-core/README.md) | Bridge service: ask flow, waits, per-site queues, login, probe, image capture | `ctx.webai` |
 | [`webai-sites`](webai-sites/README.md) | Built-in site descriptors (five sites) and the `webaiSites` availability marker | provides `webaiSites` |
 | [`webai-tools`](webai-tools/README.md) | Model tools: per-site ask, list, login, probe, image | registers on `ctx.tools` |
+| [`webai-provider`](webai-provider/README.md) | Model provider adapter for WebAI answers | registers on `ctx.llm` |
+| [`webai-remote`](webai-remote/README.md) | Typed Host RPC for sites and login | `ctx.webaiRemote` |
 
 -----
 
@@ -35,6 +37,7 @@ The webai group turns logged-in web AI chat sites into local capabilities that c
 
 - [Tools service](../core/tools/README.md) — the tool registry contract the tools package registers on.
 - [Home paths](../util/home-paths/README.md) — how the harness data root is resolved.
+- [Browser use subsystem](../../docs/subsystems/browser-use.md) — named browser-provider ownership used by the site driver.
 
 -----
 

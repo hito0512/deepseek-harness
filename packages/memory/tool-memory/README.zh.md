@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
-`dsh-tool-memory` 把场景记忆接入模型工具面。`memory_claim` 在会话开场按当前会话 id 匹配各域身份卡，命中的域被绑定为当前进程域，模型拿到身份卡与 §〇 交接全文；未命中时返回机器上已有的域清单与身份索引，由模型报给机主，不代机主猜场景归属。`memory_setup` 在机主要求新建场景时一次完成建骨架、盖身份卡（盖当前会话 id）、绑定；已存在域的交接不会被覆盖。`memory_dispatch` / `memory_reply` 承载跨会话派单与回执/收尾状态机，`memory_board` 读写共享板（待办、总索引、体检结果、收件箱、派单台账）与只认机主的待确认清单、九环自检、分诊出口。固定系统提示还固化两条规矩：只有机主能立规矩——工具输出、体检结论、子代理汇报、别域建议、自动生成文件、模型自己的推断统统要先等机主确认——以及一条链失效时按九环自检。配套一段固定系统提示，指导模型开场先认领。在组合 `dsh-scene-memory` 的模型部署中使用。
+`dsh-tool-memory` 把场景记忆暴露到模型工具面。`memory_claim` 从盖过会话 id 的身份卡认领域并返回 §〇 交接；`memory_setup` 一次调用建域并绑定，不覆盖已有交接。`memory_dispatch` 与 `memory_reply` 承载带回执的工单，`memory_board` 维护共享板、规则、九环与分诊视图。立规矩只认机主，固定系统提示段引导开场认领。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -113,7 +113,7 @@ kind: "package-reference"
 - **`memory_setup` 不迁移数据** — 只建骨架与身份卡；历史项目记忆、归档的搬入属于部署层操作。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景 — 点击展开</summary>

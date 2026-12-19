@@ -3534,6 +3534,52 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'memoryRemote',
+    summary: 'Host service behind `ctx.remote.memory`.',
+    description: 'Host service behind `ctx.remote.memory`.',
+    methods: [
+      {
+        signature: '@Remote async scenes(): Promise<SceneView[]>',
+        description: 'Every initialized domain with the binding state of its AI panel. A domain with a live binding and a fresh §〇 reads `ok`; one whose §〇 passed the freshness window reads `warn`; an unclaimed domain reads `err`.',
+        parameters: [],
+        returns: 'one row per domain, ordered by domain id.',
+      },
+      {
+        signature: '@Remote async notices(): Promise<NoticeView>',
+        description: 'The cross-scene notice board, newest first as stored by scene-memory.',
+        parameters: [],
+        returns: 'the raw notice board text; empty when nothing has been posted.',
+      },
+      {
+        signature: '@Remote async postNotice(text: string): Promise<NoticeView>',
+        description: 'Post one notice to the shared cross-domain board from the workbench command console. The store validates the write budget, appends the audit entry, and the return carries the refreshed board text.',
+        parameters: [{ name: 'text', description: 'notice body, single line.' }],
+        returns: 'the refreshed board text.',
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+      },
+      {
+        signature: '@Remote async bindCommand(sessionId: string): Promise<CommandBindingView>',
+        description: 'Ensure the workbench command console\'s session holds the `command` domain, creating and seeding the domain on first use.',
+        parameters: [{ name: 'sessionId', description: 'Session that runs the command console assistant.' }],
+        returns: 'the bound domain\'s fingerprint and §〇 staleness.',
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+      },
+      {
+        signature: '@Remote async bindDomain(sessionId: string, domain: string): Promise<CommandBindingView>',
+        description: 'Bind a scene\'s AI session to an existing memory domain, taking over the domain from its previous holder.',
+        parameters: [{ name: 'sessionId', description: 'Session that runs the scene\'s AI panel.' }, { name: 'domain', description: 'Existing memory domain id.' }],
+        returns: 'the bound domain\'s fingerprint and §〇 staleness.',
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+      },
+      {
+        signature: '@Remote async commandBoard(): Promise<CommandBoardView>',
+        description: 'Real shared-layer data for the workbench command console: dispatch orders sent from `command`, requests addressed to it, and rule proposals still pending the owner\'s decision.',
+        parameters: [],
+        returns: 'the command console board view.',
+      },
+    ],
+  },
+  {
     key: 'messageFeedback',
     summary: 'Canonical message-feedback service.',
     description: 'Canonical message-feedback service. Every operation resolves the wire `sessionId` to a live Session before touching the log. It does so itself rather than through Typert\'s `session` lookup, because that lookup is Agent-bound and refuses a subagent child by design, while feedback needs only the Session behind the id: a live child\'s log is readable and ratable like any other. Mutations append to the live log; `list` reads the final state of the Session\'s feedback projection.',
@@ -4246,6 +4292,406 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Read the session override without applying the deployment default.',
         parameters: [{ name: 'session', description: 'session whose log supplies the override.' }],
         returns: 'the last logged mode, or `undefined` without one.',
+      },
+    ],
+  },
+  {
+    key: 'sceneMemory',
+    summary: 'Scene memory service.',
+    description: 'Scene memory service. Owns one data set under the harness home: domains, their handoffs, appended decisions, identity cards, indexes, and archives.',
+    methods: [
+      {
+        signature: 'domainRoot(domain: string): string',
+        description: 'Absolute root for one domain\'s directory.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async domains(): Promise<string[]>',
+        description: 'List domain ids that exist on disk. Underscore-prefixed roots are shared-layer, not domains.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async initialize(domain: string): Promise<InitializeResult>',
+        description: 'Create a domain skeleton. An existing handoff is left untouched.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readHandoff(domain: string): Promise<Handoff>',
+        description: 'Read one domain\'s §〇 handoff.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async writeHandoff(domain: string, handoff: Handoff, sessionId?: string): Promise<HandoffWriteResult>',
+        description: 'Write a new §〇. The previous version is copied into `archive/` before the current file changes; existing snapshots are never overwritten or removed. Each snapshot is registered in the file index at write time.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'handoff', description: 'Handoff document.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async appendIndexEntry(domain: string, entry: IndexEntry): Promise<void>',
+        description: 'Append one line to the file index; existing lines are never rewritten.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'entry', description: 'Index entry.' }],
+      },
+      {
+        signature: 'async appendDecision(domain: string, text: string, sessionId?: string): Promise<Decision>',
+        description: 'Append one write-back payload to the durable decisions log.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'sessionId', description: 'Session id.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async candidates(domain: string): Promise<readonly CandidateRecord[]>',
+        description: 'Read one domain\'s candidate write-backs; a missing file means none.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async proposeCandidate(domain: string, input: { readonly kind?: string readonly text: string readonly evidence: string readonly sessionId?: string }): Promise<CandidateRecord>',
+        description: 'Record one candidate write-back extracted from a conversation. It stays pending until the owner accepts or rejects it; nothing else is modified.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'input', description: 'Input payload.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async acceptCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord>',
+        description: 'Owner accepts one pending candidate: append it to decisions.md and mark accepted.',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async rejectCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord>',
+        description: 'Owner rejects one candidate: it stays recorded as rejected, never merged.',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async skills(domain: string): Promise<readonly SkillRecord[]>',
+        description: 'Read a domain\'s private skill registry; a missing file means none.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readSkill(domain: string, id: string, version?: number): Promise<string | undefined>',
+        description: 'Read one skill version body; the current version when omitted.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'version', description: 'The version argument.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async acceptSkillCandidate(domain: string, candidateId: string, by: string, sessionId?: string): Promise<SkillRecord>',
+        description: 'Owner accepts a skill-kind candidate into a draft skill (v1).',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'candidateId', description: 'Candidate id.' }, { name: 'domain', description: 'Domain id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async activateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord>',
+        description: 'Owner activates a draft skill after its structure check passes.',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async reviseSkill(domain: string, id: string, text: string, by: string, sessionId?: string): Promise<SkillRecord>',
+        description: 'Owner writes a new immutable skill version (draft) without touching older files.',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'sessionId', description: 'Session id.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async deprecateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord>',
+        description: 'Owner retires a skill: history stays, status becomes deprecated.',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'domain', description: 'Domain id.' }, { name: 'id', description: 'Record id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async stamp(domain: string, input: Omit<Identity, \'fingerprint\'>, sessionId?: string): Promise<Identity>',
+        description: '重新生成身份卡与指纹。cardPath 指向现有定位卡时把卡内容哈希一并盖章， 之后改动定位卡会让 check 报 CARD_STALE。',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'input', description: 'Input payload.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readIdentity(domain: string): Promise<Identity | undefined>',
+        description: 'Read the current identity card.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readProject(domain: string, name: string): Promise<string | undefined>',
+        description: 'Read one file from a domain\'s projects directory by bare file name. `name` is a file name only — path separators and `..` are rejected — so a caller cannot reach outside `<domain>/projects/`. Missing files read as `undefined` instead of throwing.',
+        parameters: [{ name: 'domain', description: 'Domain id owning the projects directory.' }, { name: 'name', description: 'Bare file name, e.g. `任务清单.md`.' }],
+        returns: 'the UTF-8 file contents, or undefined when absent.',
+        throws: ['{SceneMemoryError} `IO_ERROR` when the name is not a bare file name.'],
+      },
+      {
+        signature: 'async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void>',
+        description: 'Overwrite the file index with the supplied entries.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'entries', description: 'Index entries.' }],
+      },
+      {
+        signature: 'async checkException(exception: ExceptionEntry): Promise<CheckReport>',
+        description: 'One exception entry from the shared exception list.',
+        parameters: [{ name: 'exception', description: 'Exception entry.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async check(domain?: string): Promise<CheckReport[]>',
+        description: 'Structural check over one domain, or every domain when none is given.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async list(): Promise<DomainRow[]>',
+        description: 'One row per domain, listing missing required files.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async useDomain(domain: string, sessionId?: string): Promise<UseResult>',
+        description: '兼容入口：把域绑定到进程主会话，并原样维护旧的 current-domain 标记。 主会话取域身份卡声明的会话 id；单会话进程即该会话。',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async handoffAge(domain: string): Promise<number | undefined>',
+        description: 'Age in milliseconds of the domain\'s current §〇 file, or undefined when absent.',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async claimBySession(sessionId: string): Promise<ClaimResult | undefined>',
+        description: '会话开场认领：绑定表命中则幂等返回；否则找身份卡盖着本会话 id 的域， 抢占其绑定（旧会话留一次性提示）、重盖身份卡并审计。全未命中返回 undefined。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readExceptions(): Promise<Map<string, ExceptionEntry>>',
+        description: 'Read the shared exception list; entries are data, never scattered in code.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async postNotice(fromDomain: string, text: string): Promise<void>',
+        description: 'Post one notice to the shared cross-domain board, latest on top. The body is normalized to one line so it stays a single entry. When the board would exceed its red line, the oldest entries move to an archive file under `_shared/archive/`; archived entries are never removed or rewritten.',
+        parameters: [{ name: 'fromDomain', description: 'Sending domain.' }, { name: 'text', description: 'Text content.' }],
+      },
+      {
+        signature: 'async readNotices(): Promise<string | undefined>',
+        description: 'Read the shared notice board verbatim.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async bindCommandConsole(sessionId: string): Promise<UseResult>',
+        description: 'Ensure the workbench command console\'s domain exists and is held by the given session. A new domain gets a stamped identity card and a §〇 whose next steps carry the routing rules; an existing domain only changes holder.',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async addTodo(text: string, from: string): Promise<TodoItem>',
+        description: '待办板加一行：同一件只许一行，重复文本的未完成行会拒绝。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async doneTodo(id: string, from: string): Promise<TodoItem>',
+        description: '待办做完：填 doneAt，不删行（留档，数据一条不删）。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'id', description: 'Record id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async archiveTodo(id: string, from: string): Promise<TodoItem>',
+        description: '挂起太久搬归档段：行保留，只标 archived。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'id', description: 'Record id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async listTodos(): Promise<readonly TodoItem[]>',
+        description: '待办板读取。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async setIndexEntry(path: string, status: IndexStatus, from: string, owner?: string, note?: string): Promise<LedgerEntry>',
+        description: '总索引登记：按 path upsert，新建或移动时就登记。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'note', description: 'Entry note.' }, { name: 'owner', description: 'Entry owner.' }, { name: 'path', description: 'Document path.' }, { name: 'status', description: 'Index status.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async listIndex(): Promise<readonly LedgerEntry[]>',
+        description: '总索引读取。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async writeHealth(report: Omit<HealthDocument, \'at\'> & { at?: string }): Promise<HealthDocument>',
+        description: '体检结果覆盖写：只留最新一份。',
+        parameters: [{ name: 'report', description: 'Health report.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async readHealth(): Promise<HealthDocument | undefined>',
+        description: '体检结果读取（只显示上一次）。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async dispatchOrder(from: string, to: string, text: string): Promise<DispatchRecord>',
+        description: '派单：四件套正文写进对方收件箱并落台账。台账只增；同一条活跃线拒绝重发。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'text', description: 'Text content.' }, { name: 'to', description: 'Receiving domain.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async acknowledgeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord>',
+        description: '回执：受单方带证据回给发起方，台账状态 dispatched → acknowledged，自动销账一半。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'hash', description: 'Dispatch hash.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async closeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord>',
+        description: '收尾知悉：发起方可选发一条，台账 acknowledged → closed，本线结束。',
+        parameters: [{ name: 'from', description: 'Sending domain.' }, { name: 'hash', description: 'Dispatch hash.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async inboxFor(domain: string): Promise<readonly DispatchRecord[]>',
+        description: '一个域的收件箱：从台账渲染的投递消息（最新在上）。',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async ledgerFor(domain: string): Promise<LedgerView>',
+        description: '台账两张单：我发出没回的 / 别人在等我回的；派出超过窗口没回执的按「未回执」口径由展示层标注。',
+        parameters: [{ name: 'domain', description: 'Domain id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async proposeRule(input: { readonly text: string readonly why: string readonly source: RuleSource readonly from: string }): Promise<RuleProposal>',
+        description: '提一条「该立规矩」的候选。依据来源不是机主时只能进 pending——存储层 拒绝任何形式的自动升格，这是「规则只认机主」的强制力所在。',
+        parameters: [{ name: 'input', description: 'Input payload.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async confirmRule(id: string, decidedText: string, by: string): Promise<RuleProposal>',
+        description: '机主拍板：把一条 pending 升为 ruled。`by` 记机主原话，留痕不编造。',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'decidedText', description: 'Decision text.' }, { name: 'id', description: 'Record id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async rejectRule(id: string, decidedText: string, by: string): Promise<RuleProposal>',
+        description: '机主驳回：留档不删，说明为什么没立。',
+        parameters: [{ name: 'by', description: 'Actor performing the change.' }, { name: 'decidedText', description: 'Decision text.' }, { name: 'id', description: 'Record id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async rulesView(): Promise<RulesView>',
+        description: '待确认清单按状态分栏；`ruled` 一栏就是当前生效的规矩集。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async writeRingsAnswer(input: { readonly ring: RingId; readonly answer: string; readonly from: string }): Promise<RingsDocument>',
+        description: '补写人工环的判据答案；实测环的答案写进来也不采信，只留档。',
+        parameters: [{ name: 'input', description: 'Input payload.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async ringsReport(): Promise<RingsReport>',
+        description: '九环自检报告：实测环按台账、人工环按已填答案，指出断在第几环。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async writeRingsView(): Promise<RingsReport>',
+        description: '把最新一次自检结果落盘成可读视图。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async triage(): Promise<TriageReport>',
+        description: '扫四个源头出两张单。`owned` 是已知该谁做但对方还没动的，`orphan` 是挂着 没人认领的；每件活都带一句「派单 / 自己做 / 问机主」的建议和依据。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async writeTriageView(): Promise<TriageReport>',
+        description: '把最新一次分诊结果落盘成可读视图；分诊本身不改写任何源。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async identityMap(): Promise<IdentityMapRow[]>',
+        description: 'Aggregate identity view across domains: the "who am I" index rendered from the per-domain identity cards. A view, never a second registry.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async currentDomain(): Promise<string | undefined>',
+        description: 'Read the current domain marker, when one was set.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'currentSummary(): HandoffSummary | undefined',
+        description: '从进程主会话的同步投影读取摘要，保留旧调用方。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async refreshSummary(): Promise<HandoffSummary | undefined>',
+        description: '刷新进程主会话的摘要投影。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async summary(): Promise<HandoffSummary | undefined>',
+        description: '可等待的摘要读取：返回刷新后的投影。',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'summaryFor(sessionId: string): HandoffSummary | undefined',
+        description: '按会话同步读取摘要。被抢占会话首次读到一次性接管提示； 缓存未命中时返回 undefined 并触发一次回填，正确生效由绑定时的显式刷新保证。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async refreshSummaryFor(sessionId: string): Promise<HandoffSummary | undefined>',
+        description: '从磁盘重算某会话的摘要投影；绑定域不存在时清掉该会话缓存。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async bindings(sessionId?: string): Promise<Map<string, BindingRow>>',
+        description: '读取整张绑定表；首次读取时按 current-domain 迁移到指定会话。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async bindingFor(sessionId: string): Promise<string | undefined>',
+        description: '查询某个会话当前绑定的域名。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async bindSession(sessionId: string, domain: string): Promise<UseResult>',
+        description: '把域绑定到会话。绑定表是唯一真相：同域的旧持有者行被替换，旧会话留一次性 接管提示，随后重盖身份卡、刷新本会话摘要并记审计。',
+        parameters: [{ name: 'domain', description: 'Domain id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async unbindSession(sessionId: string): Promise<void>',
+        description: '只删本会话的绑定行，不触及任何域内数据。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+      },
+      {
+        signature: 'async bindingStatus(sessionId: string): Promise<BindingStatus>',
+        description: '一个会话的绑定与 §〇 新鲜度，供验证工具与命令复用。',
+        parameters: [{ name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async rotateSession(sessionId: string, newSessionId: string, force: boolean): Promise<RotateResult>',
+        description: '换会话：新鲜度闸 → 绑表迁移 → 身份卡回写 → 摘要刷新 → 审计；失败时返回原因。',
+        parameters: [{ name: 'force', description: 'Whether to override the existing binding.' }, { name: 'newSessionId', description: 'Replacement session id.' }, { name: 'sessionId', description: 'Session id.' }],
+        returns: 'The computed result.',
       },
     ],
   },
@@ -6197,6 +6643,108 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'webai',
+    summary: 'The bridge service: sites registry, browser profiles, serial queues, flows.',
+    description: 'The bridge service: sites registry, browser profiles, serial queues, flows.',
+    methods: [
+      {
+        signature: 'profileDir(siteId: string): string',
+        description: 'Absolute profile directory of one site.',
+        parameters: [{ name: 'siteId', description: 'Site id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'productsDir(): string',
+        description: 'Absolute default output directory for answers.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'registerSite(site: SiteDescriptor): void',
+        description: 'Register one site descriptor. Duplicate ids and malformed descriptors fail here, at registration, instead of mid-ask.',
+        parameters: [{ name: 'site', description: 'Site descriptor.' }],
+      },
+      {
+        signature: 'siteIds(): string[]',
+        description: 'Registered site ids in registration order.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'site(siteId: string): SiteDescriptor',
+        description: 'One registered descriptor.',
+        parameters: [{ name: 'siteId', description: 'Site id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'state(): SiteState[]',
+        description: 'Per-site queue/busy/last-result view.',
+        parameters: [],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'ask(siteId: string, text: string): Promise<AskOutcome>',
+        description: 'Ask one site a question: secret gate → per-site serial queue → open page → ask flow. The answer text never touches disk here; the caller (tools layer) owns markdown output rules and previews.',
+        parameters: [{ name: 'siteId', description: 'Site id.' }, { name: 'text', description: 'Text content.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async saveAnswerImage(siteId: string, outPath: string): Promise<{ out: string; how: string; bytes: number }>',
+        description: 'Capture the image of the last answer on a site (豆包生图/封面): original URL download first, rendered screenshot as the fallback, byte-magic sniffed extension. Must run inside the same per-site queue as an ask.',
+        parameters: [{ name: 'outPath', description: 'Destination path.' }, { name: 'siteId', description: 'Site id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async probe(siteIds?: readonly string[]): Promise<{ rows: ProbeRow[]; reportPath: string }>',
+        description: 'Probe a subset (default: every registered site) with the shortest possible question, and write one markdown report for cross-day comparison. A probe row passes when the answer is short and contains 收到.',
+        parameters: [{ name: 'siteIds', description: 'Site ids to probe.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async login(siteId: string): Promise<{ ok: boolean; elapsedMs: number }>',
+        description: 'Open a headed window on the site and wait for a manual sign-in. Any open context on the same profile closes first (the profile directory is locked by a running context). The headed context stays cached, so the following asks reuse it without a second launch.',
+        parameters: [{ name: 'siteId', description: 'Site id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async checkLogin(siteId: string): Promise<boolean>',
+        description: 'Whether the site\'s stored profile still passes the logged-in predicate. Cached after the first check; login success sets true, login timeout and NOT_LOGGED_IN ask failures set false. The first check opens a headless context on the site\'s profile and runs on the site\'s serial queue.',
+        parameters: [{ name: 'siteId', description: 'Site id.' }],
+        returns: 'The computed result.',
+      },
+      {
+        signature: 'async dispose(): Promise<void>',
+        description: 'Close every open browser context (teardown).',
+        parameters: [],
+      },
+    ],
+  },
+  {
+    key: 'webaiRemote',
+    summary: 'Host service behind `ctx.remote.webai`.',
+    description: 'Host service behind `ctx.remote.webai`.',
+    methods: [
+      {
+        signature: '@Remote sites(): WebAiSiteView[]',
+        description: 'Registered sites for the model menu, in registration order. The login flag is `null` when the session has not checked the site\'s profile yet; the client refreshes it per row through `loginState()`.',
+        parameters: [],
+        returns: 'site id, display name, description, and cached login state.',
+      },
+      {
+        signature: '@Remote async loginState(siteId: string): Promise<boolean>',
+        description: 'Whether one site\'s stored profile still passes the logged-in predicate. The first call per session opens a headless browser on the profile; later calls read the cached result until a login or a NOT_LOGGED_IN ask updates it.',
+        parameters: [{ name: 'siteId', description: 'id from `sites()`.' }],
+        returns: 'the login state after any first-time check.',
+      },
+      {
+        signature: '@Remote async login(siteId: string): Promise<WebAiLoginResult>',
+        description: 'Open the site\'s headed login window. Scan-code and captcha are completed by the human in that window; the returned promise settles when the descriptor\'s logged-in predicate passes or the configured login timeout expires.',
+        parameters: [{ name: 'siteId', description: 'id from `sites()`.' }],
+        returns: 'whether login completed, elapsed time, and an error message on failure.',
+      },
+    ],
+  },
+  {
     key: 'webApp',
     summary: 'The Web GUI this process serves, provided by the `web-runtime` row.',
     description: 'The Web GUI this process serves, provided by the `web-runtime` row.',
@@ -6287,6 +6835,54 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Render one index.html body for one Peer: the structured injection table first, then the raw `tapIndex` transforms over the result.',
         parameters: [{ name: 'html', description: 'the raw index.html body.' }, { name: 'peer', description: 'the Peer the page speaks for.' }],
         returns: 'the transformed body.',
+      },
+    ],
+  },
+  {
+    key: 'workbuddy',
+    summary: 'The bridge service: serial queue, ask/probe/models, and last-result state.',
+    description: 'The bridge service: serial queue, ask/probe/models, and last-result state. A `Driver` override lets tests and alternate transports replace the Python driver without touching the flows.',
+    methods: [
+      {
+        signature: 'state(): BridgeState',
+        description: 'Current bridge state.',
+        parameters: [],
+        returns: 'busy flag and the last result or error, when one exists.',
+      },
+      {
+        signature: 'productsDir(): string',
+        description: 'Directory where the bridge writes Markdown answers.',
+        parameters: [],
+        returns: 'the harness-relative products directory.',
+      },
+      {
+        signature: 'async models(): Promise<readonly ModelView[]>',
+        description: 'Models currently available in the desktop app.',
+        parameters: [],
+        returns: 'the model ids and names reported by the app.',
+      },
+      {
+        signature: 'async ask(text: string, model: string = \'\'): Promise<AskOutcome>',
+        description: 'Inject one command and read its answer back. Runs on the serial queue.',
+        parameters: [{ name: 'text', description: 'exact command text.' }, { name: 'model', description: 'optional model; falls back to config default.' }],
+        returns: 'the answer, model, elapsed time, and source session log.',
+      },
+      {
+        signature: 'async save(answer: string, outPath: string = productsRoot()): Promise<{ file: string; chars: number }>',
+        description: 'Write an answer to disk as Markdown and return the path and size.',
+        parameters: [{ name: 'answer', description: 'answer text to write.' }, { name: 'outPath', description: 'target file path; defaults to the bridge products directory.' }],
+        returns: 'the written file path and its character count.',
+      },
+      {
+        signature: 'async probe(): Promise<{ file: string; row: ProbeRow }>',
+        description: 'Health check: send the probe command and record a report.',
+        parameters: [],
+        returns: 'the report file path and the probe result row.',
+      },
+      {
+        signature: 'assertModelAvailable(id: string, models: readonly ModelView[]): void',
+        description: 'Reject an unknown model id early with a named error.',
+        parameters: [{ name: 'id', description: 'model id or name to check.' }, { name: 'models', description: 'models reported by the app.' }],
       },
     ],
   },
@@ -7917,6 +8513,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BindingOrigin = \'created\' | \'referenced\' | \'discovered\' | \'tracked\';',
   },
   {
+    name: 'BindingRow',
+    declaration: 'export interface BindingRow {\n    readonly domain: string;\n    readonly boundAt: string;\n    readonly fingerprint: string;\n}',
+  },
+  {
+    name: 'BindingStatus',
+    declaration: 'export interface BindingStatus {\n    readonly bound: boolean;\n    readonly domain?: string;\n    readonly fingerprint?: string;\n    readonly handoffAgeMs?: number;\n    readonly stale: boolean;\n    readonly row?: BindingRow;\n}',
+  },
+  {
     name: 'BoxProps',
     declaration: 'export interface BoxProps {\n    readonly flexDirection?: \'row\' | \'column\' | undefined;\n    readonly paddingX?: number | undefined;\n    readonly paddingY?: number | undefined;\n    readonly padding?: number | undefined;\n    readonly gap?: number | undefined;\n    readonly border?: boolean | string | undefined;\n    readonly borderColor?: string | undefined;\n    readonly children?: UiNode | undefined;\n}',
   },
@@ -7935,6 +8539,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'BrandedNumber',
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
+  },
+  {
+    name: 'BridgeState',
+    declaration: 'export interface BridgeState {\n    readonly busy: boolean;\n    readonly last?: AskOutcome;\n    readonly lastError?: string;\n}',
   },
   {
     name: 'BrowserDetailsReport',
@@ -7967,6 +8575,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CachedSnapshotOptions',
     declaration: 'export interface CachedSnapshotOptions {\n    readonly acceptLowerFormatVersion?: boolean;\n}',
+  },
+  {
+    name: 'CandidateKind',
+    declaration: 'export type CandidateKind = \'decision\' | \'handoff\' | \'rule\' | \'skill\' | \'project\';',
+  },
+  {
+    name: 'CandidateRecord',
+    declaration: 'export interface CandidateRecord {\n    readonly id: string;\n    readonly kind: CandidateKind;\n    readonly text: string;\n    readonly evidence: string;\n    readonly from: string;\n    readonly at: string;\n    readonly state: CandidateState;\n    readonly decidedBy?: string;\n    readonly decidedAt?: string;\n}',
+  },
+  {
+    name: 'CandidateState',
+    declaration: 'export type CandidateState = \'pending\' | \'accepted\' | \'rejected\';',
   },
   {
     name: 'ChangeRequestActivity',
@@ -8077,8 +8697,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ChatHistoryExportRequestOutcome = \'created\' | \'exists\' | \'no-chat-user\';',
   },
   {
+    name: 'CheckFinding',
+    declaration: 'export interface CheckFinding {\n    readonly code: string;\n    readonly path: string;\n    readonly message: string;\n    readonly severity: FindingSeverity;\n}',
+  },
+  {
     name: 'CheckpointRows',
     declaration: 'export type CheckpointRows = SessionStoredStateRows;',
+  },
+  {
+    name: 'CheckReport',
+    declaration: 'export interface CheckReport {\n    readonly domain: string;\n    readonly ok: boolean;\n    readonly findings: readonly CheckFinding[];\n}',
   },
   {
     name: 'ChecksRollup',
@@ -8091,6 +8719,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ClaimOutcome',
     declaration: 'export interface ClaimOutcome {\n    readonly claimed: number;\n    readonly skipped: number;\n}',
+  },
+  {
+    name: 'ClaimResult',
+    declaration: 'export interface ClaimResult {\n    readonly domain: string;\n    readonly identity: Identity | undefined;\n    readonly handoff: Handoff;\n    readonly stale: boolean;\n    readonly claimed: boolean;\n    readonly fingerprint?: string;\n    readonly boundSession?: string;\n    readonly takeover?: boolean;\n    readonly previousSessionId?: string;\n}',
   },
   {
     name: 'CliAccountDictionaries',
@@ -8147,6 +8779,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'CollectedOutput',
     declaration: 'export interface CollectedOutput {\n    text: string;\n    truncated: boolean;\n    spillPath?: string;\n}',
+  },
+  {
+    name: 'CommandBindingView',
+    declaration: 'export interface CommandBindingView {\n    readonly domain: string;\n    readonly fingerprint: string;\n    readonly stale: boolean;\n}',
+  },
+  {
+    name: 'CommandBoardView',
+    declaration: 'export interface CommandBoardView {\n    readonly dispatches: readonly DispatchView[];\n    readonly inbox: readonly DispatchView[];\n    readonly pending: readonly RuleView[];\n}',
   },
   {
     name: 'CommandDefinition',
@@ -8601,6 +9241,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface DailyScheduleRecord {\n    readonly id: ScheduleId;\n    readonly kind: \'daily\';\n    readonly title: string;\n    readonly prompt: string;\n    readonly time: string;\n    readonly timeZone: string;\n    readonly scheduledAt: string;\n}',
   },
   {
+    name: 'Decision',
+    declaration: 'export interface Decision {\n    readonly text: string;\n    readonly at: string;\n}',
+  },
+  {
     name: 'DeepSeekApiKeyHeader',
     declaration: 'export type DeepSeekApiKeyHeader = \'authorization\' | \'x-api-key\';',
   },
@@ -8821,6 +9465,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface DirectoryRegistrationHandle {\n    (): void;\n    replace(entries: readonly LlmConfigurableProvider[]): void;\n}',
   },
   {
+    name: 'DispatchRecord',
+    declaration: 'export interface DispatchRecord {\n    readonly hash: string;\n    readonly from: string;\n    readonly to: string;\n    readonly at: string;\n    readonly text: string;\n    readonly state: DispatchState;\n    readonly delivered: \'inbox\' | \'steer\';\n    readonly thread: number;\n    readonly ackAt?: string;\n    readonly ackText?: string;\n    readonly closedAt?: string;\n    readonly closedText?: string;\n}',
+  },
+  {
+    name: 'DispatchState',
+    declaration: 'export type DispatchState = \'dispatched\' | \'acknowledged\' | \'closed\';',
+  },
+  {
+    name: 'DispatchView',
+    declaration: 'export interface DispatchView {\n    readonly hash: string;\n    readonly from: string;\n    readonly to: string;\n    readonly text: string;\n    readonly state: \'dispatched\' | \'acknowledged\' | \'closed\';\n    readonly at: string;\n    readonly ackText?: string;\n    readonly closedText?: string;\n}',
+  },
+  {
     name: 'DocumentRenderer',
     declaration: 'export type DocumentRenderer = \'libreoffice\' | \'poppler\';',
   },
@@ -8859,6 +9515,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'DomainImpl',
     declaration: 'export class DomainImpl {\n    readonly name: string;\n    constructor(private readonly ctx: Context, spec: DomainSpec, private readonly unit: KvUnit, records: Map<string, Map<string, unknown>>, globalValue: unknown, private readonly onClosed: () => void);\n    get global(): DomainGlobal<unknown>;\n    table(name: string): KvTable<string, unknown>;\n    close(): Promise<void>;\n}',
+  },
+  {
+    name: 'DomainRow',
+    declaration: 'export interface DomainRow {\n    readonly domain: string;\n    readonly missing: readonly string[];\n}',
   },
   {
     name: 'DomainSpec',
@@ -8905,6 +9565,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface EditGoalRequest {\n    readonly objective?: string;\n    readonly maxGoalRounds?: number;\n}',
   },
   {
+    name: 'ElementLike',
+    declaration: 'export interface ElementLike {\n    innerText(): Promise<string>;\n    getAttribute(name: string): Promise<string | null>;\n    screenshot(): Promise<Uint8Array>;\n}',
+  },
+  {
     name: 'EncodedFileAttachment',
     declaration: 'export interface EncodedFileAttachment {\n    data: string;\n    name?: string;\n}',
   },
@@ -8939,6 +9603,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'EveryScheduleRecord',
     declaration: 'export interface EveryScheduleRecord {\n    readonly id: ScheduleId;\n    readonly kind: \'every\';\n    readonly title: string;\n    readonly prompt: string;\n    readonly everySeconds: number;\n    readonly scheduledAt: string;\n}',
+  },
+  {
+    name: 'ExceptionEntry',
+    declaration: 'export interface ExceptionEntry {\n    readonly id: string;\n    readonly title?: string;\n    readonly roots: readonly ExceptionRoot[];\n    readonly card?: string;\n    readonly why?: string;\n}',
+  },
+  {
+    name: 'ExceptionRoot',
+    declaration: 'export interface ExceptionRoot {\n    readonly path: string;\n    readonly label: string;\n    readonly kind: \'file\' | \'dir\';\n}',
   },
   {
     name: 'ExecHostCapabilities',
@@ -9127,6 +9799,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'FileUploadValue',
     declaration: 'export interface FileUploadValue {\n    readonly receiptId: FileUploadReceiptId;\n    readonly file: FileAttachmentRef;\n}',
+  },
+  {
+    name: 'FindingSeverity',
+    declaration: 'export type FindingSeverity = \'problem\' | \'warn\';',
   },
   {
     name: 'FinishReason',
@@ -9673,8 +10349,40 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface GrantRecord {\n    readonly kind: \'grant\';\n    readonly payload: unknown;\n}',
   },
   {
+    name: 'Handoff',
+    declaration: 'export interface Handoff {\n    readonly lastHandover: string;\n    readonly projects: readonly HandoffProjectRef[];\n    readonly changes: readonly HandoffChange[];\n    readonly next: readonly HandoffNext[];\n    readonly blockers: readonly HandoffBlocker[];\n    readonly updatedAt?: string;\n}',
+  },
+  {
+    name: 'HandoffBlocker',
+    declaration: 'export interface HandoffBlocker {\n    readonly text: string;\n}',
+  },
+  {
+    name: 'HandoffChange',
+    declaration: 'export interface HandoffChange {\n    readonly text: string;\n}',
+  },
+  {
+    name: 'HandoffNext',
+    declaration: 'export interface HandoffNext {\n    readonly text: string;\n}',
+  },
+  {
+    name: 'HandoffProjectRef',
+    declaration: 'export interface HandoffProjectRef {\n    readonly id: string;\n    readonly title: string;\n    readonly state: IndexState;\n}',
+  },
+  {
+    name: 'HandoffSummary',
+    declaration: 'export interface HandoffSummary {\n    readonly domain: string;\n    readonly next: readonly string[];\n    readonly blockers: readonly string[];\n    readonly truncated: boolean;\n    readonly fingerprint?: string;\n    readonly handoffAgeMs?: number;\n    readonly notice?: string;\n    readonly positioning?: string;\n}',
+  },
+  {
+    name: 'HandoffWriteResult',
+    declaration: 'export interface HandoffWriteResult {\n    readonly domain: string;\n    readonly snapshot: string | undefined;\n    readonly handoff: Handoff;\n}',
+  },
+  {
     name: 'HarnessError',
     declaration: 'export class HarnessError extends Error {\n    readonly code: string;\n    constructor(message: string, code: string, options?: ErrorOptions);\n}',
+  },
+  {
+    name: 'HealthDocument',
+    declaration: 'export interface HealthDocument {\n    readonly at: string;\n    readonly from: string;\n    readonly ok: boolean;\n    readonly problems: readonly string[];\n    readonly warnings: readonly string[];\n}',
   },
   {
     name: 'HookBudget',
@@ -9711,6 +10419,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'HostResolver',
     declaration: 'export type HostResolver = (hostname: string) => Promise<readonly string[]>;',
+  },
+  {
+    name: 'Identity',
+    declaration: 'export interface Identity {\n    readonly id: string;\n    readonly title: string;\n    readonly duties: readonly string[];\n    readonly boundaries: string;\n    readonly fingerprint: string;\n    readonly sessionId?: string;\n    readonly cardPath?: string;\n    readonly cardFingerprint?: string;\n}',
+  },
+  {
+    name: 'IdentityMapRow',
+    declaration: 'export interface IdentityMapRow {\n    readonly domain: string;\n    readonly title: string | undefined;\n    readonly sessionId: string | undefined;\n    readonly cardPath: string | undefined;\n    readonly duties: number;\n}',
   },
   {
     name: 'ImActivity',
@@ -10177,12 +10893,28 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface IncompatiblePlugin {\n    name: string;\n    version: string;\n    runtimeVersion: string;\n    requirements: Record<string, string>;\n}',
   },
   {
+    name: 'IndexEntry',
+    declaration: 'export interface IndexEntry {\n    readonly path: string;\n    readonly state: IndexState;\n}',
+  },
+  {
     name: 'IndexInjection',
     declaration: 'export type IndexInjection = {\n    kind: \'global\';\n    name: string;\n    value: unknown;\n} | {\n    kind: \'script\';\n    placement: IndexInjectionPlacement;\n    text: string;\n} | {\n    kind: \'script-src\';\n    placement: IndexInjectionPlacement;\n    src: string;\n} | {\n    kind: \'script-preload\';\n    src: string;\n} | {\n    kind: \'style\';\n    text: string;\n} | {\n    kind: \'html\';\n    placement: IndexInjectionPlacement;\n    html: string;\n};',
   },
   {
     name: 'IndexInjectionPlacement',
     declaration: 'export type IndexInjectionPlacement = \'head\' | \'body\';',
+  },
+  {
+    name: 'IndexState',
+    declaration: 'export type IndexState = \'active\' | \'standing\' | \'archived\' | \'pending-cleanup\';',
+  },
+  {
+    name: 'IndexStatus',
+    declaration: 'export type IndexStatus = \'active\' | \'standing\' | \'archived\' | \'sweep\';',
+  },
+  {
+    name: 'InitializeResult',
+    declaration: 'export interface InitializeResult {\n    readonly domain: string;\n    readonly created: boolean;\n    readonly root: string;\n}',
   },
   {
     name: 'InspectOptions',
@@ -10375,6 +11107,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'KvUnitDescriptor',
     declaration: 'export interface KvUnitDescriptor {\n    readonly name: string;\n    readonly version: number;\n    readonly tables: readonly string[];\n    readonly hasGlobal: boolean;\n    readonly layout?: \'single\' | \'per-record\';\n    readonly compatibleVersions?: readonly number[];\n}',
+  },
+  {
+    name: 'LedgerEntry',
+    declaration: 'export interface LedgerEntry {\n    readonly path: string;\n    readonly status: IndexStatus;\n    readonly at: string;\n    readonly owner?: string;\n    readonly note?: string;\n}',
+  },
+  {
+    name: 'LedgerView',
+    declaration: 'export interface LedgerView {\n    readonly sentUnacked: readonly DispatchRecord[];\n    readonly receivedWaiting: readonly DispatchRecord[];\n    readonly unackWindowMs: number;\n}',
   },
   {
     name: 'ListBundlesOptions',
@@ -10857,6 +11597,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ModelReasoningEffort {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n}',
   },
   {
+    name: 'ModelView',
+    declaration: 'export interface ModelView {\n    readonly id: string;\n    readonly name: string;\n}',
+  },
+  {
     name: 'ModEvents',
     declaration: 'export interface ModEvents {\n    \'session.start\': {\n        input: SessionStartInput;\n        result: SessionStartResult;\n    };\n    \'session.end\': {\n        input: SessionEndInput;\n        result: SessionEndResult;\n    };\n    \'prompt.submit\': {\n        input: PromptSubmitInput;\n        result: PromptSubmitResult;\n    };\n    \'turn.start\': {\n        input: TurnStartInput;\n        result: TurnStartResult;\n    };\n    \'turn.complete\': {\n        input: TurnCompleteInput;\n        result: TurnCompleteResult;\n    };\n    \'tool.call\': {\n        input: ToolCallInput;\n        result: ToolCallResult;\n    };\n    \'command.run\': {\n        input: CommandRunInput;\n        result: CommandRunResult;\n    };\n    \'ui.render\': {\n        input: UiRenderInput;\n        result: UiRenderResult;\n    };\n}',
   },
@@ -10891,6 +11635,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'NormalRetryPolicyConfig',
     declaration: 'export interface NormalRetryPolicyConfig {\n    mode: \'normal\';\n    maxRetries?: number;\n    retryableCodes?: string[];\n    backoff?: BackoffConfig;\n}',
+  },
+  {
+    name: 'NoticeView',
+    declaration: 'export interface NoticeView {\n    readonly text: string;\n}',
   },
   {
     name: 'NpmFileSource',
@@ -11031,6 +11779,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'PackageResult',
     declaration: 'export interface PackageResult {\n    exitCode: number;\n    output: string;\n    truncated: boolean;\n    logPath: string;\n    kind?: PluginInstallFailureKind;\n    timedOut?: boolean;\n    incompatible?: IncompatiblePlugin[];\n    unmet?: \'unexpected-package\' | \'not-bundle\';\n}',
+  },
+  {
+    name: 'PageLike',
+    declaration: 'export interface PageLike {\n    $(selector: string): Promise<ElementLike | null>;\n    $$(selector: string): Promise<ElementLike[]>;\n    fill(selector: string, text: string): Promise<void>;\n    url(): string;\n    keyboard: {\n        press(key: string): Promise<void>;\n    };\n    goto(url: string, options?: {\n        waitUntil?: \'load\' | \'domcontentloaded\' | \'networkidle\';\n    }): Promise<unknown>;\n}',
   },
   {
     name: 'PaidTranslationProvider',
@@ -11773,12 +12525,56 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type ReviewVerdict = \'approved\' | \'changes-requested\' | \'commented\' | \'dismissed\';',
   },
   {
+    name: 'RingId',
+    declaration: 'export type RingId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;',
+  },
+  {
+    name: 'RingsDocument',
+    declaration: 'export interface RingsDocument {\n    readonly at: string;\n    readonly from: string;\n    readonly answers: Readonly<Record<string, string>>;\n}',
+  },
+  {
+    name: 'RingsReport',
+    declaration: 'export interface RingsReport {\n    readonly at: string;\n    readonly rings: readonly RingStatus[];\n    readonly firstBrokenRing?: RingId;\n    readonly incidents: readonly string[];\n}',
+  },
+  {
+    name: 'RingStatus',
+    declaration: 'export interface RingStatus {\n    readonly id: RingId;\n    readonly name: string;\n    readonly criterion: string;\n    readonly measured: boolean;\n    readonly verdict: RingVerdict;\n    readonly answer?: string;\n    readonly evidence?: string;\n    readonly at?: string;\n}',
+  },
+  {
+    name: 'RingVerdict',
+    declaration: 'export type RingVerdict = \'verified\' | \'claimed\' | \'missing\';',
+  },
+  {
+    name: 'RotateResult',
+    declaration: 'export interface RotateResult {\n    readonly ok: boolean;\n    readonly domain?: string;\n    readonly from: string;\n    readonly to: string;\n    readonly handoffAgeMs?: number;\n    readonly stale: boolean;\n    readonly fingerprint?: string;\n    readonly reason?: string;\n}',
+  },
+  {
     name: 'RpcId',
     declaration: 'export type RpcId = Branded<\'rpc-id\'>;',
   },
   {
     name: 'RRuleScheduleRecord',
     declaration: 'export interface RRuleScheduleRecord {\n    readonly kind: \'rrule\';\n    readonly id: ScheduleId;\n    readonly title: string;\n    readonly prompt: string;\n    readonly rrule: string;\n    readonly scheduledAt: string;\n}',
+  },
+  {
+    name: 'RuleProposal',
+    declaration: 'export interface RuleProposal {\n    readonly id: string;\n    readonly text: string;\n    readonly why: string;\n    readonly source: RuleSource;\n    readonly from: string;\n    readonly at: string;\n    readonly state: RuleState;\n    readonly decidedAt?: string;\n    readonly decidedText?: string;\n}',
+  },
+  {
+    name: 'RuleSource',
+    declaration: 'export type RuleSource = \'owner\' | \'owner-approved\' | \'tool\' | \'check\' | \'subagent\' | \'peer\' | \'generated\' | \'inference\';',
+  },
+  {
+    name: 'RuleState',
+    declaration: 'export type RuleState = \'pending\' | \'ruled\' | \'rejected\';',
+  },
+  {
+    name: 'RulesView',
+    declaration: 'export interface RulesView {\n    readonly pending: readonly RuleProposal[];\n    readonly ruled: readonly RuleProposal[];\n    readonly rejected: readonly RuleProposal[];\n    readonly authoritySources: readonly RuleSource[];\n}',
+  },
+  {
+    name: 'RuleView',
+    declaration: 'export interface RuleView {\n    readonly id: string;\n    readonly text: string;\n    readonly why: string;\n    readonly source: string;\n    readonly from: string;\n    readonly at: string;\n}',
   },
   {
     name: 'RunnerFailureRule',
@@ -11831,6 +12627,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SaveTextSpill',
     declaration: 'export interface SaveTextSpill {\n    owner: SpillOwner;\n    source: SpillSource;\n    suggestedName: string;\n    content: string;\n}',
+  },
+  {
+    name: 'SceneBindState',
+    declaration: 'export type SceneBindState = \'ok\' | \'warn\' | \'err\';',
+  },
+  {
+    name: 'SceneHandoffView',
+    declaration: 'export interface SceneHandoffView {\n    readonly lastHandover: string;\n    readonly next: readonly string[];\n    readonly blockers: readonly string[];\n}',
+  },
+  {
+    name: 'SceneTaskView',
+    declaration: 'export interface SceneTaskView {\n    readonly id: string;\n    readonly source: string;\n    readonly demand: string;\n    readonly status: string;\n    readonly location: string;\n    readonly next: string;\n}',
+  },
+  {
+    name: 'SceneView',
+    declaration: 'export interface SceneView {\n    readonly domain: string;\n    readonly title: string;\n    readonly state: SceneBindState;\n    readonly sessionId: string;\n    readonly fingerprint: string;\n    readonly handoffAgeMs: number | null;\n    readonly duties: readonly string[];\n    readonly boundaries: string;\n    readonly handoff: SceneHandoffView | null;\n    readonly tasks: readonly SceneTaskView[];\n    readonly inbox: readonly DispatchView[];\n}',
   },
   {
     name: 'ScheduleCatalogEntry',
@@ -12917,6 +13729,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type SignInErrorCode = \'no-response\' | \'network\' | \'protocol\' | \'expired\' | \'storage\';',
   },
   {
+    name: 'SiteDescriptor',
+    declaration: 'export interface SiteDescriptor {\n    readonly id: string;\n    readonly name: string;\n    readonly url: string;\n    readonly description: string;\n    loggedIn(page: PageLike): Promise<boolean>;\n    readonly inputSel: string;\n    send(page: PageLike): Promise<void>;\n    readonly answerSel: string;\n    readonly wait: WaitPolicy;\n    readonly headless?: boolean;\n}',
+  },
+  {
+    name: 'SiteState',
+    declaration: 'export interface SiteState {\n    readonly siteId: string;\n    readonly busy: boolean;\n    readonly last?: AskOutcome;\n    readonly lastError?: string;\n}',
+  },
+  {
     name: 'SkillCandidate',
     declaration: 'export interface SkillCandidate extends SkillSummary {\n    readonly rank: number;\n    readonly locator: unknown;\n    readonly metadata?: Readonly<Record<string, unknown>>;\n}',
   },
@@ -12961,6 +13781,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface SkillProviderObservation {\n    readonly candidates: readonly SkillCandidate[];\n    readonly complete: boolean;\n}',
   },
   {
+    name: 'SkillRecord',
+    declaration: 'export interface SkillRecord {\n    readonly id: string;\n    readonly name: string;\n    readonly description: string;\n    readonly status: SkillStatus;\n    readonly version: number;\n    readonly from: string;\n    readonly at: string;\n    readonly updatedAt: string;\n    readonly evidence?: string;\n}',
+  },
+  {
     name: 'SkillRegistration',
     declaration: 'export type SkillRegistration = Omit<SkillDefinition, \'invocation\' | \'provider\'> & {\n    readonly invocation?: SkillInvocationPolicy;\n    readonly provider?: string;\n};',
   },
@@ -12971,6 +13795,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'SkillSource',
     declaration: 'export type SkillSource = \'project-dsh\' | \'project-agents\' | \'runtime\' | \'user-dsh\' | \'user-agents\' | \'custom\' | \'bundled\' | (string & {});',
+  },
+  {
+    name: 'SkillStatus',
+    declaration: 'export type SkillStatus = \'draft\' | \'active\' | \'deprecated\';',
   },
   {
     name: 'SkillSummary',
@@ -13805,6 +14633,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type Transport = \'streamable-http\' | \'stdio\';',
   },
   {
+    name: 'TriageItem',
+    declaration: 'export interface TriageItem {\n    readonly key: string;\n    readonly source: TriageSource;\n    readonly text: string;\n    readonly owner?: string;\n    readonly suggested: \'dispatch\' | \'self\' | \'ask-owner\';\n    readonly reason: string;\n}',
+  },
+  {
+    name: 'TriageReport',
+    declaration: 'export interface TriageReport {\n    readonly at: string;\n    readonly owned: readonly TriageItem[];\n    readonly orphan: readonly TriageItem[];\n    readonly scanned: Readonly<Record<TriageSource, number>>;\n}',
+  },
+  {
+    name: 'TriageSource',
+    declaration: 'export type TriageSource = \'todo\' | \'ledger\' | \'health\' | \'identity\';',
+  },
+  {
     name: 'TurnBoundaryProjection',
     declaration: 'export interface TurnBoundaryProjection {\n    readonly openTurnStartSeq: OptionalSessionSeq;\n    readonly lastStepStartSeq: OptionalSessionSeq;\n    readonly lastStepBoundary: {\n        readonly kind: \'start\' | \'end\';\n        readonly seq: SessionSeq;\n    } | null;\n    readonly lastTurn: number;\n}',
   },
@@ -14025,6 +14865,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface UpstreamSkillsRegistration {\n    readonly name: string;\n    readonly entry: string;\n    readonly set: UpstreamSkillSet;\n    readonly skillsDir?: string | undefined;\n}',
   },
   {
+    name: 'UseResult',
+    declaration: 'export interface UseResult {\n    readonly domain: string;\n    readonly handoffAgeMs: number | undefined;\n    readonly stale: boolean;\n    readonly fingerprint?: string;\n    readonly takeover?: boolean;\n    readonly previousSessionId?: string;\n}',
+  },
+  {
     name: 'UserMessage',
     declaration: 'export interface UserMessage extends MessageBase {\n    readonly role: \'user\';\n}',
   },
@@ -14045,8 +14889,20 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface VoiceSelection {\n    readonly voice: string;\n}',
   },
   {
+    name: 'WaitPolicy',
+    declaration: 'export interface WaitPolicy {\n    readonly firstTokenMs: number;\n    readonly stableMs: number;\n    readonly hardTimeoutMs: number;\n}',
+  },
+  {
     name: 'WebAdmission',
     declaration: 'export type WebAdmission = {\n    kind: \'allow\';\n    peer?: PeerScope;\n} | {\n    kind: \'deny\';\n    status: 401 | 403 | 503;\n};',
+  },
+  {
+    name: 'WebAiLoginResult',
+    declaration: 'export interface WebAiLoginResult {\n    readonly ok: boolean;\n    readonly elapsedMs: number;\n    readonly error: string;\n}',
+  },
+  {
+    name: 'WebAiSiteView',
+    declaration: 'export interface WebAiSiteView {\n    readonly id: string;\n    readonly name: string;\n    readonly description: string;\n    readonly loggedIn: boolean | null;\n}',
   },
   {
     name: 'WebAuthenticationRule',

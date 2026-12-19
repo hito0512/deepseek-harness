@@ -182,6 +182,12 @@ export const SERVICE_PAGE: Record<string, string> = {
   workspaceChanges: 'deliverables.md',
   terminalController: 'workspace.md',
   directoryPickerController: 'workspace.md',
+  memoryRemote: 'storage.md',
+  sceneMemory: 'storage.md',
+  webai: 'browser-use.md',
+  webaiRemote: 'browser-use.md',
+  workbuddy: 'extensions.md',
+
 }
 
 /**
@@ -264,6 +270,8 @@ export const SERVICE_WALK_EXEMPTIONS: Record<string, string> = {
   forgeChanges: 'client-side changes view face for other plugins — docs/subsystems/forge.md#extension-api owns the API',
   documentPreviews: 'client-side document renderer registry — docs/subsystems/sidebar-right.md owns the API',
   frameForwarding: 'Desktop frame channel service — packages/shared-texture/frame-forwarding/README.md owns the API',
+  webaiSites: 'site descriptor marker owned by packages/webai/webai-sites/README.md',
+
 }
 
 /**
@@ -1478,6 +1486,50 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   TerminalScreenRequest: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalScreenPage: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalHandBackOutcome: 'Agent terminal hand-back outcomes are owned by packages/api/terminal-controller/README.md',
+  BindingRow: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  BindingStatus: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  CandidateRecord: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  CheckReport: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  ClaimResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  DispatchRecord: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  Decision: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  DomainRow: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  ExceptionEntry: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  Handoff: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  HandoffSummary: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  HandoffWriteResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  HealthDocument: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  Identity: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  IdentityMapRow: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  IndexEntry: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  IndexStatus: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  InitializeResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  LedgerEntry: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  LedgerView: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  NoticeView: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RingId: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RingsDocument: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RingsReport: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RotateResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RuleProposal: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RuleSource: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  RulesView: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  SkillRecord: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  TodoItem: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  TriageReport: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  UseResult: 'scene memory service data is owned by packages/memory/scene-memory/src/types.ts and README.md',
+  CommandBindingView: 'scene memory RPC projections are owned by packages/memory/memory-remote/src/types.ts and README.md',
+  CommandBoardView: 'scene memory RPC projections are owned by packages/memory/memory-remote/src/types.ts and README.md',
+  SceneView: 'scene memory RPC projections are owned by packages/memory/memory-remote/src/types.ts and README.md',
+  AskOutcome: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
+  ProbeRow: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
+  SiteDescriptor: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
+  SiteState: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
+  WebAiLoginResult: 'WebAI RPC data is owned by packages/webai/webai-remote/src/types.ts and README.md',
+  WebAiSiteView: 'WebAI RPC data is owned by packages/webai/webai-remote/src/types.ts and README.md',
+  BridgeState: 'WorkBuddy service data is owned by packages/workbuddy/workbuddy-core/src/types.ts and README.md',
+  ModelView: 'WorkBuddy service data is owned by packages/workbuddy/workbuddy-core/src/types.ts and README.md',
+
 }
 
 /** Repository data policy consumed by the Cordis catalog projector. */

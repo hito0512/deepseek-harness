@@ -324,6 +324,7 @@ export function mapStopReason(message: AssistantMessage, contextWindow?: number,
  *   `LlmError` (`STREAM_CLOSED`) if the source ends without a terminal event, or
  *   `INVALID_TOOL_ARGUMENTS` when completed tool arguments are invalid. Length-limited
  *   output retains its terminal reason so the assembler can discard incomplete calls.
+ * @param declaredTools - Declared tool names.
  */
 export async function* toStreamChunks(
   events: AsyncIterable<AssistantMessageEvent>,

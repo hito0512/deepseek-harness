@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for 2026-12-17-scene-memory-remaining-worklist.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md
+/agent-note:
+  en: 0c21d3ab8bfc0f35
+  zh: 84f4160eabbea531
+/agent-note/problem:
+  en: 5c5df2105b97c416
+  zh: 5c5df2105b97c416
+/agent-note/proposal:
+  en: 50bd37395dad5b79
+  zh: 50bd37395dad5b79
+/agent-note/proposal/l1:
+  en: cb8c401c69d077a2
+  zh: cb8c401c69d077a2
+/agent-note/proposal/l2:
+  en: e72ce8016e408094
+  zh: e72ce8016e408094
+/agent-note/proposal/l5-c7-c9:
+  en: ceaaee08c2029bbe
+  zh: ceaaee08c2029bbe
+/agent-note/proposal/l0-c1-c2:
+  en: 971cb9ab54910e92
+  zh: 971cb9ab54910e92
+/agent-note/proposal/c10:
+  en: 8e2775e24495bf34
+  zh: 8e2775e24495bf34
+/agent-note/proposal/superagent:
+  en: c4901c11d3f7d529
+  zh: c4901c11d3f7d529
+/agent-note/section:
+  en: 6e265ff77809328d
+  zh: 6e265ff77809328d
+/agent-note/alternatives-considered:
+  en: d7350f27490acae8
+  zh: d7350f27490acae8
+/agent-note/acceptance-criteria:
+  en: 474471b2d3e3516f
+  zh: 474471b2d3e3516f
+/agent-note/risks:
+  en: 8ff63ee98106ce3c
+  zh: 8ff63ee98106ce3c

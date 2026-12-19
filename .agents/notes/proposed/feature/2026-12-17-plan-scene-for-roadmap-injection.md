@@ -2,6 +2,8 @@
 
 Status: proposed
 
+English | [中文](2026-12-17-plan-scene-for-roadmap-injection.zh.md)
+
 ## Problem
 
 待实现清单写在 Agent Note 里（`.agents/notes/proposed/feature/2026-12-17-scene-memory-remaining-worklist.md`，下称"清单"）。Agent Note 不自动进上下文：全仓只有 AGENTS.md 第 11 行链了 `2026-12-16-workbench-mechanism-porting-assessment.md`，没有任何文件链到清单。结论已核对：DSH 开场读不到这份规划，人每次给路径/关键词/贴内容才能让它看到。

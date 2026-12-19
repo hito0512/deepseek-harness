@@ -7,9 +7,19 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## 摘要
+## 概述
 
 这个包把五个网页版 AI 站点放进模型目录，成为可选模型。选中其中一个——比如「豆包（网页版）」——之后，每轮对话通过网页 AI 桥发出：最后一条用户消息写进该站的输入框，站点回答原样流回模型回复。回答不消耗 API token，桥上的机密闸、每站串行队列、等待口径照常生效。
+
+## 目录
+
+- [使用方式](#use-this-package)
+- [实现要点](#understand-the-implementation)
+- [模型体验](#model-experience)
+- [已知限制与后续工作](#known-limitations-and-deferred-work)
+- [开发备注](#dev-note)
+
+<a id="use-this-package"></a>
 
 ## 使用方式
 
@@ -22,6 +32,8 @@ kind: "package-reference"
   name: '@deepseek-ai/dsh-webai-provider'
 ```
 
+<a id="understand-the-implementation"></a>
+
 ## 实现要点
 
 适配器在 `ctx.llm` 上注册 `webai` 路由。`listModels` 把已注册站点描述符映射成模型条目；`stream` 取最后一条用户消息，调 `ctx.webai.ask(siteId, text)`，把回答按文本块流出。最后一问之前的历史不会重放给站点——站点在持久 profile 上自己带着上下文。
@@ -30,6 +42,8 @@ kind: "package-reference"
 | --- | --- |
 | `src/index.ts` | 插件入口、适配器、最后一问提取 |
 | `tests/provider.spec.ts` | 目录形状、流式、空问题拦截 |
+
+<a id="model-experience"></a>
 
 ## 模型体验
 
@@ -49,11 +63,17 @@ kind: "package-reference"
 
 ## 已知限制与后续工作
 
+<a id="known-limitations-and-deferred-work"></a>
+
 - 会话上下文在站点的网页会话里，不在 harness 会话里；中途切换模型会让站点的对话线索断开。
 - 回答要等站点写完才返回，没有真正的逐字流式。
 
+<a id="dev-note"></a>
+
+### 开发备注
+
 <details>
-<summary>开发备注</summary>
+<summary>维护者工作背景 — 点击展开</summary>
 
 适配器按 160 字符定长切片流出；空问题在任何浏览器动作之前抛 `SITE_INVALID`。入口注入 `webaiSites`，保证 `listModels` 运行前站点已注册。
 </details>

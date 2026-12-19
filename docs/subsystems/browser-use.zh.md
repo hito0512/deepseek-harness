@@ -62,4 +62,141 @@ register(name: BrowserUseProviderName): () => Promise<void>
 ```
 
 Source: [`packages/browser-use/browser-use/src/index.ts`](../../packages/browser-use/browser-use/src/index.ts)
+
+<a id="ctxwebai--webaistore"></a>
+
+### `ctx.webai` — `WebAiStore`
+
+The bridge service: sites registry, browser profiles, serial queues, flows.
+
+```ts cordis-catalog
+/**
+ * Absolute profile directory of one site.
+ * @param siteId - Site id.
+ * @returns The computed result.
+ */
+profileDir(siteId: string): string
+
+/**
+ * Absolute default output directory for answers.
+ * @returns The computed result.
+ */
+productsDir(): string
+
+/**
+ * Register one site descriptor. Duplicate ids and malformed descriptors fail
+ * here, at registration, instead of mid-ask.
+ * @param site - Site descriptor.
+ */
+registerSite(site: SiteDescriptor): void
+
+/**
+ * Registered site ids in registration order.
+ * @returns The computed result.
+ */
+siteIds(): string[]
+
+/**
+ * One registered descriptor.
+ * @param siteId - Site id.
+ * @returns The computed result.
+ */
+site(siteId: string): SiteDescriptor
+
+/**
+ * Per-site queue/busy/last-result view.
+ * @returns The computed result.
+ */
+state(): SiteState[]
+
+/**
+ * Ask one site a question: secret gate → per-site serial queue → open page →
+ * ask flow. The answer text never touches disk here; the caller (tools layer)
+ * owns markdown output rules and previews.
+ * @param siteId - Site id.
+ * @param text - Text content.
+ * @returns The computed result.
+ */
+ask(siteId: string, text: string): Promise<AskOutcome>
+
+/**
+ * Capture the image of the last answer on a site (豆包生图/封面): original
+ * URL download first, rendered screenshot as the fallback, byte-magic sniffed
+ * extension. Must run inside the same per-site queue as an ask.
+ * @param outPath - Destination path.
+ * @param siteId - Site id.
+ * @returns The computed result.
+ */
+async saveAnswerImage(siteId: string, outPath: string): Promise<{ out: string; how: string; bytes: number }>
+
+/**
+ * Probe a subset (default: every registered site) with the shortest possible
+ * question, and write one markdown report for cross-day comparison. A probe
+ * row passes when the answer is short and contains 收到.
+ * @param siteIds - Site ids to probe.
+ * @returns The computed result.
+ */
+async probe(siteIds?: readonly string[]): Promise<{ rows: ProbeRow[]; reportPath: string }>
+
+/**
+ * Open a headed window on the site and wait for a manual sign-in. Any open
+ * context on the same profile closes first (the profile directory is locked
+ * by a running context). The headed context stays cached, so the following
+ * asks reuse it without a second launch.
+ * @param siteId - Site id.
+ * @returns The computed result.
+ */
+async login(siteId: string): Promise<{ ok: boolean; elapsedMs: number }>
+
+/**
+ * Whether the site's stored profile still passes the logged-in predicate.
+ * Cached after the first check; login success sets true, login timeout and
+ * NOT_LOGGED_IN ask failures set false. The first check opens a headless
+ * context on the site's profile and runs on the site's serial queue.
+ * @param siteId - Site id.
+ * @returns The computed result.
+ */
+async checkLogin(siteId: string): Promise<boolean>
+
+/** Close every open browser context (teardown). */
+async dispose(): Promise<void>
+```
+
+Source: [`packages/webai/webai-core/src/store.ts`](../../packages/webai/webai-core/src/store.ts)
+
+<a id="ctxwebairemote--webairemoteservice"></a>
+
+### `ctx.webaiRemote` — `WebAiRemoteService`
+
+Host service behind `ctx.remote.webai`.
+
+```ts cordis-catalog
+/**
+ * Registered sites for the model menu, in registration order. The login flag
+ * is `null` when the session has not checked the site's profile yet; the
+ * client refreshes it per row through `loginState()`.
+ * @returns site id, display name, description, and cached login state.
+ */
+@Remote sites(): WebAiSiteView[]
+
+/**
+ * Whether one site's stored profile still passes the logged-in predicate.
+ * The first call per session opens a headless browser on the profile; later
+ * calls read the cached result until a login or a NOT_LOGGED_IN ask updates it.
+ * @param siteId - id from `sites()`.
+ * @returns the login state after any first-time check.
+ */
+@Remote async loginState(siteId: string): Promise<boolean>
+
+/**
+ * Open the site's headed login window. Scan-code and captcha are completed by
+ * the human in that window; the returned promise settles when the descriptor's
+ * logged-in predicate passes or the configured login timeout expires.
+ * @param siteId - id from `sites()`.
+ * @returns whether login completed, elapsed time, and an error message on failure.
+ */
+@Remote async login(siteId: string): Promise<WebAiLoginResult>
+```
+
+Source: [`packages/webai/webai-remote/src/index.ts`](../../packages/webai/webai-remote/src/index.ts)
 <!-- END GENERATED cordis-surface -->

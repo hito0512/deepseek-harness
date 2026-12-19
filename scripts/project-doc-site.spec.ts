@@ -157,10 +157,17 @@ describe('publishableImage', () => {
     const outside = mkdtempSync(join(tmpdir(), 'dsh-doc-site-outside-'))
     roots.push(outside)
     writeFileSync(join(outside, 'secret.png'), 'not really a png\n')
-    symlinkSync(join(outside, 'secret.png'), join(root, 'packages/linked.png'))
+    // A directory junction needs no SeCreateSymbolicLinkPrivilege on Windows;
+    // a file symlink would fail with EPERM there. The real path still escapes.
+    const linkedDir = join(root, 'packages/linked-outside')
+    symlinkSync(outside, linkedDir, 'junction')
 
-    expect(publishableImage(join(root, 'packages/linked.png'), realpathSync(root))).toBeUndefined()
-    expect(publishableImage(join(outside, 'secret.png'), realpathSync(root))).toBeUndefined()
+    try {
+      expect(publishableImage(join(linkedDir, 'secret.png'), realpathSync(root))).toBeUndefined()
+      expect(publishableImage(join(outside, 'secret.png'), realpathSync(root))).toBeUndefined()
+    } finally {
+      unlinkSync(linkedDir)
+    }
   })
 
   it('refuses a directory', () => {

@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-client-ui-webai` 在对话模型菜单里加一个「网页版 AI 登录」入口，点开是一个已注册站点的列表。选某个站就调 `ctx.remote.webai.login(siteId)`，打开该站的有头 Edge 窗口供人工登录。这个入口不改模型选择；每站独立的登录态会被后续无头问答复用。组合了网页版 AI 桥的 Web profile 使用本包。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -106,7 +106,7 @@ kind: "package-reference"
 - **人工登录**——面板打开 Host 的有头窗口；扫码和验证码由人完成。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

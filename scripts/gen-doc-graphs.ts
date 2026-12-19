@@ -1202,6 +1202,12 @@ const SERVICE_ROLES: ServiceRole[] = [
     mode: 'service',
     note: 'Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used.',
   },
+  { key: 'memoryRemote', pkg: 'memory-remote', title: 'Scene memory RPC', mode: 'service', consumers: ['ui-workbench'], note: 'Typed Host RPC projections for the scene workbench and notice board.' },
+  { key: 'sceneMemory', pkg: 'scene-memory', title: 'Scene memory store', mode: 'service', consumers: ['tool-memory', 'memory-remote'], note: 'Per-domain durable handoff, boards, dispatch orders, and summary projection.' },
+  { key: 'webai', pkg: 'webai-core', title: 'Web AI bridge', mode: 'service', consumers: ['webai-tools', 'webai-remote'], note: 'Drives logged-in web AI sites through a real browser profile.' },
+  { key: 'webaiRemote', pkg: 'webai-remote', title: 'Web AI RPC', mode: 'service', consumers: ['ui-webai'], note: 'Typed Host RPC for site listing and login.' },
+  { key: 'workbuddy', pkg: 'workbuddy-core', title: 'WorkBuddy bridge', mode: 'service', consumers: ['workbuddy-tools'], note: 'Local model bridge state, ask, probe, and model availability.' },
+
 ]
 
 function generatedHeader(title: string, command = 'pnpm run gen-doc-graphs'): string[] {

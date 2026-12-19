@@ -1,0 +1,31 @@
+# Bilingual-pair consistency record for 2026-12-17-workbench-view-border-and-command-input.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-17-workbench-view-border-and-command-input.md
+/agent-note:
+  en: 6f7a65a20d52d482
+  zh: c387b76c4a4be1bb
+/agent-note/problem:
+  en: a8c1e58026b78f75
+  zh: a8c1e58026b78f75
+/agent-note/proposal:
+  en: 986dd8097aac4d3d
+  zh: 986dd8097aac4d3d
+/agent-note/proposal/css-module:
+  en: ad49c1c132ad29cf
+  zh: ad49c1c132ad29cf
+/agent-note/proposal/section:
+  en: 0c25a71d0c76ea2d
+  zh: 0c25a71d0c76ea2d
+/agent-note/proposal/section~2:
+  en: 186b9a646d7a7f52
+  zh: 186b9a646d7a7f52
+/agent-note/acceptance-criteria:
+  en: 8178f16d7563fc80
+  zh: 8178f16d7563fc80
+/agent-note/risks:
+  en: d05aeff9242375de
+  zh: d05aeff9242375de
+/agent-note/alternatives-considered:
+  en: f8a4f6ca07a6de74
+  zh: f8a4f6ca07a6de74

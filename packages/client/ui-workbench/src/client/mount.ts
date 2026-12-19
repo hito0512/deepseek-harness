@@ -185,7 +185,11 @@ function chatMessagesFrom(entries: readonly SessionEventLikeEntry[]): readonly C
 /** Image MIME types the workbench composer accepts for pasted scene-chat images. */
 export type SceneImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 
-/** Narrow a browser-declared MIME to an image type the Host attachment store accepts. */
+/**
+ * Narrow a browser-declared MIME to an image type the Host attachment store accepts.
+ * @param value - Value to classify.
+ * @returns The computed result.
+ */
 export function sceneImageMediaType(value: string): SceneImageMediaType | undefined {
   switch (value) {
     case 'image/png':

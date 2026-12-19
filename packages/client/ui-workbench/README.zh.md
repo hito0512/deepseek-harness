@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
-`dsh-client-ui-workbench` 贡献一个 Web 客户端主面板，把每个场景记忆域渲染成一张卡片。绑定诊断条读取实时的 `memory/scenes` Host RPC：新鲜绑定显示绿色，§〇 过新鲜窗口显示琥珀色，未认领域显示红色。通知板展示 `memory/notices` 里的跨场景消息。命令台的 AI 面板是和一个独立助手会话的真实对话：输入框向该会话发 prompt，并渲染它的用户与助手消息。工作台本身不写记忆数据，只投影 Host 已有状态并驱动会话服务。在挂载了 `dsh-memory-remote` 的 Web profile 里使用它。
+`dsh-client-ui-workbench` 提供 Web 客户端主面板，把每个场景记忆域渲染成卡片。诊断条读取 Host RPC `memory/scenes` 并显示绑定新鲜度；通知板读取 `memory/notices`。命令台承载专属助手 Session 并渲染其会话。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -76,7 +76,7 @@ kind: "package-reference"
 |---|---|
 | [`src/client/mount.ts`](src/client/mount.ts) | slot 注册、Host RPC 读取、快照存储 |
 | [`src/client/WorkbenchPage.tsx`](src/client/WorkbenchPage.tsx) | 场景网格与绑定诊断条 |
-| [`src/client/WorkbenchPanelIcon.tsx`](src/client/WorkbenchPanelIcon.tsx) | 侧栏入口图标 |
+| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | 场景舞台、职责/收件箱面板与交接视图 |
 | [`src/client/locales.ts`](src/client/locales.ts) | 八语言字典 |
 
 </details>
@@ -119,7 +119,7 @@ kind: "package-reference"
 - **只读视图**——认领与换会话由模型工具和 slash 命令驱动；本面板不修改记忆。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

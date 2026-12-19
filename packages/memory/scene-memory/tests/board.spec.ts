@@ -69,15 +69,15 @@ describe('共享层三块板', () => {
 
   it('总索引：upsert 同路径、四状态解析、渲染分节', async () => {
     const service = store()
-    await service.setIndexEntry('docs/a.md', 'active', '阿波罗', '阿波罗')
-    await service.setIndexEntry('docs/a.md', 'standing', '织女', '织女', '每半年复核')
+    await service.setIndexEntry('docs/glossary.md', 'active', '阿波罗', '阿波罗')
+    await service.setIndexEntry('docs/glossary.md', 'standing', '织女', '织女', '每半年复核')
     const entries = await service.listIndex()
     expect(entries).toHaveLength(1)
     expect(entries[0]?.status).toBe('standing')
     expect(entries[0]?.owner).toBe('织女')
     const view = await readFile(join(home, 'data', 'memory', '_shared', BOARD_FILES.indexView), 'utf8')
     expect(view).toContain('常备')
-    expect(view).toContain('docs/a.md')
+    expect(view).toContain('docs/glossary.md')
     expect(parseIndexStatus('待清')).toBe('sweep')
     expect(parseIndexStatus('常备')).toBe('standing')
     expect(parseIndexStatus('bogus')).toBeUndefined()

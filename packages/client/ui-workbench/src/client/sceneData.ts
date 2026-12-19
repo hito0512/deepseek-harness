@@ -187,6 +187,9 @@ export const MEMORY_ROOT = {
   color: '#3370ff',
 }
 
+/**
+ * Memory node groups shown in the workbench scene.
+ */
 export const MEMORY_GROUPS: readonly MemoryGroup[] = [
   { id: 'proj', label: '项目笔记', color: '#8b6ff0',
     summary: '路径：.agents/notes/\n方案、评估、待实现清单按状态分 proposed / implemented / archived / rejected，中英双语成对。',
@@ -262,7 +265,10 @@ export interface MemoryNode {
   readonly glyph: 'core' | 'group' | 'file'
 }
 
-/** Lay out the seven sources around a root for the SVG graph. */
+/**
+ * Lay out the seven sources around a root for the SVG graph.
+ * @returns The computed result.
+ */
 export function memoryNodes(): readonly MemoryNode[] {
   const cx = 450, cy = 300, radius = 190
   const nodes: MemoryNode[] = [{

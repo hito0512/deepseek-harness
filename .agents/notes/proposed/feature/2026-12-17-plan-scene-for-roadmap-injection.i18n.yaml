@@ -1,0 +1,34 @@
+# Bilingual-pair consistency record for 2026-12-17-plan-scene-for-roadmap-injection.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/feature/2026-12-17-plan-scene-for-roadmap-injection.md
+/agent-note-planning:
+  en: b671df2d6fde61e7
+  zh: 33eaf966d7faf227
+/agent-note-planning/problem:
+  en: 26dd35d51a4df23d
+  zh: 26dd35d51a4df23d
+/agent-note-planning/problem/section:
+  en: 3d11cd2e399277de
+  zh: 3d11cd2e399277de
+/agent-note-planning/problem/section~2:
+  en: c3a5fca0c4eb4057
+  zh: c3a5fca0c4eb4057
+/agent-note-planning/proposal:
+  en: 986dd8097aac4d3d
+  zh: 986dd8097aac4d3d
+/agent-note-planning/proposal/2026-12-17:
+  en: 4f953a1b28a6517b
+  zh: 4f953a1b28a6517b
+/agent-note-planning/proposal/section:
+  en: accb37832d27b678
+  zh: accb37832d27b678
+/agent-note-planning/alternatives-considered:
+  en: 3fa4543e006c2ec5
+  zh: 3fa4543e006c2ec5
+/agent-note-planning/acceptance-criteria:
+  en: c208c918bae0d7bf
+  zh: c208c918bae0d7bf
+/agent-note-planning/risks:
+  en: 9eb278da9524f667
+  zh: 9eb278da9524f667

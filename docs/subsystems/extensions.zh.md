@@ -279,6 +279,63 @@ publish(topic: string, payload: InspectorJsonValue, monotonicMs?: number): void
 
 Source: [`packages/experimental/inspector/src/index.ts`](../../packages/experimental/inspector/src/index.ts)
 
+<a id="ctxworkbuddy--workbuddystore"></a>
+
+### `ctx.workbuddy` — `WorkBuddyStore`
+
+The bridge service: serial queue, ask/probe/models, and last-result state. A `Driver` override lets tests and alternate transports replace the Python driver without touching the flows.
+
+```ts cordis-catalog
+/**
+ * Current bridge state.
+ * @returns busy flag and the last result or error, when one exists.
+ */
+state(): BridgeState
+
+/**
+ * Directory where the bridge writes Markdown answers.
+ * @returns the harness-relative products directory.
+ */
+productsDir(): string
+
+/**
+ * Models currently available in the desktop app.
+ * @returns the model ids and names reported by the app.
+ */
+async models(): Promise<readonly ModelView[]>
+
+/**
+ * Inject one command and read its answer back. Runs on the serial queue.
+ * @param text - exact command text.
+ * @param model - optional model; falls back to config default.
+ * @returns the answer, model, elapsed time, and source session log.
+ */
+async ask(text: string, model: string = ''): Promise<AskOutcome>
+
+/**
+ * Write an answer to disk as Markdown and return the path and size.
+ * @param answer - answer text to write.
+ * @param outPath - target file path; defaults to the bridge products directory.
+ * @returns the written file path and its character count.
+ */
+async save(answer: string, outPath: string = productsRoot()): Promise<{ file: string; chars: number }>
+
+/**
+ * Health check: send the probe command and record a report.
+ * @returns the report file path and the probe result row.
+ */
+async probe(): Promise<{ file: string; row: ProbeRow }>
+
+/**
+ * Reject an unknown model id early with a named error.
+ * @param id - model id or name to check.
+ * @param models - models reported by the app.
+ */
+assertModelAvailable(id: string, models: readonly ModelView[]): void
+```
+
+Source: [`packages/workbuddy/workbuddy-core/src/store.ts`](../../packages/workbuddy/workbuddy-core/src/store.ts)
+
 <a id="cordis-events"></a>
 
 ### `cordis/*` events

@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-webai-tools` 在 `ctx.tools` 上注册网页版 AI 工具族：每个已注册站点一个问答工具（`webai_<站点 id>`），外加 `webai_list`、`webai_login`、`webai_probe`、`webai_image`。问答把问题送过桥，把干净回答写进 `$DSH_HOME/data/webai/产物/` 下的 Markdown 文件，返回文件路径加 600 字预览——长回答不进对话。问答工具的描述携带站点特长、耗时情况，以及"含机密的问题发送前会被拒绝"的告诫。用这个包让模型对免费网页版 AI 有一问一答的访问能力，不花 API token。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -116,7 +116,7 @@ kind: "package-reference"
 - **登录与体检需要人**——`webai_login` 开有头窗口等人完成；体检只对已登录站点运行。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

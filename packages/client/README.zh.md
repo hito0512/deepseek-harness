@@ -66,6 +66,8 @@ kind: "package-group"
 | [`ui-chat/`](ui-chat/README.zh.md) | 投影并渲染 Chat 对话 target | — |
 | [`ui-approval/`](ui-approval/README.zh.md) | 展示批准请求并返回用户决策 | — |
 | [`ui-tool/`](ui-tool/README.zh.md) | 编排工具调用树与按工具键控的视图 | — |
+| [`ui-webai/`](ui-webai/README.zh.md) | 在模型菜单加入网页版 AI 站点登录入口 | — |
+| [`ui-workbench/`](ui-workbench/README.zh.md) | 渲染场景记忆域、诊断条、通知板与命令台 | — |
 | [`ui-goal/`](ui-goal/README.zh.md) | 展示与管理当前目标 | — |
 | [`ui-trajectory/`](ui-trajectory/README.zh.md) | 提供 agent（智能体）活动的其他视图 | — |
 | [`ui-commands/`](ui-commands/README.zh.md) | 提供会话感知的命令发现与分发 | — |

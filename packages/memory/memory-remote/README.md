@@ -95,7 +95,7 @@ The service is a thin `TypertRemoteService` over `ctx.sceneMemory`. It owns no d
 
 #### What the model sees
 
-This service constructs no model request and adds no tool. A Web client renders the workbench, which calls these RPC methods to fill its binding diagnostic bar; the model is never involved in reading memory files.
+This service constructs no model request and adds no tool. A Web client renders the workbench, which calls these `ctx.remote.memory` methods to fill its binding diagnostic bar; the model is never involved in reading memory files.
 
 #### Token effect
 

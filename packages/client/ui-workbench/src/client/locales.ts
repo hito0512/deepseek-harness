@@ -54,8 +54,14 @@ export const zh = {
   'view.memory': '记忆库 · 已保存记忆可视化',
 } satisfies Record<string, string>
 
+/**
+ * Locale keys shared by the workbench dictionaries.
+ */
 export type WorkbenchKey = keyof typeof zh
 
+/**
+ * English locale dictionary for the workbench.
+ */
 export const en = {
   'panel': 'Workbench',
   'panelHint': 'Scenes and session bindings',
@@ -106,6 +112,9 @@ export const en = {
   'view.memory': 'Memory · saved memory visualization',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * Japanese locale dictionary for the workbench.
+ */
 export const ja = {
   'panel': 'ワークベンチ',
   'panelHint': 'シーンとセッションのバインド',
@@ -156,6 +165,9 @@ export const ja = {
   'view.memory': 'メモリ · 保存済みメモリの可視化',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * Spanish locale dictionary for the workbench.
+ */
 export const es = {
   'panel': 'Banco de trabajo',
   'panelHint': 'Escenas y vinculaciones de sesión',
@@ -206,6 +218,9 @@ export const es = {
   'view.memory': 'Memoria · visualización de memoria guardada',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * French locale dictionary for the workbench.
+ */
 export const fr = {
   'panel': 'Atelier',
   'panelHint': 'Scènes et liaisons de session',
@@ -256,6 +271,9 @@ export const fr = {
   'view.memory': 'Mémoire · visualisation de la mémoire enregistrée',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * German locale dictionary for the workbench.
+ */
 export const de = {
   'panel': 'Arbeitsplatz',
   'panelHint': 'Szenen und Sitzungsbindungen',
@@ -306,6 +324,9 @@ export const de = {
   'view.memory': 'Gedächtnis · gespeicherte Gedächtnisse visualisiert',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * Russian locale dictionary for the workbench.
+ */
 export const ru = {
   'panel': 'Рабочее место',
   'panelHint': 'Сцены и привязки сессий',
@@ -356,6 +377,9 @@ export const ru = {
   'view.memory': 'Память · визуализация сохранённой памяти',
 } satisfies Record<WorkbenchKey, string>
 
+/**
+ * Portuguese locale dictionary for the workbench.
+ */
 export const pt = {
   'panel': 'Banco de trabalho',
   'panelHint': 'Cenas e vinculações de sessão',

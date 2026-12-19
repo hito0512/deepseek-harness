@@ -33,6 +33,7 @@ harness 由 `packages/` 下的 npm 包组装而成，按能力系列分组：会
 | [`typert/`](typert/README.zh.md) | 类型图生成、产物加载与运行时注册表 |
 | [`memory/`](memory/README.zh.md) | 按域的持久场景记忆：交接存储、人工命令、有界注入、模型工具 |
 | [`webai/`](webai/README.zh.md) | 免费 AI 桥：已登录站点驱动、按站工具、Markdown 落盘 |
+| [`workbuddy/`](workbuddy/README.zh.md) | WorkBuddy 桥：本地模型服务、按站探测、面向模型的工具 |
 | [`goal/`](goal/README.zh.md) | 同会话 goal 的持久化与生命周期 |
 | [`schedule/`](schedule/README.zh.md) | Host 拥有的定时后续操作 |
 | [`feedback/`](feedback/README.zh.md) | 人类反馈的采集与命令 |

@@ -28,6 +28,7 @@ memory 组为会跨会话返回的工作保存持久交接。存储在 harness �
 | [`command-memory`](command-memory/README.zh.md) | 人工 `/memory` 命令族 | 注册到 `ctx.commands` |
 | [`context-memory`](context-memory/README.zh.md) | 系统提示中的有界 §〇 摘要 | 注册到 `ctx.systemPrompt` |
 | [`tool-memory`](tool-memory/README.zh.md) | 面向模型的工具：按会话认领、一次调用建域 | 注册到 `ctx.tools` |
+| [`memory-remote`](memory-remote/README.zh.md) | 面向场景工作台的类型化 Host RPC 投影 | `ctx.memoryRemote` |
 
 -----
 
@@ -37,6 +38,7 @@ memory 组为会跨会话返回的工作保存持久交接。存储在 harness �
 - [Home 路径](../util/home-paths/README.zh.md) — harness 数据根如何解析。
 - [系统提示服务](../core/system-prompt/README.zh.md) — section 注册与准入。
 - [命令服务](../interaction/commands/README.zh.md) — 命令注册表契约。
+- [存储子系统](../../docs/subsystems/storage.zh.md) — 场景记忆使用的非会话域持久存储。
 
 -----
 

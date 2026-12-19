@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
-`dsh-scene-memory` 提供 `ctx.sceneMemory`，一个在 harness 数据目录下按域保存记忆的存储。每个域含一份结构化 JSON 的 §〇 交接、只追加的决策日志、工具生成的身份卡、文件索引和归档。写入前先把当前交接复制进归档，再写新版，任何路径都不删除快照或决策行。有界摘要投影同步维护，供注入层读取。`_shared/` 共享层另有三块板（待办、总索引、体检结果）、派单体系（跨会话派单，带回执/收尾状态机与两张单的台账）、只认机主的待确认清单、消息九环自检，以及把没人认领的活扫成有主/无主两张单的分诊出口。当工作会跨会话返回、需要人能直接查看和维护的持久交接时，使用这个服务。
+`dsh-scene-memory` 提供 `ctx.sceneMemory`，在 harness 数据根下按目录划分记忆域。每域含 §〇 交接、决策日志、身份卡、文件索引与归档；写入先归档旧交接，不删除快照或决策。同步摘要支持请求注入。`_shared/` 层保存各类板、派单、待确认规则、九环自检与分诊清单。适合跨会话继续、且需要人工查看持久交接的工作。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -144,7 +144,7 @@ kind: "package-reference"
 - **仅本地文件系统** — 记录保存在本机 harness home 下，本版本没有远程后端。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景 — 点击展开</summary>

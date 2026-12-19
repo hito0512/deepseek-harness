@@ -168,7 +168,11 @@ function parseRules(rest: string): MemoryCommand {
   }
 }
 
-/** Parse only the grammar owned by `/memory`. */
+/**
+ * Parse only the grammar owned by `/memory`.
+ * @param rawInput - Raw command text.
+ * @returns The parsed value, or undefined when invalid.
+ */
 export function parseMemoryCommand(rawInput: string): MemoryCommand {
   const input = rawInput.trim()
   if (input.length === 0) return { kind: 'help' }

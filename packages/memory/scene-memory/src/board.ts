@@ -13,6 +13,9 @@ export const DISPATCH_MAX_MESSAGES = 3
 
 /** 派单/回执单条上限：200 字、10 行（回执给指针，报告放文件里）。 */
 export const DISPATCH_TEXT_MAX_CHARS = 200
+/**
+ * Maximum line count for dispatch text.
+ */
 export const DISPATCH_TEXT_MAX_LINES = 10
 
 /** 派出后超过 24 小时没有回执，台账按「未回执」标注。 */
@@ -46,7 +49,11 @@ export const BOARD_FILES = {
   triageView: '分诊单.md',
 } as const
 
-/** 待办一行校验：非空、≤200 字。违反返回一句原因。 */
+/**
+ * 待办一行校验：非空、≤200 字。违反返回一句原因。
+ * @param text - Text content.
+ * @returns Validation findings.
+ */
 export function todoProblem(text: string): string | undefined {
   const trimmed = text.trim()
   if (trimmed.length === 0) return '待办内容不能为空'
@@ -54,10 +61,20 @@ export function todoProblem(text: string): string | undefined {
   return undefined
 }
 
+/**
+ * An empty Todo document.
+  * @returns The document value.
+ */
 export function emptyTodoDocument(): TodoDocument {
   return { todos: [] }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseTodoDocument(raw: string, path: string): TodoDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -70,10 +87,20 @@ export function parseTodoDocument(raw: string, path: string): TodoDocument {
   throw new TypeError(`待办板损坏，无法解析：${path}`)
 }
 
+/**
+ * An empty Index document.
+  * @returns The document value.
+ */
 export function emptyIndexDocument(): IndexDocument {
   return { entries: [] }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseIndexDocument(raw: string, path: string): IndexDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -86,7 +113,11 @@ export function parseIndexDocument(raw: string, path: string): IndexDocument {
   throw new TypeError(`总索引损坏，无法解析：${path}`)
 }
 
-/** 接受英文状态名与中文别名（活/常备/留档/待清）。 */
+/**
+ * 接受英文状态名与中文别名（活/常备/留档/待清）。
+ * @param value - Value to classify.
+ * @returns The parsed value, or undefined when invalid.
+ */
 export function parseIndexStatus(value: string): IndexStatus | undefined {
   switch (value.trim().toLowerCase()) {
     case 'active':
@@ -106,6 +137,12 @@ export function parseIndexStatus(value: string): IndexStatus | undefined {
   }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseHealthDocument(raw: string, path: string): HealthDocument | undefined {
   try {
     const value: unknown = JSON.parse(raw)
@@ -122,12 +159,20 @@ export function parseHealthDocument(raw: string, path: string): HealthDocument |
   return undefined
 }
 
-/** 派单线公共键：线首正文的 sha256 前 12 位。 */
+/**
+ * 派单线公共键：线首正文的 sha256 前 12 位。
+ * @param text - Text content.
+ * @returns The computed result.
+ */
 export function dispatchHash(text: string): string {
   return createHash('sha256').update(text.trim(), 'utf8').digest('hex').slice(0, 12)
 }
 
-/** 派单/回执文本校验：非空、非纯确认语、≤200 字 ≤10 行。返回一句原因或 undefined。 */
+/**
+ * 派单/回执文本校验：非空、非纯确认语、≤200 字 ≤10 行。返回一句原因或 undefined。
+ * @param text - Text content.
+ * @returns Validation findings.
+ */
 export function dispatchTextProblem(text: string): string | undefined {
   const trimmed = text.trim()
   if (trimmed.length === 0) return '派单文本不能为空'
@@ -138,10 +183,20 @@ export function dispatchTextProblem(text: string): string | undefined {
   return undefined
 }
 
+/**
+ * An empty Ledger document.
+  * @returns The document value.
+ */
 export function emptyLedgerDocument(): LedgerDocument {
   return { records: [] }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseLedgerDocument(raw: string, path: string): LedgerDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -154,7 +209,11 @@ export function parseLedgerDocument(raw: string, path: string): LedgerDocument {
   throw new TypeError(`派单台账损坏，无法解析：${path}`)
 }
 
-/** 渲染待办板：未完成在上、归档沉底，一件事一行。 */
+/**
+ * 渲染待办板：未完成在上、归档沉底，一件事一行。
+ * @param document - Document to render.
+ * @returns Rendered Markdown text.
+ */
 export function renderTodos(document: TodoDocument): string {
   const open = document.todos.filter(todo => todo.doneAt === undefined && todo.archived !== true)
   const done = document.todos.filter(todo => todo.doneAt !== undefined)
@@ -171,7 +230,11 @@ export function renderTodos(document: TodoDocument): string {
   return `${lines.join('\n')}\n`
 }
 
-/** 渲染总索引：按状态分节，标出复核窗口。 */
+/**
+ * 渲染总索引：按状态分节，标出复核窗口。
+ * @param document - Document to render.
+ * @returns Rendered Markdown text.
+ */
 export function renderIndex(document: IndexDocument): string {
   const byStatus = (status: IndexStatus): readonly LedgerEntry[] =>
     document.entries.filter(entry => entry.status === status)
@@ -193,7 +256,11 @@ export function renderIndex(document: IndexDocument): string {
   return `${lines.join('\n')}\n`
 }
 
-/** 渲染体检报告：只显示最新一份。 */
+/**
+ * 渲染体检报告：只显示最新一份。
+ * @param report - Health report.
+ * @returns Rendered Markdown text.
+ */
 export function renderHealth(report: HealthDocument): string {
   const lines: string[] = [
     '# 体检结果',
@@ -211,7 +278,12 @@ export function renderHealth(report: HealthDocument): string {
   return `${lines.join('\n')}\n`
 }
 
-/** 渲染一个域的收件箱视图：最新在上。 */
+/**
+ * 渲染一个域的收件箱视图：最新在上。
+ * @param domain - Domain id.
+ * @param records - Ledger records.
+ * @returns Rendered Markdown text.
+ */
 export function renderInbox(domain: string, records: readonly DispatchRecord[]): string {
   const lines: string[] = [`# 收件箱：${domain}`, '', '> 派单与回执都投到这里；台账是唯一真相，本视图最新在上。', '']
   const relevant = records
@@ -249,17 +321,31 @@ const RULE_SOURCE_LABELS: Readonly<Record<RuleSource, string>> = {
   inference: 'AI 自己的推断',
 }
 
-/** 依据来源的中文名；未知来源返回原文。 */
+/**
+ * 依据来源的中文名；未知来源返回原文。
+ * @param source - Rule source.
+ * @returns The computed result.
+ */
 export function ruleSourceLabel(source: RuleSource): string {
   return RULE_SOURCE_LABELS[source]
 }
 
-/** 该来源能不能直接立规矩。 */
+/**
+ * 该来源能不能直接立规矩。
+ * @param source - Rule source.
+ * @returns The computed result.
+ */
 export function ruleSourceIsAuthority(source: RuleSource): boolean {
   return RULE_AUTHORITY_SOURCES.includes(source)
 }
 
-/** 一条规矩提议的校验：内容、为什么、来源三件缺一不可。返回一句原因或 undefined。 */
+/**
+ * 一条规矩提议的校验：内容、为什么、来源三件缺一不可。返回一句原因或 undefined。
+ * @param source - Rule source.
+ * @param text - Text content.
+ * @param why - Reason text.
+ * @returns Validation findings.
+ */
 export function ruleProblem(text: string, why: string, source: RuleSource): string | undefined {
   if (text.trim().length === 0) return '规矩内容不能为空'
   if (why.trim().length === 0) return '必须写清为什么觉得该立这条；说不清理由的提议不进清单'
@@ -268,15 +354,29 @@ export function ruleProblem(text: string, why: string, source: RuleSource): stri
   return undefined
 }
 
-/** 提议进来时的初始状态：机主来源直接生效，其余一律待机主确认。 */
+/**
+ * 提议进来时的初始状态：机主来源直接生效，其余一律待机主确认。
+ * @param source - Rule source.
+ * @returns The computed result.
+ */
 export function ruleInitialState(source: RuleSource): RuleState {
   return ruleSourceIsAuthority(source) ? 'ruled' : 'pending'
 }
 
+/**
+ * An empty Rules document.
+ * @returns The document value.
+ */
 export function emptyRulesDocument(): RulesDocument {
   return { rules: [] }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseRulesDocument(raw: string, path: string): RulesDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -290,7 +390,11 @@ export function parseRulesDocument(raw: string, path: string): RulesDocument {
   return emptyRulesDocument()
 }
 
-/** 渲染待确认清单视图：待机主确认在前，已立规矩与驳回在后。 */
+/**
+ * 渲染待确认清单视图：待机主确认在前，已立规矩与驳回在后。
+ * @param document - Document to render.
+ * @returns Rendered Markdown text.
+ */
 export function renderRules(document: RulesDocument): string {
   const pending = document.rules.filter(rule => rule.state === 'pending')
   const ruled = document.rules.filter(rule => rule.state === 'ruled')
@@ -352,10 +456,20 @@ export const NINE_RINGS: readonly {
   { id: 9, name: '进化', criterion: '卡过的点变成了闸或规矩，不是又卡一次', measured: false },
 ] as const
 
+/**
+ * An empty Rings document.
+  * @returns The document value.
+ */
 export function emptyRingsDocument(): RingsDocument {
   return { at: new Date(0).toISOString(), from: '', answers: {} }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseRingsDocument(raw: string, path: string): RingsDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -373,6 +487,9 @@ export function parseRingsDocument(raw: string, path: string): RingsDocument {
 /**
  * 由台账实测派生一环的结论。实测环给 `evidence`；没有台账可依据时返回
  * `missing`，绝不假装通过——九环自检的价值就在于说出「断在第几环」。
+ * @param records - Ledger records.
+ * @param ring - Ring name.
+ * @returns The computed result.
  */
 export function ringEvidenceFromLedger(
   ring: RingId,
@@ -411,7 +528,13 @@ export function ringEvidenceFromLedger(
   }
 }
 
-/** 九环自检：实测环按台账给结论，人工环按已填答案给结论。 */
+/**
+ * 九环自检：实测环按台账给结论，人工环按已填答案给结论。
+ * @param answers - Rings answers.
+ * @param at - Report timestamp.
+ * @param records - Ledger records.
+ * @returns The computed result.
+ */
 export function buildRingsReport(
   at: string,
   answers: Readonly<Record<string, string>>,
@@ -465,7 +588,11 @@ export function buildRingsReport(
   }
 }
 
-/** 渲染九环自检视图：逐环一行，断口在前。 */
+/**
+ * 渲染九环自检视图：逐环一行，断口在前。
+ * @param report - Health report.
+ * @returns Rendered Markdown text.
+ */
 export function renderRings(report: RingsReport): string {
   const mark = (verdict: RingVerdict): string => (verdict === 'verified' ? '✅' : verdict === 'claimed' ? '🟡' : '⛔')
   const lines: string[] = [
@@ -499,7 +626,11 @@ const TRIAGE_SUGGESTED_LABELS: Readonly<Record<TriageItem['suggested'], string>>
   'ask-owner': '问机主一句',
 }
 
-/** 分诊建议的中文名；未知建议返回原文。 */
+/**
+ * 分诊建议的中文名；未知建议返回原文。
+ * @param suggested - Suggested triage label.
+ * @returns The computed result.
+ */
 export function triageSuggestedLabel(suggested: TriageItem['suggested']): string {
   return TRIAGE_SUGGESTED_LABELS[suggested]
 }
@@ -512,7 +643,11 @@ export const TRIAGE_SOURCES: readonly { readonly id: TriageSource; readonly name
   { id: 'identity', name: '身份卡' },
 ] as const
 
-/** 从一条待办派生分诊项：待办板只记「谁提的」，不记「该谁做」，一律无主。 */
+/**
+ * 从一条待办派生分诊项：待办板只记「谁提的」，不记「该谁做」，一律无主。
+ * @param item - Todo item.
+ * @returns The computed result.
+ */
 export function triageFromTodo(item: TodoItem): TriageItem {
   return {
     key: `todo:${item.id}`,
@@ -523,7 +658,12 @@ export function triageFromTodo(item: TodoItem): TriageItem {
   }
 }
 
-/** 从一条未办结派单派生分诊项：已知该谁做，但对方还没动 ⇒ 有主单。 */
+/**
+ * 从一条未办结派单派生分诊项：已知该谁做，但对方还没动 ⇒ 有主单。
+ * @param nowMs - Current timestamp in milliseconds.
+ * @param record - Dispatch record.
+ * @returns The computed result.
+ */
 export function triageFromDispatch(record: DispatchRecord, nowMs: number): TriageItem {
   const stale = nowMs - Date.parse(record.at) > DISPATCH_UNACK_WINDOW_MS
   return {
@@ -538,7 +678,12 @@ export function triageFromDispatch(record: DispatchRecord, nowMs: number): Triag
   }
 }
 
-/** 从体检 problem 派生分诊项：problem 是机器判出的，但「该谁修」判不出来 ⇒ 问机主。 */
+/**
+ * 从体检 problem 派生分诊项：problem 是机器判出的，但「该谁修」判不出来 ⇒ 问机主。
+ * @param at - Report timestamp.
+ * @param problem - Health problem.
+ * @returns The computed result.
+ */
 export function triageFromHealth(problem: string, at: string): TriageItem {
   return {
     key: `health:${dispatchHash(problem)}`,
@@ -549,7 +694,12 @@ export function triageFromHealth(problem: string, at: string): TriageItem {
   }
 }
 
-/** 从一张身份卡派生分诊项：职责不足或未绑会话 ⇒ 这个域还没准备好接活。 */
+/**
+ * 从一张身份卡派生分诊项：职责不足或未绑会话 ⇒ 这个域还没准备好接活。
+ * @param defect - Identity defect.
+ * @param domain - Domain id.
+ * @returns The computed result.
+ */
 export function triageFromIdentity(domain: string, defect: string): TriageItem {
   return {
     key: `identity:${domain}`,
@@ -561,7 +711,11 @@ export function triageFromIdentity(domain: string, defect: string): TriageItem {
   }
 }
 
-/** 分诊结果按有无归属分成两张单。 */
+/**
+ * 分诊结果按有无归属分成两张单。
+ * @param items - Triage items.
+ * @returns The computed result.
+ */
 export function splitTriage(items: readonly TriageItem[]): { owned: readonly TriageItem[]; orphan: readonly TriageItem[] } {
   return {
     owned: items.filter(item => item.owner !== undefined),
@@ -569,10 +723,20 @@ export function splitTriage(items: readonly TriageItem[]): { owned: readonly Tri
   }
 }
 
+/**
+ * An empty Triage document.
+  * @returns The document value.
+ */
 export function emptyTriageDocument(): TriageDocument {
   return { at: new Date(0).toISOString(), items: [] }
 }
 
+/**
+ * The parsed value, or undefined when invalid.
+  * @param raw - Raw document text.
+  * @param path - Document path used in error reports.
+  * @returns The document value.
+ */
 export function parseTriageDocument(raw: string, path: string): TriageDocument {
   try {
     const value: unknown = JSON.parse(raw)
@@ -586,7 +750,11 @@ export function parseTriageDocument(raw: string, path: string): TriageDocument {
   return emptyTriageDocument()
 }
 
-/** 渲染分诊单视图：有主单在前（能马上动），无主单在后（要人拍板）。 */
+/**
+ * 渲染分诊单视图：有主单在前（能马上动），无主单在后（要人拍板）。
+ * @param report - Health report.
+ * @returns Rendered Markdown text.
+ */
 export function renderTriage(report: TriageReport): string {
   const line = (item: TriageItem): string =>
     `- [${TRIAGE_SOURCES.find(source => source.id === item.source)?.name ?? item.source}] ${item.text}\n  建议：${TRIAGE_SUGGESTED_LABELS[item.suggested]}｜${item.reason}`

@@ -229,7 +229,11 @@ export interface DomainRow {
   readonly missing: readonly string[]
 }
 
-/** Whether a domain id is a safe single path segment, allowing Unicode letters and digits. */
+/**
+ * Whether a domain id is a safe single path segment, allowing Unicode letters and digits.
+ * @param value - Value to classify.
+ * @returns The evaluated result.
+ */
 export function isDomainId(value: string): boolean {
   return value.length > 0 && /^[\p{L}\p{N}_-]+$/u.test(value) && value !== '.' && value !== '..'
 }
@@ -338,7 +342,11 @@ async function byteSize(path: string): Promise<number> {
   return info?.size ?? 0
 }
 
-/** Stable sha256 fingerprint over the canonical identity fields. */
+/**
+ * Stable sha256 fingerprint over the canonical identity fields.
+ * @param identity - Identity document.
+ * @returns The computed result.
+ */
 export function identityFingerprint(identity: Omit<Identity, 'fingerprint'>): string {
   const canonical = JSON.stringify({
     id: identity.id,
@@ -412,7 +420,11 @@ export class SceneMemoryStore extends Service {
     super(ctx, 'sceneMemory')
   }
 
-  /** Absolute root for one domain's directory. */
+  /**
+   * Absolute root for one domain's directory.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   domainRoot(domain: string): string {
     if (!isDomainId(domain)) throw new SceneMemoryError('DOMAIN_INVALID', `invalid domain id: ${domain}`)
     return dshPath('data', 'memory', domain)
@@ -438,7 +450,10 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** List domain ids that exist on disk. Underscore-prefixed roots are shared-layer, not domains. */
+  /**
+   * List domain ids that exist on disk. Underscore-prefixed roots are shared-layer, not domains.
+   * @returns The computed result.
+   */
   async domains(): Promise<string[]> {
     const root = dshPath('data', 'memory')
     try {
@@ -563,7 +578,11 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** Create a domain skeleton. An existing handoff is left untouched. */
+  /**
+   * Create a domain skeleton. An existing handoff is left untouched.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async initialize(domain: string): Promise<InitializeResult> {
     const root = this.domainRoot(domain)
     const handoffPath = join(root, FILES.handoff)
@@ -601,7 +620,11 @@ export class SceneMemoryStore extends Service {
     return { domain, created, root }
   }
 
-  /** Read one domain's §〇 handoff. */
+  /**
+   * Read one domain's §〇 handoff.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async readHandoff(domain: string): Promise<Handoff> {
     const path = join(this.domainRoot(domain), FILES.handoff)
     const raw = await readIfPresent(path)
@@ -613,6 +636,10 @@ export class SceneMemoryStore extends Service {
    * Write a new §〇. The previous version is copied into `archive/` before the
    * current file changes; existing snapshots are never overwritten or removed.
    * Each snapshot is registered in the file index at write time.
+   * @param domain - Domain id.
+   * @param handoff - Handoff document.
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async writeHandoff(domain: string, handoff: Handoff, sessionId?: string): Promise<HandoffWriteResult> {
     await this.assertWritable(domain, sessionId)
@@ -654,7 +681,11 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** Append one line to the file index; existing lines are never rewritten. */
+  /**
+   * Append one line to the file index; existing lines are never rewritten.
+   * @param domain - Domain id.
+   * @param entry - Index entry.
+   */
   async appendIndexEntry(domain: string, entry: IndexEntry): Promise<void> {
     const path = join(this.domainRoot(domain), FILES.index)
     const current = (await readIfPresent(path)) ?? '# 文件索引\n'
@@ -662,7 +693,13 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(path, next)
   }
 
-  /** Append one write-back payload to the durable decisions log. */
+  /**
+   * Append one write-back payload to the durable decisions log.
+   * @param domain - Domain id.
+   * @param sessionId - Session id.
+   * @param text - Text content.
+   * @returns The computed result.
+   */
   async appendDecision(domain: string, text: string, sessionId?: string): Promise<Decision> {
     await this.assertWritable(domain, sessionId)
     const findings = validateWriteBack(text, FILES.decisions)
@@ -680,7 +717,11 @@ export class SceneMemoryStore extends Service {
     return decision
   }
 
-  /** Read one domain's candidate write-backs; a missing file means none. */
+  /**
+   * Read one domain's candidate write-backs; a missing file means none.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async candidates(domain: string): Promise<readonly CandidateRecord[]> {
     const raw = await readIfPresent(join(this.domainRoot(domain), FILES.candidates))
     if (raw === undefined) return []
@@ -704,6 +745,9 @@ export class SceneMemoryStore extends Service {
   /**
    * Record one candidate write-back extracted from a conversation. It stays
    * pending until the owner accepts or rejects it; nothing else is modified.
+   * @param domain - Domain id.
+   * @param input - Input payload.
+   * @returns The computed result.
    */
   async proposeCandidate(domain: string, input: {
     readonly kind?: string
@@ -741,7 +785,14 @@ export class SceneMemoryStore extends Service {
     return saved
   }
 
-  /** Owner accepts one pending candidate: append it to decisions.md and mark accepted. */
+  /**
+   * Owner accepts one pending candidate: append it to decisions.md and mark accepted.
+   * @param by - Actor performing the change.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async acceptCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord> {
     await this.assertWritable(domain, sessionId)
     const updated = await this.enqueue(async () => {
@@ -766,7 +817,14 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** Owner rejects one candidate: it stays recorded as rejected, never merged. */
+  /**
+   * Owner rejects one candidate: it stays recorded as rejected, never merged.
+   * @param by - Actor performing the change.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async rejectCandidate(domain: string, id: string, by: string, sessionId?: string): Promise<CandidateRecord> {
     await this.assertWritable(domain, sessionId)
     const updated = await this.enqueue(async () => {
@@ -790,7 +848,11 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** Read a domain's private skill registry; a missing file means none. */
+  /**
+   * Read a domain's private skill registry; a missing file means none.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async skills(domain: string): Promise<readonly SkillRecord[]> {
     const raw = await readIfPresent(join(this.domainRoot(domain), FILES.skills, 'registry.json'))
     if (raw === undefined) return []
@@ -812,14 +874,27 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(join(dir, 'registry.json'), `${JSON.stringify({ skills }, null, 2)}\n`)
   }
 
-  /** Read one skill version body; the current version when omitted. */
+  /**
+   * Read one skill version body; the current version when omitted.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param version - The version argument.
+   * @returns The computed result.
+   */
   async readSkill(domain: string, id: string, version?: number): Promise<string | undefined> {
     const record = (await this.skills(domain)).find(item => item.id === id)
     if (record === undefined) return undefined
     return readIfPresent(join(this.domainRoot(domain), FILES.skills, id, `v${version ?? record.version}.md`))
   }
 
-  /** Owner accepts a skill-kind candidate into a draft skill (v1). */
+  /**
+   * Owner accepts a skill-kind candidate into a draft skill (v1).
+   * @param by - Actor performing the change.
+   * @param candidateId - Candidate id.
+   * @param domain - Domain id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async acceptSkillCandidate(domain: string, candidateId: string, by: string, sessionId?: string): Promise<SkillRecord> {
     await this.assertWritable(domain, sessionId)
     const outcome = await this.enqueue(async () => {
@@ -858,7 +933,14 @@ export class SceneMemoryStore extends Service {
     return outcome
   }
 
-  /** Owner activates a draft skill after its structure check passes. */
+  /**
+   * Owner activates a draft skill after its structure check passes.
+   * @param by - Actor performing the change.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async activateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord> {
     await this.assertWritable(domain, sessionId)
     const record = (await this.skills(domain)).find(item => item.id === id)
@@ -872,7 +954,15 @@ export class SceneMemoryStore extends Service {
     return next
   }
 
-  /** Owner writes a new immutable skill version (draft) without touching older files. */
+  /**
+   * Owner writes a new immutable skill version (draft) without touching older files.
+   * @param by - Actor performing the change.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param sessionId - Session id.
+   * @param text - Text content.
+   * @returns The computed result.
+   */
   async reviseSkill(domain: string, id: string, text: string, by: string, sessionId?: string): Promise<SkillRecord> {
     await this.assertWritable(domain, sessionId)
     const record = (await this.skills(domain)).find(item => item.id === id)
@@ -890,7 +980,14 @@ export class SceneMemoryStore extends Service {
     return next
   }
 
-  /** Owner retires a skill: history stays, status becomes deprecated. */
+  /**
+   * Owner retires a skill: history stays, status becomes deprecated.
+   * @param by - Actor performing the change.
+   * @param domain - Domain id.
+   * @param id - Record id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async deprecateSkill(domain: string, id: string, by: string, sessionId?: string): Promise<SkillRecord> {
     await this.assertWritable(domain, sessionId)
     const record = (await this.skills(domain)).find(item => item.id === id)
@@ -945,6 +1042,10 @@ export class SceneMemoryStore extends Service {
   /**
    * 重新生成身份卡与指纹。cardPath 指向现有定位卡时把卡内容哈希一并盖章，
    * 之后改动定位卡会让 check 报 CARD_STALE。
+   * @param domain - Domain id.
+   * @param input - Input payload.
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async stamp(domain: string, input: Omit<Identity, 'fingerprint'>, sessionId?: string): Promise<Identity> {
     await this.assertWritable(domain, sessionId)
@@ -953,7 +1054,11 @@ export class SceneMemoryStore extends Service {
     return identity
   }
 
-  /** Read the current identity card. */
+  /**
+   * Read the current identity card.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async readIdentity(domain: string): Promise<Identity | undefined> {
     const raw = await readIfPresent(join(this.domainRoot(domain), FILES.identity))
     if (raw === undefined) return undefined
@@ -978,14 +1083,22 @@ export class SceneMemoryStore extends Service {
     return await readIfPresent(join(this.domainRoot(domain), FILES.projects, name))
   }
 
-  /** Overwrite the file index with the supplied entries. */
+  /**
+   * Overwrite the file index with the supplied entries.
+   * @param domain - Domain id.
+   * @param entries - Index entries.
+   */
   async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void> {
     const lines = ['# 文件索引', '']
     for (const entry of entries) lines.push(`- ${entry.path}（${entry.state}）`)
     await atomicWrite(join(this.domainRoot(domain), FILES.index), `${lines.join('\n')}\n`)
   }
 
-  /** One exception entry from the shared exception list. */
+  /**
+   * One exception entry from the shared exception list.
+   * @param exception - Exception entry.
+   * @returns The computed result.
+   */
   async checkException(exception: ExceptionEntry): Promise<CheckReport> {
     const findings: CheckFinding[] = []
     for (const root of exception.roots) {
@@ -1018,7 +1131,11 @@ export class SceneMemoryStore extends Service {
     return { domain: exception.id, ok: findings.every(finding => finding.severity !== 'problem'), findings }
   }
 
-  /** Structural check over one domain, or every domain when none is given. */
+  /**
+   * Structural check over one domain, or every domain when none is given.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async check(domain?: string): Promise<CheckReport[]> {
     const targets = domain === undefined ? await this.domains() : [domain]
     const reports: CheckReport[] = []
@@ -1121,7 +1238,10 @@ export class SceneMemoryStore extends Service {
     return reports
   }
 
-  /** One row per domain, listing missing required files. */
+  /**
+   * One row per domain, listing missing required files.
+   * @returns The computed result.
+   */
   async list(): Promise<DomainRow[]> {
     const rows: DomainRow[] = []
     for (const domain of await this.domains()) {
@@ -1139,6 +1259,9 @@ export class SceneMemoryStore extends Service {
   /**
    * 兼容入口：把域绑定到进程主会话，并原样维护旧的 current-domain 标记。
    * 主会话取域身份卡声明的会话 id；单会话进程即该会话。
+   * @param domain - Domain id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async useDomain(domain: string, sessionId?: string): Promise<UseResult> {
     this.domainRoot(domain)
@@ -1154,7 +1277,11 @@ export class SceneMemoryStore extends Service {
     return result
   }
 
-  /** Age in milliseconds of the domain's current §〇 file, or undefined when absent. */
+  /**
+   * Age in milliseconds of the domain's current §〇 file, or undefined when absent.
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async handoffAge(domain: string): Promise<number | undefined> {
     const info = await stat(join(this.domainRoot(domain), FILES.handoff)).catch(() => undefined)
     return info === undefined ? undefined : Date.now() - info.mtimeMs
@@ -1163,6 +1290,8 @@ export class SceneMemoryStore extends Service {
   /**
    * 会话开场认领：绑定表命中则幂等返回；否则找身份卡盖着本会话 id 的域，
    * 抢占其绑定（旧会话留一次性提示）、重盖身份卡并审计。全未命中返回 undefined。
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async claimBySession(sessionId: string): Promise<ClaimResult | undefined> {
     if (this.primarySessionId === 'process-main') this.primarySessionId = sessionId
@@ -1199,7 +1328,10 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** Read the shared exception list; entries are data, never scattered in code. */
+  /**
+   * Read the shared exception list; entries are data, never scattered in code.
+   * @returns The computed result.
+   */
   async readExceptions(): Promise<Map<string, ExceptionEntry>> {
     const map = new Map<string, ExceptionEntry>()
     const raw = await readIfPresent(join(this.sharedRoot(), SHARED.exceptions))
@@ -1242,6 +1374,8 @@ export class SceneMemoryStore extends Service {
    * is normalized to one line so it stays a single entry. When the board would
    * exceed its red line, the oldest entries move to an archive file under
    * `_shared/archive/`; archived entries are never removed or rewritten.
+   * @param fromDomain - Sending domain.
+   * @param text - Text content.
    */
   async postNotice(fromDomain: string, text: string): Promise<void> {
     const single = text.trim().split(/\r?\n/u).map(line => line.trim()).filter(line => line !== '').join(' ')
@@ -1310,7 +1444,10 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** Read the shared notice board verbatim. */
+  /**
+   * Read the shared notice board verbatim.
+   * @returns The computed result.
+   */
   async readNotices(): Promise<string | undefined> {
     return readIfPresent(join(this.sharedRoot(), SHARED.notices))
   }
@@ -1319,6 +1456,8 @@ export class SceneMemoryStore extends Service {
    * Ensure the workbench command console's domain exists and is held by the
    * given session. A new domain gets a stamped identity card and a §〇 whose
    * next steps carry the routing rules; an existing domain only changes holder.
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async bindCommandConsole(sessionId: string): Promise<UseResult> {
     const existed = (await readIfPresent(join(this.domainRoot('command'), FILES.handoff))) !== undefined
@@ -1371,7 +1510,12 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(this.boardPath(BOARD_FILES.todosView), renderTodos(document))
   }
 
-  /** 待办板加一行：同一件只许一行，重复文本的未完成行会拒绝。 */
+  /**
+   * 待办板加一行：同一件只许一行，重复文本的未完成行会拒绝。
+   * @param from - Sending domain.
+   * @param text - Text content.
+   * @returns The computed result.
+   */
   async addTodo(text: string, from: string): Promise<TodoItem> {
     const problem = todoProblem(text)
     if (problem !== undefined) throw new SceneMemoryError('BOARD_INVALID', problem)
@@ -1388,7 +1532,12 @@ export class SceneMemoryStore extends Service {
     return created
   }
 
-  /** 待办做完：填 doneAt，不删行（留档，数据一条不删）。 */
+  /**
+   * 待办做完：填 doneAt，不删行（留档，数据一条不删）。
+   * @param from - Sending domain.
+   * @param id - Record id.
+   * @returns The computed result.
+   */
   async doneTodo(id: string, from: string): Promise<TodoItem> {
     const done = await this.enqueue(async () => {
       const document = await this.readTodoDocument()
@@ -1406,7 +1555,12 @@ export class SceneMemoryStore extends Service {
     return done
   }
 
-  /** 挂起太久搬归档段：行保留，只标 archived。 */
+  /**
+   * 挂起太久搬归档段：行保留，只标 archived。
+   * @param from - Sending domain.
+   * @param id - Record id.
+   * @returns The computed result.
+   */
   async archiveTodo(id: string, from: string): Promise<TodoItem> {
     const archived = await this.enqueue(async () => {
       const document = await this.readTodoDocument()
@@ -1424,7 +1578,10 @@ export class SceneMemoryStore extends Service {
     return archived
   }
 
-  /** 待办板读取。 */
+  /**
+   * 待办板读取。
+   * @returns The computed result.
+   */
   async listTodos(): Promise<readonly TodoItem[]> {
     return (await this.readTodoDocument()).todos
   }
@@ -1440,7 +1597,15 @@ export class SceneMemoryStore extends Service {
     await atomicWrite(this.boardPath(BOARD_FILES.indexView), renderIndex(document))
   }
 
-  /** 总索引登记：按 path upsert，新建或移动时就登记。 */
+  /**
+   * 总索引登记：按 path upsert，新建或移动时就登记。
+   * @param from - Sending domain.
+   * @param note - Entry note.
+   * @param owner - Entry owner.
+   * @param path - Document path.
+   * @param status - Index status.
+   * @returns The computed result.
+   */
   async setIndexEntry(path: string, status: IndexStatus, from: string, owner?: string, note?: string): Promise<LedgerEntry> {
     const trimmed = path.trim()
     if (trimmed.length === 0) throw new SceneMemoryError('BOARD_INVALID', '索引路径不能为空')
@@ -1460,12 +1625,19 @@ export class SceneMemoryStore extends Service {
     return entry
   }
 
-  /** 总索引读取。 */
+  /**
+   * 总索引读取。
+   * @returns The computed result.
+   */
   async listIndex(): Promise<readonly LedgerEntry[]> {
     return (await this.readIndexDocument()).entries
   }
 
-  /** 体检结果覆盖写：只留最新一份。 */
+  /**
+   * 体检结果覆盖写：只留最新一份。
+   * @param report - Health report.
+   * @returns The computed result.
+   */
   async writeHealth(report: Omit<HealthDocument, 'at'> & { at?: string }): Promise<HealthDocument> {
     const full: HealthDocument = { ...report, at: report.at ?? new Date().toISOString() }
     await mkdir(this.sharedRoot(), { recursive: true })
@@ -1475,7 +1647,10 @@ export class SceneMemoryStore extends Service {
     return full
   }
 
-  /** 体检结果读取（只显示上一次）。 */
+  /**
+   * 体检结果读取（只显示上一次）。
+   * @returns The computed result.
+   */
   async readHealth(): Promise<HealthDocument | undefined> {
     const raw = await readIfPresent(this.boardPath(BOARD_FILES.health))
     return raw === undefined ? undefined : parseHealthDocument(raw, BOARD_FILES.health)
@@ -1505,7 +1680,13 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** 派单：四件套正文写进对方收件箱并落台账。台账只增；同一条活跃线拒绝重发。 */
+  /**
+   * 派单：四件套正文写进对方收件箱并落台账。台账只增；同一条活跃线拒绝重发。
+   * @param from - Sending domain.
+   * @param text - Text content.
+   * @param to - Receiving domain.
+   * @returns The computed result.
+   */
   async dispatchOrder(from: string, to: string, text: string): Promise<DispatchRecord> {
     const problem = dispatchTextProblem(text)
     if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
@@ -1538,7 +1719,13 @@ export class SceneMemoryStore extends Service {
     return record
   }
 
-  /** 回执：受单方带证据回给发起方，台账状态 dispatched → acknowledged，自动销账一半。 */
+  /**
+   * 回执：受单方带证据回给发起方，台账状态 dispatched → acknowledged，自动销账一半。
+   * @param from - Sending domain.
+   * @param hash - Dispatch hash.
+   * @param text - Text content.
+   * @returns The computed result.
+   */
   async acknowledgeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord> {
     const problem = dispatchTextProblem(text)
     if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
@@ -1562,7 +1749,13 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** 收尾知悉：发起方可选发一条，台账 acknowledged → closed，本线结束。 */
+  /**
+   * 收尾知悉：发起方可选发一条，台账 acknowledged → closed，本线结束。
+   * @param from - Sending domain.
+   * @param hash - Dispatch hash.
+   * @param text - Text content.
+   * @returns The computed result.
+   */
   async closeDispatch(hash: string, text: string, from: string): Promise<DispatchRecord> {
     const problem = dispatchTextProblem(text)
     if (problem !== undefined) throw new SceneMemoryError('DISPATCH_INVALID', problem)
@@ -1586,13 +1779,21 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** 一个域的收件箱：从台账渲染的投递消息（最新在上）。 */
+  /**
+   * 一个域的收件箱：从台账渲染的投递消息（最新在上）。
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async inboxFor(domain: string): Promise<readonly DispatchRecord[]> {
     const document = await this.readLedgerDocument()
     return document.records.filter(record => record.to === domain || record.from === domain)
   }
 
-  /** 台账两张单：我发出没回的 / 别人在等我回的；派出超过窗口没回执的按「未回执」口径由展示层标注。 */
+  /**
+   * 台账两张单：我发出没回的 / 别人在等我回的；派出超过窗口没回执的按「未回执」口径由展示层标注。
+   * @param domain - Domain id.
+   * @returns The computed result.
+   */
   async ledgerFor(domain: string): Promise<LedgerView> {
     const document = await this.readLedgerDocument()
     return {
@@ -1621,6 +1822,8 @@ export class SceneMemoryStore extends Service {
   /**
    * 提一条「该立规矩」的候选。依据来源不是机主时只能进 pending——存储层
    * 拒绝任何形式的自动升格，这是「规则只认机主」的强制力所在。
+   * @param input - Input payload.
+   * @returns The computed result.
    */
   async proposeRule(input: {
     readonly text: string
@@ -1650,7 +1853,13 @@ export class SceneMemoryStore extends Service {
     return record
   }
 
-  /** 机主拍板：把一条 pending 升为 ruled。`by` 记机主原话，留痕不编造。 */
+  /**
+   * 机主拍板：把一条 pending 升为 ruled。`by` 记机主原话，留痕不编造。
+   * @param by - Actor performing the change.
+   * @param decidedText - Decision text.
+   * @param id - Record id.
+   * @returns The computed result.
+   */
   async confirmRule(id: string, decidedText: string, by: string): Promise<RuleProposal> {
     const updated = await this.enqueue(async () => {
       const document = await this.readRulesDocument()
@@ -1668,7 +1877,13 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** 机主驳回：留档不删，说明为什么没立。 */
+  /**
+   * 机主驳回：留档不删，说明为什么没立。
+   * @param by - Actor performing the change.
+   * @param decidedText - Decision text.
+   * @param id - Record id.
+   * @returns The computed result.
+   */
   async rejectRule(id: string, decidedText: string, by: string): Promise<RuleProposal> {
     const updated = await this.enqueue(async () => {
       const document = await this.readRulesDocument()
@@ -1685,7 +1900,10 @@ export class SceneMemoryStore extends Service {
     return updated
   }
 
-  /** 待确认清单按状态分栏；`ruled` 一栏就是当前生效的规矩集。 */
+  /**
+   * 待确认清单按状态分栏；`ruled` 一栏就是当前生效的规矩集。
+   * @returns The computed result.
+   */
   async rulesView(): Promise<RulesView> {
     const document = await this.readRulesDocument()
     return {
@@ -1705,7 +1923,11 @@ export class SceneMemoryStore extends Service {
     return raw === undefined ? emptyRingsDocument() : parseRingsDocument(raw, BOARD_FILES.rings)
   }
 
-  /** 补写人工环的判据答案；实测环的答案写进来也不采信，只留档。 */
+  /**
+   * 补写人工环的判据答案；实测环的答案写进来也不采信，只留档。
+   * @param input - Input payload.
+   * @returns The computed result.
+   */
   async writeRingsAnswer(input: { readonly ring: RingId; readonly answer: string; readonly from: string }): Promise<RingsDocument> {
     const definition = NINE_RINGS.find(candidate => candidate.id === input.ring)
     if (definition === undefined) throw new SceneMemoryError('BOARD_INVALID', `九环只有 1–9，收到 ${input.ring}`)
@@ -1724,14 +1946,20 @@ export class SceneMemoryStore extends Service {
     return next
   }
 
-  /** 九环自检报告：实测环按台账、人工环按已填答案，指出断在第几环。 */
+  /**
+   * 九环自检报告：实测环按台账、人工环按已填答案，指出断在第几环。
+   * @returns The computed result.
+   */
   async ringsReport(): Promise<RingsReport> {
     const document = await this.readRingsDocument()
     const records = (await this.readLedgerDocument()).records
     return buildRingsReport(new Date().toISOString(), document.answers, records)
   }
 
-  /** 把最新一次自检结果落盘成可读视图。 */
+  /**
+   * 把最新一次自检结果落盘成可读视图。
+   * @returns The computed result.
+   */
   async writeRingsView(): Promise<RingsReport> {
     const report = await this.ringsReport()
     await mkdir(this.sharedRoot(), { recursive: true })
@@ -1748,6 +1976,7 @@ export class SceneMemoryStore extends Service {
   /**
    * 扫四个源头出两张单。`owned` 是已知该谁做但对方还没动的，`orphan` 是挂着
    * 没人认领的；每件活都带一句「派单 / 自己做 / 问机主」的建议和依据。
+   * @returns The computed result.
    */
   async triage(): Promise<TriageReport> {
     const items: TriageItem[] = []
@@ -1795,7 +2024,10 @@ export class SceneMemoryStore extends Service {
     return { at: new Date().toISOString(), owned, orphan, scanned }
   }
 
-  /** 把最新一次分诊结果落盘成可读视图；分诊本身不改写任何源。 */
+  /**
+   * 把最新一次分诊结果落盘成可读视图；分诊本身不改写任何源。
+   * @returns The computed result.
+   */
   async writeTriageView(): Promise<TriageReport> {
     const report = await this.triage()
     const document: TriageDocument = { at: report.at, items: [...report.owned, ...report.orphan] }
@@ -1809,6 +2041,7 @@ export class SceneMemoryStore extends Service {
   /**
    * Aggregate identity view across domains: the "who am I" index rendered from
    * the per-domain identity cards. A view, never a second registry.
+   * @returns The computed result.
    */
   async identityMap(): Promise<IdentityMapRow[]> {
     const rows: IdentityMapRow[] = []
@@ -1829,24 +2062,36 @@ export class SceneMemoryStore extends Service {
     return rows
   }
 
-  /** Read the current domain marker, when one was set. */
+  /**
+   * Read the current domain marker, when one was set.
+   * @returns The computed result.
+   */
   async currentDomain(): Promise<string | undefined> {
     const raw = await readIfPresent(join(this.controlRoot(), 'current-domain'))
     const domain = raw?.trim()
     return domain === undefined || domain.length === 0 ? undefined : domain
   }
 
-  /** 从进程主会话的同步投影读取摘要，保留旧调用方。 */
+  /**
+   * 从进程主会话的同步投影读取摘要，保留旧调用方。
+   * @returns The computed result.
+   */
   currentSummary(): HandoffSummary | undefined {
     return this.summaryFor(this.primarySessionId)
   }
 
-  /** 刷新进程主会话的摘要投影。 */
+  /**
+   * 刷新进程主会话的摘要投影。
+   * @returns The computed result.
+   */
   async refreshSummary(): Promise<HandoffSummary | undefined> {
     return this.refreshSummaryFor(this.primarySessionId)
   }
 
-  /** 可等待的摘要读取：返回刷新后的投影。 */
+  /**
+   * 可等待的摘要读取：返回刷新后的投影。
+   * @returns The computed result.
+   */
   async summary(): Promise<HandoffSummary | undefined> {
     return this.refreshSummaryFor(this.primarySessionId)
   }
@@ -1854,6 +2099,8 @@ export class SceneMemoryStore extends Service {
   /**
    * 按会话同步读取摘要。被抢占会话首次读到一次性接管提示；
    * 缓存未命中时返回 undefined 并触发一次回填，正确生效由绑定时的显式刷新保证。
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   summaryFor(sessionId: string): HandoffSummary | undefined {
     const notice = this.takeoverNotices.get(sessionId)
@@ -1872,7 +2119,11 @@ export class SceneMemoryStore extends Service {
     return cached
   }
 
-  /** 从磁盘重算某会话的摘要投影；绑定域不存在时清掉该会话缓存。 */
+  /**
+   * 从磁盘重算某会话的摘要投影；绑定域不存在时清掉该会话缓存。
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async refreshSummaryFor(sessionId: string): Promise<HandoffSummary | undefined> {
     const domain = await this.bindingFor(sessionId)
     if (domain === undefined) {
@@ -1899,12 +2150,20 @@ export class SceneMemoryStore extends Service {
     return summary
   }
 
-  /** 读取整张绑定表；首次读取时按 current-domain 迁移到指定会话。 */
+  /**
+   * 读取整张绑定表；首次读取时按 current-domain 迁移到指定会话。
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async bindings(sessionId?: string): Promise<Map<string, BindingRow>> {
     return this.enqueue(() => this.loadBindings(sessionId ?? this.primarySessionId))
   }
 
-  /** 查询某个会话当前绑定的域名。 */
+  /**
+   * 查询某个会话当前绑定的域名。
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async bindingFor(sessionId: string): Promise<string | undefined> {
     return (await this.bindings(sessionId)).get(sessionId)?.domain
   }
@@ -1912,6 +2171,9 @@ export class SceneMemoryStore extends Service {
   /**
    * 把域绑定到会话。绑定表是唯一真相：同域的旧持有者行被替换，旧会话留一次性
    * 接管提示，随后重盖身份卡、刷新本会话摘要并记审计。
+   * @param domain - Domain id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
    */
   async bindSession(sessionId: string, domain: string): Promise<UseResult> {
     this.domainRoot(domain)
@@ -1951,7 +2213,10 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** 只删本会话的绑定行，不触及任何域内数据。 */
+  /**
+   * 只删本会话的绑定行，不触及任何域内数据。
+   * @param sessionId - Session id.
+   */
   async unbindSession(sessionId: string): Promise<void> {
     await this.enqueue(async () => {
       const rows = await this.readBindingsOnly()
@@ -1962,7 +2227,11 @@ export class SceneMemoryStore extends Service {
     this.takeoverNotices.delete(sessionId)
   }
 
-  /** 一个会话的绑定与 §〇 新鲜度，供验证工具与命令复用。 */
+  /**
+   * 一个会话的绑定与 §〇 新鲜度，供验证工具与命令复用。
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async bindingStatus(sessionId: string): Promise<BindingStatus> {
     const row = (await this.bindings(sessionId)).get(sessionId)
     if (row === undefined) return { bound: false, stale: false }
@@ -1977,7 +2246,13 @@ export class SceneMemoryStore extends Service {
     }
   }
 
-  /** 换会话：新鲜度闸 → 绑表迁移 → 身份卡回写 → 摘要刷新 → 审计；失败时返回原因。 */
+  /**
+   * 换会话：新鲜度闸 → 绑表迁移 → 身份卡回写 → 摘要刷新 → 审计；失败时返回原因。
+   * @param force - Whether to override the existing binding.
+   * @param newSessionId - Replacement session id.
+   * @param sessionId - Session id.
+   * @returns The computed result.
+   */
   async rotateSession(sessionId: string, newSessionId: string, force: boolean): Promise<RotateResult> {
     const row = (await this.bindings(sessionId)).get(sessionId)
     if (row === undefined) {

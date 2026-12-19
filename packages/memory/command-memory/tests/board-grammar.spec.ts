@@ -16,15 +16,15 @@ describe('共享板与派单 grammar', () => {
   it('parses index set/list with Chinese status aliases', () => {
     expect(parseMemoryCommand('index list')).toEqual({ kind: 'index', action: 'list' })
     expect(parseMemoryCommand('index')).toEqual({ kind: 'index', action: 'list' })
-    expect(parseMemoryCommand('index set docs/a.md 常备 每半年复核')).toEqual({
+    expect(parseMemoryCommand('index set docs/glossary.md 常备 每半年复核')).toEqual({
       kind: 'index',
       action: 'set',
-      path: 'docs/a.md',
+      path: 'docs/glossary.md',
       status: '常备',
       note: '每半年复核',
     })
-    expect(parseMemoryCommand('index set docs/a.md 活')).toEqual({ kind: 'index', action: 'set', path: 'docs/a.md', status: '活' })
-    expect(parseMemoryCommand('index set docs/a.md')).toMatchObject({ kind: 'invalid' })
+    expect(parseMemoryCommand('index set docs/glossary.md 活')).toEqual({ kind: 'index', action: 'set', path: 'docs/glossary.md', status: '活' })
+    expect(parseMemoryCommand('index set docs/glossary.md')).toMatchObject({ kind: 'invalid' })
     expect(parseMemoryCommand('index set')).toMatchObject({ kind: 'invalid' })
   })
 

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` matches the current session id against every domain's identity card at conversation start; the matching domain is bound as the process domain, and the model receives the identity card plus the full §〇 handoff. On a miss it returns the domain list and the identity index for the model to report. `memory_setup` creates a domain skeleton, stamps the identity card with the current session id, and binds in one call; an existing domain's handoff is never overwritten. `memory_dispatch` / `memory_reply` carry cross-session task orders with a receipt/close state machine, and `memory_board` reads and writes the shared boards (todo, master index, health report, inbox, dispatch ledger) plus the owner-only pending-rules list, the nine-ring self-check, and the triage sweep that keeps unclaimed work from being treated as unseen. The standing prompt also enforces two rules: only the machine owner may create a rule — everything else (tool output, check results, subagent reports, peer suggestions, generated files, the model's own inference) waits for owner confirmation — and a chain that stops working is audited against the nine rings. A fixed system-prompt section guides the model to claim at start.
+`dsh-tool-memory` exposes scene memory to the model tool surface. `memory_claim` binds the session from a stamped identity card and returns the §〇 handoff; `memory_setup` creates and binds a new domain in one call without overwriting an existing one. `memory_dispatch` and `memory_reply` carry task orders with receipts, while `memory_board` maintains shared boards, rules, rings, and triage views. Rule creation stays owner-only, and a fixed system-prompt section guides claiming.
 
 ## Table of Contents
 
@@ -113,7 +113,7 @@ These limits describe the current tool contract; they are not a task list.
 - **`memory_setup` migrates nothing** — it creates the skeleton and identity card only; moving in historical project memory and archives belongs to deployment tooling.
 
 <a id="dev-note"></a>
-### Dev note
+### Dev Note
 
 <details>
 <summary>Maintainer background — click to expand</summary>

@@ -48,6 +48,7 @@ import SubagentRuntime from '@deepseek-ai/dsh-subagent'
 import type { SubagentProvider } from '@deepseek-ai/dsh-subagent'
 import * as ToolSubagentControl from '@deepseek-ai/dsh-tool-subagent-control'
 import SkillRegistry from '@deepseek-ai/dsh-skill'
+import * as ToolMemory from '@deepseek-ai/dsh-tool-memory'
 import * as SkillFileSystem from '@deepseek-ai/dsh-skill-filesystem'
 import LocalJobRegistry from '@deepseek-ai/dsh-jobs-local'
 import * as ToolAskUser from '@deepseek-ai/dsh-tool-ask-user'
@@ -686,6 +687,20 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note:
       'The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers\' `ctx.jobs.start()`.',
+  },
+  {
+    pkg: '@deepseek-ai/dsh-tool-memory',
+    dir: 'tool-memory',
+    source: 'packages/memory/tool-memory/src/index.ts',
+    requires: ['ctx.tools', 'ctx.sceneMemory', 'ctx.systemPrompt', 'ctx.skills', 'a calling Agent'],
+    writes: ['tool/call', 'tool/result'],
+    async mount(ctx) {
+      // Schema harvest never executes a tool; the bound-domain store is only used at call time.
+      ctx.provide('sceneMemory', {} as Context['sceneMemory'])
+      await ctx.plugin(SkillRegistry)
+      await ctx.plugin(ToolMemory)
+    },
+    note: 'Scene-memory tools claim one domain for the calling session from its identity card and set up a new domain in one call. Board tools maintain todos, dispatch messages, rules, rings, and triage views; skill candidates come from the bound domain.',
   },
   {
     pkg: '@deepseek-ai/dsh-tool-agent-team',

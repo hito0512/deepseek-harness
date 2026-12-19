@@ -15,7 +15,11 @@ export const WEB_AI_PROVIDER = 'webai'
 /** Text chunks the answer is split into before yielding. */
 const CHUNK_CHARS = 160
 
-/** Pull the trailing user question out of the derived request history. */
+/**
+ * Pull the trailing user question out of the derived request history.
+ * @param messages - Conversation messages.
+ * @returns The computed result.
+ */
 export function lastUserText(messages: readonly RequestMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i]

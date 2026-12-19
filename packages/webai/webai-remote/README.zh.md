@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-webai-remote` 在 `ctx.webai` 上给 Web 模型菜单暴露两个 Host RPC：`sites()` 返回已注册的网页版 AI 站点，`login(siteId)` 打开该站的有头 Edge 窗口供人工登录。浏览器流程仍在 `dsh-webai-core` 里，本服务只把登录操作投影给浏览器，返回结构化的成功状态、耗时与错误文本。Web 客户端要触发网页版 AI 登录而又不自己驱动浏览器时，使用这个服务。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -111,7 +111,7 @@ kind: "package-reference"
 - **仅 Web profile**——RPC 面向挂载了 `dsh-api-remotes` 的 Web 客户端；CLI profile 不调用它。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

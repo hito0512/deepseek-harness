@@ -7,7 +7,7 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## 摘要
+## 概述
 
 `dsh-workbuddy-tools` 在 `ctx.tools` 上注册四个基于 WorkBuddy 桌面桥的工具：`workbuddy_ask` 注入命令并回读回答，`workbuddy_models` 列出可用模型，`workbuddy_status` 报告桥状态，`workbuddy_probe` 体检注入与回读链路。提问会把干净回答写入 `$DSH_HOME/data/workbuddy/产物/` 下带时间戳的 Markdown 文件，只返回路径和 600 字预览，长回答不进对话。提问描述会提示：带机密内容的命令在注入前就被拒掉。
 

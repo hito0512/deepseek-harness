@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-webai-core` 提供 `ctx.webai`，一个把免费网页版 AI 站点（DeepSeek、豆包、通义、ChatGLM、Kimi 网页版）当成本地能力来驱动的服务：在站点自己的输入框里提问，等回答出现并稳定下来，取回最终文本。每个站点在 harness 数据目录下有独立的浏览器 profile，登录一次重启后仍然有效。问题发送前过机密闸；空回答直接报错，不给猜测值。长回答不进对话——由使用方落盘、只带预览。当任务适合向免费网页版 AI 问一句一次性的纯文本问题、又不想花 API token 时，使用这个服务。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -136,7 +136,7 @@ kind: "package-reference"
 - **一次性纯文本提问**——流程发送纯文本并读正文区；页面内多轮对话、文件上传、站点侧会话历史不在本版本范围内。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-memory-remote` 通过 Host RPC 把场景记忆的绑定状态暴露给 Web 工作台：`scenes()` 返回每个已初始化记忆域及其 AI 面板的诊断状态（新鲜绑定、临期交接或未认领），`notices()` 返回跨场景通知板，`postNotice()` 为机主追加一条命令台通知，`bindCommand(sessionId)` 确保命令台会话持有 `command` 域，`commandBoard()` 返回命令台真实的派单、收件箱与待确认规则行。浏览器不直接读取记忆文件，只渲染本服务返回的纯数据视图。Web 客户端展示场景工作台与绑定诊断条时使用本服务。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -95,7 +95,7 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-本服务不构造模型请求，也不添加工具。Web 客户端渲染工作台，工作台通过这些 RPC 填充绑定诊断条；模型不参与读取记忆文件。
+本服务不构造模型请求，也不添加工具。Web 客户端渲染工作台，工作台通过这些 `ctx.remote.memory` RPC 填充绑定诊断条；模型不参与读取记忆文件。
 
 #### Token 影响
 
@@ -116,7 +116,7 @@ kind: "package-reference"
 - **唯一写路径**——认领与换会话留在模型工具和 slash 命令里；本服务唯一的写是仅机主可调的 `postNotice`。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-webai-sites` 把内置的网页版 AI 站点描述符注册到 `ctx.webai` 上，并发布 `webaiSites` 可用性标记。每个描述符是一个普通对象，携带站点 id、名称、入口 URL、特长描述、登录谓词、输入框选择器、发送步骤、正文区选择器和等待策略。问答流、队列和登录处理只在 `dsh-webai-core` 里写一次；加一个站等于加一个描述符文件加注册列表里的一行。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -120,7 +120,7 @@ kind: "package-reference"
 - **五个固定站点**——内置列表覆盖源项目的五个站；更多站点走一文件一行的加站路径。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景——点开查看</summary>

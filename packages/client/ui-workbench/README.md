@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-workbench` contributes a Web client main panel that renders each scene-memory domain as a card. Its binding diagnostic bar reads the live `memory/scenes` Host RPC and shows green for a fresh binding, amber when §〇 passed the freshness window, and red for an unclaimed domain. A notice board shows the cross-scene messages from `memory/notices`. The command console's AI panel is a real conversation with a dedicated assistant session: the composer prompts that session and renders its user and assistant messages. The workbench writes no memory data itself; it projects what the Host already holds and prompts the session service. Use it in a Web profile that mounts `dsh-memory-remote`.
+`dsh-client-ui-workbench` contributes a Web client main panel that renders each scene-memory domain as a card. Its diagnostic bar reads the `memory/scenes` Host RPC and shows binding freshness; a notice board reads `memory/notices`. The command console hosts a dedicated assistant session and renders its conversation. The workbench writes no memory data itself and is intended for Web profiles that mount `dsh-memory-remote`.
 
 ## Table of Contents
 
@@ -76,7 +76,7 @@ The plugin registers two slots: `main` for the workbench page and `sidebar.panel
 |---|---|
 | [`src/client/mount.ts`](src/client/mount.ts) | Slot registration, Host RPC load, snapshot store |
 | [`src/client/WorkbenchPage.tsx`](src/client/WorkbenchPage.tsx) | Scene grid and binding diagnostic bar |
-| [`src/client/WorkbenchPanelIcon.tsx`](src/client/WorkbenchPanelIcon.tsx) | Sidebar entry icon |
+| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | Scene stage, duty/inbox panels, handoff view |
 | [`src/client/locales.ts`](src/client/locales.ts) | Eight-language dictionaries |
 
 </details>

@@ -384,6 +384,21 @@ flowchart LR
   svc_cordisInspect["ctx.cordisInspect<br/>Dynamic Cordis inspect registry"]
   pkg_experimental_liveshare["experimental-liveshare"]
   svc_liveshareShares["ctx.liveshareShares<br/>Owner share management Remote"]
+  pkg_memory_remote["memory-remote"]
+  svc_memoryRemote["ctx.memoryRemote<br/>Scene memory RPC"]
+  pkg_ui_workbench["ui-workbench"]
+  pkg_scene_memory["scene-memory"]
+  svc_sceneMemory["ctx.sceneMemory<br/>Scene memory store"]
+  pkg_tool_memory["tool-memory"]
+  pkg_webai_core["webai-core"]
+  svc_webai["ctx.webai<br/>Web AI bridge"]
+  pkg_webai_tools["webai-tools"]
+  pkg_webai_remote["webai-remote"]
+  svc_webaiRemote["ctx.webaiRemote<br/>Web AI RPC"]
+  pkg_ui_webai["ui-webai"]
+  pkg_workbuddy_core["workbuddy-core"]
+  svc_workbuddy["ctx.workbuddy<br/>WorkBuddy bridge"]
+  pkg_workbuddy_tools["workbuddy-tools"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -504,6 +519,7 @@ flowchart LR
   pkg_mcp_client --> svc_mcpResources
   pkg_mcp_manager --> svc_mcpManager
   pkg_mcp_resources --> svc_mcpResources
+  pkg_memory_remote --> svc_memoryRemote
   pkg_message_feedback --> svc_messageFeedback
   pkg_office_kit --> svc_officeKit
   pkg_otel --> svc_otel
@@ -523,6 +539,7 @@ flowchart LR
   pkg_sandbox_policy --> svc_sandboxPolicy
   pkg_sandbox_ssh --> svc_sandbox
   pkg_sandbox_windows_acl --> svc_skills
+  pkg_scene_memory --> svc_sceneMemory
   pkg_schedule --> svc_schedule
   pkg_session --> svc_sessions
   pkg_session_auto_resume --> svc_sessionAutoResume
@@ -585,7 +602,10 @@ flowchart LR
   pkg_web_deepseek_api --> svc_web
   pkg_web_fetch_http --> svc_web
   pkg_web_search_deepseek --> svc_web
+  pkg_webai_core --> svc_webai
+  pkg_webai_remote --> svc_webaiRemote
   pkg_webhook --> svc_webhookRuntime
+  pkg_workbuddy_core --> svc_workbuddy
   pkg_working_directory --> svc_workingDirectory
   pkg_workspace --> svc_workspaceRegistry
   pkg_workspace_changes --> svc_workspaceChanges
@@ -671,6 +691,7 @@ flowchart LR
   svc_lsp --> pkg_tool_lsp
   svc_mcpClientHost --> pkg_mcp_manager
   svc_mcpResources --> pkg_mcp_resources
+  svc_memoryRemote --> pkg_ui_workbench
   svc_officeKit --> pkg_client_ui_sidebar_documentpreview
   svc_officeKit --> pkg_tool_document
   svc_otel --> pkg_host_product_telemetry_otel
@@ -692,6 +713,8 @@ flowchart LR
   svc_sandboxPolicy --> pkg_fs_sandbox
   svc_sandboxPolicy --> pkg_terminal_bash
   svc_sandboxPolicy --> pkg_terminal_panel
+  svc_sceneMemory --> pkg_memory_remote
+  svc_sceneMemory --> pkg_tool_memory
   svc_sessionData --> pkg_agent_loop
   svc_sessionData --> pkg_session_projection
   svc_sessionData --> pkg_session_projection_cache
@@ -774,7 +797,11 @@ flowchart LR
   svc_webServer --> pkg_client_connection
   svc_webServer --> pkg_client_hmr
   svc_webServer --> pkg_client_modules
+  svc_webai --> pkg_webai_remote
+  svc_webai --> pkg_webai_tools
+  svc_webaiRemote --> pkg_ui_webai
   svc_webhookRuntime --> pkg_webhook_github
+  svc_workbuddy --> pkg_workbuddy_tools
   svc_workingDirectory --> pkg_agent_instructions
   svc_workingDirectory --> pkg_api_terminal_controller
   svc_workingDirectory --> pkg_api_workspace_files
@@ -938,5 +965,10 @@ flowchart LR
 | `ctx.dynamicCordisRunner` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Owns the in-memory definition registry, the vm sandbox for host halves, and the request-run round trip; browser pages reach the same service over the wire through its remote namespace. |
 | `ctx.cordisInspect` | `core` | [`cordis-host-runner`](../packages/extensions/cordis-host-runner) | - | [`tool-cordis`](../packages/extensions/tool-cordis) | - | Registers host inspect providers, mirrors the client provider manifest, and routes client queries through the dynamic Cordis transport. |
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |
+| `ctx.memoryRemote` | `service` | [`memory-remote`](../packages/memory/memory-remote) | - | `ui-workbench` | - | Typed Host RPC projections for the scene workbench and notice board. |
+| `ctx.sceneMemory` | `service` | [`scene-memory`](../packages/memory/scene-memory) | - | [`tool-memory`](../packages/memory/tool-memory), [`memory-remote`](../packages/memory/memory-remote) | - | Per-domain durable handoff, boards, dispatch orders, and summary projection. |
+| `ctx.webai` | `service` | [`webai-core`](../packages/webai/webai-core) | - | [`webai-tools`](../packages/webai/webai-tools), [`webai-remote`](../packages/webai/webai-remote) | - | Drives logged-in web AI sites through a real browser profile. |
+| `ctx.webaiRemote` | `service` | [`webai-remote`](../packages/webai/webai-remote) | - | `ui-webai` | - | Typed Host RPC for site listing and login. |
+| `ctx.workbuddy` | `service` | [`workbuddy-core`](../packages/workbuddy/workbuddy-core) | - | [`workbuddy-tools`](../packages/workbuddy/workbuddy-tools) | - | Local model bridge state, ask, probe, and model availability. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

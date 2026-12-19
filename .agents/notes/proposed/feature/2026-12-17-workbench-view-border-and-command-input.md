@@ -2,6 +2,8 @@
 
 Status: proposed
 
+English | [中文](2026-12-17-workbench-view-border-and-command-input.zh.md)
+
 ## Problem
 
 场景工作台（场景条 + 命令台/规划台/记忆库三个内置视图，落点 `packages/client/ui-workbench`）在浅色主题下验证出两个问题。本文自包含：不读其他笔记、不读原仓库也能照着做完。
@@ -39,7 +41,7 @@ Status: proposed
 
 **Host 侧：`packages/memory/memory-remote/src/index.ts`** 加第三个 `@Remote` 方法：
 
-```ts
+```ts ignore-check
 /**
  * Post one notice to the shared cross-domain board from the workbench
  * command console. The store validates the write budget, appends the audit
@@ -58,7 +60,7 @@ async postNotice(text: string): Promise<NoticeView> {
 
 **Client 接线：`packages/client/ui-workbench/src/client/mount.ts`**，在 `ctx.inject(['remote','remote.memory'])` 作用域内加：
 
-```ts
+```ts ignore-check
 /** Post a command-console notice to the shared board; true on success. */
 const postNotice = async (text: string): Promise<boolean> => {
   const res = await scope.remote.memory.postNotice(text)

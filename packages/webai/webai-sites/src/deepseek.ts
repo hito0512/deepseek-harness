@@ -7,6 +7,9 @@
 
 import type { SiteDescriptor } from '@deepseek-ai/dsh-webai-core/src/types.ts'
 
+/**
+ * Descriptor for the DeepSeek site.
+ */
 export const deepseek: SiteDescriptor = {
   id: 'deepseek',
   name: 'DeepSeek',

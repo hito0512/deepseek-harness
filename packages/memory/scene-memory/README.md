@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-scene-memory` provides `ctx.sceneMemory`, a store that keeps one memory domain per directory under the harness data home. Each domain holds a §〇 handoff as structured JSON, an append-only decisions log, a tool-stamped identity card, a file index, and an archive. Writes archive the previous handoff before replacing it and never delete a snapshot or a decision line. A bounded summary projection is maintained synchronously for the injection layer. The shared layer under `_shared/` additionally keeps three boards (todo, master index, health report), the dispatch system (cross-session task orders with an ack/close state machine and a two-list ledger), an owner-only pending-rules list, a nine-ring message-chain self-check, and a triage sweep that turns unclaimed work into owned and orphan lists. Use this service when work returns across sessions and needs a durable handoff that people can inspect and maintain directly.
+`dsh-scene-memory` provides `ctx.sceneMemory`, a store with one memory domain per directory under the harness data home. Each domain holds a §〇 handoff, decisions log, identity card, file index, and archive; writes archive the previous handoff first and never delete a snapshot or decision. A synchronous summary supports request injection. The shared `_shared/` layer keeps boards, dispatch orders, pending rules, a nine-ring check, and a triage sweep. Use it when work returns across sessions and people need to inspect the durable handoff.
 
 ## Table of Contents
 

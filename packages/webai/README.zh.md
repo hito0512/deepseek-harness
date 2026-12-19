@@ -27,6 +27,8 @@ webai 组把已登录的网页版 AI 对话站点变成不花 API token 的本�
 | [`webai-core`](webai-core/README.zh.md) | 桥服务：问答流、等待、按站队列、登录、体检、图片抓取 | `ctx.webai` |
 | [`webai-sites`](webai-sites/README.zh.md) | 内置站点描述符（五个站）与 `webaiSites` 可用性标记 | provide `webaiSites` |
 | [`webai-tools`](webai-tools/README.zh.md) | 模型工具：按站问答、列表、登录、体检、取图 | 注册到 `ctx.tools` |
+| [`webai-provider`](webai-provider/README.zh.md) | WebAI 回答的模型提供方适配器 | 注册到 `ctx.llm` |
+| [`webai-remote`](webai-remote/README.zh.md) | 站点与登录的类型化 Host RPC | `ctx.webaiRemote` |
 
 -----
 
@@ -35,6 +37,7 @@ webai 组把已登录的网页版 AI 对话站点变成不花 API token 的本�
 
 - [工具服务](../core/tools/README.zh.md) — 工具包注册其上的工具注册表契约。
 - [Home paths](../util/home-paths/README.zh.md) — harness 数据根目录的解析方式。
+- [浏览器使用子系统](../../docs/subsystems/browser-use.zh.md) — 站点驱动使用的具名浏览器提供方归属。
 
 -----
 

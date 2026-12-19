@@ -9,8 +9,8 @@
   en: 066f9812e4654a0e
   zh: 856d14e1884d4efe
 /tool-schema-catalog/tool-package-map:
-  en: 180f5118b1bb9fdb
-  zh: 92dcd753a8b8adfd
+  en: 4c403de013fb71fc
+  zh: 5f7d7d3b5dfc6a89
 /tool-schema-catalog/deepseek-ai-dsh-im:
   en: 707c35f0d3451baa
   zh: 707c35f0d3451baa
@@ -333,8 +333,32 @@
   en: 0c37fb1fed979d72
   zh: 5ea9d07f5a4a8a6c
 /tool-schema-catalog/deepseek-ai-dsh-tool-jobs/job-output:
-  en: 2977f731fb90d147
-  zh: 4f422613ff720055
+  en: ccaccedc413fea7c
+  zh: ffe10b2b2b50cdf3
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory:
+  en: b94bf14065439df0
+  zh: b94bf14065439df0
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-board:
+  en: ad5a052854107141
+  zh: ad5a052854107141
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-check:
+  en: 0f924b06f88092d8
+  zh: 0f924b06f88092d8
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-claim:
+  en: 0b671881d9adeac1
+  zh: 0b671881d9adeac1
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-dispatch:
+  en: 16f94446c399fb68
+  zh: 16f94446c399fb68
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-notify:
+  en: 861a36c3527efb4d
+  zh: 861a36c3527efb4d
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-reply:
+  en: 5e6c423b48a56f3c
+  zh: 5e6c423b48a56f3c
+/tool-schema-catalog/deepseek-ai-dsh-tool-memory/memory-setup:
+  en: cb1ce8f835c59f97
+  zh: 2f5909ac1a237d3a
 /tool-schema-catalog/deepseek-ai-dsh-tool-agent-team:
   en: 3f1a9c3509853972
   zh: 3f1a9c3509853972

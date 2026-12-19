@@ -47,6 +47,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`, `subagent` | `ctx.tools`, `ctx.subagents`, `ctx.systemPrompt`, `ctx.sessionProjections`, `ctx.llm for model discovery and selected-route validation` | `tool/call`, `tool/result`, `child session events through the chosen provider` | `subagent`, `subagent_fork` | The load-time `toolName` selects the delegation name (default `subagent`); `modelSelection` adds optional route fields. `modelDiscovery` defaults off and registers shared discovery on one instance per scope. Web and Desktop presets enable spawn discovery and route fields and leave `subagent_fork` route fields disabled. The Host settings service records authorization for each new top-level Session; child Sessions inherit it. Without a recorded policy, discovery and explicit selection permit only the current parent route. Every delegation returns the child's name promptly; local children accept follow-ups, while external backends report their single execution automatically. |
 | `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`, `list_agents`, `send_message`, `wait_agent` | `ctx.tools`, `ctx.subagents`, `ctx.agents` | `tool/call`, `tool/result`, `child session events through ctx.subagents` | - | The shared control tools discover and contact agents in the subagent tree, interrupt owned descendants, and wait for input in the caller’s inbox. Provider-bound `tool-subagent` instances supply delegation tools. |
 | `@deepseek-ai/dsh-tool-jobs` | `job_kill`, `job_list`, `job_output` | `ctx.tools`, `ctx.jobs`, `ctx.systemPrompt` | `tool/call`, `tool/result`, `user/message via agent.inject() for background completion notices` | - | The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`. |
+| `@deepseek-ai/dsh-tool-memory` | `memory_board`, `memory_check`, `memory_claim`, `memory_dispatch`, `memory_notify`, `memory_reply`, `memory_setup` | `ctx.tools`, `ctx.sceneMemory`, `ctx.systemPrompt`, `ctx.skills`, `a calling Agent` | `tool/call`, `tool/result` | - | Scene-memory tools claim one domain for the calling session from its identity card and set up a new domain in one call. Board tools maintain todos, dispatch messages, rules, rings, and triage views; skill candidates come from the bound domain. |
 | `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | Four task-board tools share the subagent tree’s root Session. Enabling Team mode on the root Session adds task-board guidance alongside standard subagent delegation and control tools. Standard subagent controls provide required identity independently of Team mode; their result report instruction appears only while Team mode is off. |
 | `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`, `owning Agent session` | `tool/call`, `todo/write`, `tool/result` | - | todo_write is session-owned state; UIs render the latest todo/write event as a checklist. `allowParallelInProgress` is required with no default, so the catalog states its choice: `true`, whose description invites several `in_progress` items. A deployment choosing `false` receives the same tool with a description asking for exactly one active task. |
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
@@ -2688,6 +2689,212 @@ Read a background job: output since the previous read for stream jobs, or the re
 Source: [`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 The kind-agnostic background-job controller: background bash commands and PTY sends are read, listed, and killed through the same three tools. Loading the plugin attaches the controller that arms producers' `ctx.jobs.start()`.
+
+<a id="deepseek-aidsh-tool-memory"></a>
+
+## `@deepseek-ai/dsh-tool-memory`
+
+### `memory_board`
+
+读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账、待确认清单（规则只认机主）、候选写回（自动归纳；机主拍板才并入）、消息九环自检。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "动作枚举：todo_add / todo_done / todo_list / index_set / index_list / health_write / health_show / inbox / ledger / rule_propose / rule_list / rule_confirm / rule_reject / candidate_add / candidate_list / candidate_accept / candidate_reject / skill_list / skill_show / skill_activate / skill_revise / skill_deprecate / rings / triage"
+    },
+    "text": {
+      "type": "string",
+      "description": "todo_add 的待办一行、rule_propose 的规矩内容、health_write 的问题清单等"
+    },
+    "id": {
+      "type": "string",
+      "description": "todo_done / rule_confirm / rule_reject 的行 id"
+    },
+    "path": {
+      "type": "string",
+      "description": "index_set 的文档路径"
+    },
+    "status": {
+      "type": "string",
+      "description": "index_set 的状态：活/常备/留档/待清"
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "health_write 的体检结论"
+    },
+    "warnings": {
+      "type": "array",
+      "description": "health_write 的警告清单",
+      "items": {
+        "type": "string"
+      }
+    },
+    "why": {
+      "type": "string",
+      "description": "rule_propose 的「为什么觉得该立这条」，必填；说不清理由的提议不进清单"
+    },
+    "source": {
+      "type": "string",
+      "description": "rule_propose 的依据来源：owner（机主原话）/ owner-approved（机主同意过的既有条款）/ tool / check / subagent / peer / generated / inference；非机主来源只能停在待确认"
+    },
+    "kind": {
+      "type": "string",
+      "description": "candidate_add 的候选类型：decision / handoff / rule / skill / project（缺省 decision）"
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_check`
+
+核验当前会话的场景记忆绑定：返回绑定的域、域指纹、§〇 年龄与新鲜度判定，以及绑定表本会话行。认领后或怀疑串台时调用。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_claim`
+
+按当前会话 id 认领场景记忆域：身份卡里盖了本会话 id 的域会被绑定，返回身份卡与 §〇 交接全文。会话开场时调用一次；已绑定时幂等返回当前域。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_dispatch`
+
+向另一个场景域派单（要对方动手的事，不是公告）：正文写四件套——现象 / 照哪做 / 怎么验 / 回一句（「我在等你的回执」）。落对方收件箱并记台账；同一件事一条活跃线，重复派单会被拒。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "to": {
+      "type": "string",
+      "description": "收单域 id"
+    },
+    "text": {
+      "type": "string",
+      "description": "四件套正文：现象/照哪做/怎么验/回一句，≤200 字 ≤10 行"
+    }
+  },
+  "required": [
+    "to",
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_notify`
+
+把一条公告写到共享层通知板（所有场景可见，只落盘、没有回执；要回执请用 memory_dispatch 逐域派单）。以本会话绑定的域名义发出。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "公告正文，一行一条；写回预算 10 行 / 2 KiB"
+    }
+  },
+  "required": [
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_reply`
+
+在一条派单线上回话：action=ack 发回执（结论 + 证据 + 落盘路径），action=close 由发起方发收尾知悉（最多 1 条，末行【结束】）。同一件事最多 3 条消息；收到知悉不要再回。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "ack（受单方回执）或 close（发起方收尾知悉）"
+    },
+    "hash": {
+      "type": "string",
+      "description": "派单线公共键"
+    },
+    "text": {
+      "type": "string",
+      "description": "回执或知悉正文，≤200 字 ≤10 行"
+    }
+  },
+  "required": [
+    "action",
+    "hash",
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_setup`
+
+新建场景记忆域并绑定到当前会话：建骨架、生成身份卡（盖当前会话 id）、绑定，一次完成。仅在机主明确要求新建场景时调用；已存在的域不会被覆盖交接。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "域 id：中文、字母、数字、下划线或短横线，不含空格与路径分隔符"
+    },
+    "title": {
+      "type": "string",
+      "description": "场景标题；缺省用域 id"
+    },
+    "duties": {
+      "type": "array",
+      "description": "核心职责至少 3 条：负责什么、不碰什么；缺省写入占位文本",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boundaries": {
+      "type": "string",
+      "description": "边界说明：不碰什么、唯一对口什么；缺省写「边界待补」"
+    }
+  },
+  "required": [
+    "domain"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+Scene-memory tools claim one domain for the calling session from its identity card and set up a new domain in one call. Board tools maintain todos, dispatch messages, rules, rings, and triage views; skill candidates come from the bound domain.
 
 <a id="deepseek-aidsh-tool-agent-team"></a>
 

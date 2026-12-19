@@ -5,10 +5,25 @@
 
 /** Structural budgets inherited from the source skeleton. These are shape limits, not performance claims. */
 export const HANDOFF_MAX_BYTES = 4096
+/**
+ * Maximum byte size of a handoff file.
+ */
 export const HANDOFF_FILE_MAX_BYTES = 25 * 1024
+/**
+ * Maximum byte size of a project memory file.
+ */
 export const PROJECT_MEMORY_MAX_BYTES = 8 * 1024
+/**
+ * Minimum number of core duties in an identity card.
+ */
 export const MIN_CORE_DUTIES = 3
+/**
+ * Maximum line count for a handoff write.
+ */
 export const HANDOFF_WRITE_MAX_LINES = 10
+/**
+ * Maximum byte size of a handoff write.
+ */
 export const HANDOFF_WRITE_MAX_BYTES = 2 * 1024
 /** Active notice board red line; older entries move to `_shared/archive/` once a post would exceed it. */
 export const NOTICE_BOARD_MAX_BYTES = 16 * 1024
@@ -110,6 +125,9 @@ export interface ExceptionRoot {
   readonly kind: 'file' | 'dir'
 }
 
+/**
+ * One exception recorded for a memory domain.
+ */
 export interface ExceptionEntry {
   readonly id: string
   readonly title?: string

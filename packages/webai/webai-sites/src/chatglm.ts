@@ -7,6 +7,9 @@
 
 import type { SiteDescriptor } from '@deepseek-ai/dsh-webai-core/src/types.ts'
 
+/**
+ * Descriptor for the ChatGLM site.
+ */
 export const chatglm: SiteDescriptor = {
   id: 'chatglm',
   name: '智谱清言',

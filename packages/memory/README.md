@@ -28,6 +28,7 @@ The memory group keeps a durable handoff for work that returns across sessions. 
 | [`command-memory`](command-memory/README.md) | Human `/memory` command family | registers on `ctx.commands` |
 | [`context-memory`](context-memory/README.md) | Bounded §〇 summary in the system prompt | registers on `ctx.systemPrompt` |
 | [`tool-memory`](tool-memory/README.md) | Model-facing tools: per-session claim and one-call setup | registers on `ctx.tools` |
+| [`memory-remote`](memory-remote/README.md) | Typed Host RPC projections for the scene workbench | `ctx.memoryRemote` |
 
 -----
 
@@ -37,6 +38,7 @@ The memory group keeps a durable handoff for work that returns across sessions. 
 - [Home paths](../util/home-paths/README.md) — how the harness data root is resolved.
 - [System prompt service](../core/system-prompt/README.md) — section registration and admission.
 - [Commands service](../interaction/commands/README.md) — the command registry contract.
+- [Storage subsystem](../../docs/subsystems/storage.md) — durable non-session domain storage used by scene memory.
 
 -----
 

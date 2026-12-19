@@ -4,7 +4,7 @@ Status: proposed
 
 ## Problem
 
-淋雨家工作台（`E:\workspace\github\luanyujia-workbench`）运行在 DSH 引擎之上，其机制沉淀在部署层的外壳脚本与规矩文档中。机主（涛哥）要求把可移植的机制移植进 DSH，移植前逐项评估。DSH 已移植部分：场景记忆三包（`packages/memory/`，提交 a49fb4bfcd、4fd0d70133）与 webai 组（提交 da99895697、82530960c1）。
+淋雨家工作台（`E:\workspace\github\luanyujia-workbench`）运行在 DSH 引擎之上，其机制沉淀在部署层的外壳脚本与规矩文档中。机主（涛哥）要求把可移植的机制移植进 DSH，移植前逐项评估。DSH 已移植部分：场景记忆三包（`packages/memory/`，提交 历史提交、历史提交）与 webai 组（提交 历史提交、历史提交）。
 
 ## Proposal
 
@@ -32,7 +32,7 @@ Status: proposed
 | 16 | 派单台账与销账（我发出没回的 / 在等我回的） | 派单机制 §6 | ✅ | `ledgerFor` 两张单；`/memory ledger` 与 `memory_board(ledger)`；`close` 销账后本线结束 |
 | 17 | 回执上限（≤3 条、≤200 字、【结束】、知悉不回） | 协作机制 §5 | ✅ | `board.ts`：`DISPATCH_MAX_MESSAGES=3`、`DISPATCH_TEXT_MAX_CHARS=200`、纯确认语拒绝、末行【结束】协议写入工具与命令说明 |
 | 18 | 模型侧「认领身份」工具（查表→读卡→读 §〇 一次返回） | 场景体系 §5 | ✅ | 已拆出单独决策：[会话认领工具](../../implemented/feature/2026-12-16-scene-memory-session-claim-tools.md)（`tool-memory` 包，`memory_claim`/`memory_setup`/`memory_check`）；绑定已随 #19 改为会话级 |
-| 19 | 换会话协议钩子（换前验 §〇 新鲜度、换后同步 sessionId） | 记忆机制 §7 | ✅ | 已实现：[会话级绑定与换会话交接](2026-12-16-scene-memory-session-binding-implementation.md)（绑定表以会话 id 为键、`rotate` 命令、写路径按绑定表判主权，提交 555bebdcb4） |
+| 19 | 换会话协议钩子（换前验 §〇 新鲜度、换后同步 sessionId） | 记忆机制 §7 | ✅ | 已实现：[会话级绑定与换会话交接](2026-12-16-scene-memory-session-binding-implementation.md)（绑定表以会话 id 为键、`rotate` 命令、写路径按绑定表判主权，提交 历史提交） |
 | 20 | 分诊出口（无主活扫成有主/无主两张单） | 协作机制 §6 | ✅ | `scene-memory` `_shared/分诊.json`+`分诊单.md`：扫四源（待办板 / 派单台账 / 体检 ⛔ / 身份卡），出有主/无主两张单，每件活带「派单/自己做/问机主」建议；`/memory triage` 与 `memory_board(triage)` |
 | 21 | 消息九环自检（产生→…→进化） | 消息与交付 | ✅ | `scene-memory` `_shared/九环.json`+`九环自检.md`：6 环由派单台账实测、3 环人工声明，`ringsReport` 指出断环并捞三类事故线索；`/memory rings` 与 `memory_board(rings)` |
 | 22 | 「规则只认机主」固化为注入文案 | 协作机制 §1 | ✅ | `scene-memory` `_shared/待确认.json`+`待确认清单.md`：八种依据来源，非机主来源强制停 pending、存储层不自行升格，只有 `confirmRule`/`rejectRule` 能拍板；`/memory rules` 与 `memory_board(rule_*)`；注入文案进 `MEMORY_POLICY` |
@@ -46,7 +46,7 @@ Status: proposed
 |---|---|---|
 | 第一批 | #11 #12 #13（共享层三块板） | ✅ 已移植（`scene-memory/src/board.ts` + `store.ts` 板方法 + `board.spec.ts`） |
 | 第二批 | #14 #15 #16 #17（派单投递 + 台账 + 回执协议） | ✅ 已移植（派单台账/收件箱视图 + 状态机 + 两张单 + 上限协议；`memory_dispatch`/`memory_reply`、`/memory dispatch|ack|close|inbox|ledger`） |
-| 第三批 | #18 #19（认领工具 + 换会话钩子） | ✅ 已移植（`tool-memory` 包 + 会话级绑定表 + `rotate` 命令，提交 555bebdcb4、e273597c66） |
+| 第三批 | #18 #19（认领工具 + 换会话钩子） | ✅ 已移植（`tool-memory` 包 + 会话级绑定表 + `rotate` 命令，提交 历史提交、历史提交） |
 | 第四批 | #20 #21 #22（分诊出口 + 九环自检 + 规则只认机主） | ✅ 已移植（原为 ❓ 讨论项，机主 2026-12-16 决定机制化；落在 `scene-memory` 共享层，不新建包） |
 
 至此清单里 25 项全部有明确归宿：#1–#22 已移植，#23–#25 明确不移植。
@@ -72,6 +72,6 @@ Status: proposed
 
 ## Risks
 
-- **绑定粒度冲突**：~~三包契约是「每进程一个绑定域」（`/memory use`）~~ 已解决——绑定表改以会话 id 为键（提交 555bebdcb4），写路径主权按绑定表判定，`rotate` 提供换会话钩子。
+- **绑定粒度冲突**：~~三包契约是「每进程一个绑定域」（`/memory use`）~~ 已解决——绑定表改以会话 id 为键（提交 历史提交），写路径主权按绑定表判定，`rotate` 提供换会话钩子。
 - **投递失败态**：送达 ≠ 接受；失败态不进台账就复刻 8/36 事故。
 - **双语 gate 冲突**：本篇按机主 2026-12-16 中文规则单写中文；`verify-agent-note-format` 通过，`verify-translation-pairing` 拦（要求双语对）。处理方式由机主定：放宽 gate / proposed 类补英文对 / 调整 manifest。

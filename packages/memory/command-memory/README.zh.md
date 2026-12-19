@@ -7,11 +7,11 @@ kind: "package-reference"
 
 [English](README.md) | 中文
 
-## Summary
+## 概述
 
 `dsh-command-memory` 让人用 `/memory` 命令在交互界面里直接维护按域划分的场景记忆，不占用模型轮次。它建域骨架、为进程绑定一个域、重生成身份卡、追加交接变更并归档旧版、运行结构检查、列出各域缺什么。命令及其直接输出停留在 UI 命令平面，不进入模型请求。在带命令适配器、`ctx.sceneMemory` 可用的交互部署中使用。
 
-## Table of Contents
+## 目录
 
 - [使用本包](#use-this-package)
 - [理解实现](#understand-the-implementation)
@@ -136,7 +136,7 @@ kind: "package-reference"
 - **每进程一个绑定域** — `交接` 写入唯一的绑定域，没有按会话切换域。
 
 <a id="dev-note"></a>
-### 开发注记
+### 开发备注
 
 <details>
 <summary>维护者工作背景 — 点击展开</summary>

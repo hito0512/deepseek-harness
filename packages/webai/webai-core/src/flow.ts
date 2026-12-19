@@ -126,7 +126,11 @@ export async function captureAnswerImage(
   return { bytes, source: src, how: '截屏保底' }
 }
 
-/** Byte-magic sniffing (source rule: CDN URLs lie about the extension; bytes decide). */
+/**
+ * Byte-magic sniffing (source rule: CDN URLs lie about the extension; bytes decide).
+ * @param bytes - Image bytes.
+ * @returns The computed result.
+ */
 export function sniffImageFormat(bytes: Uint8Array): string {
   if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png'
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
@@ -135,7 +139,11 @@ export function sniffImageFormat(bytes: Uint8Array): string {
   return ''
 }
 
-/** Extension for an image MIME (`jpeg`→`jpg`, `+xml`→stripped, else alphanumeric subtype). */
+/**
+ * Extension for an image MIME (`jpeg`→`jpg`, `+xml`→stripped, else alphanumeric subtype).
+ * @param mime - MIME type.
+ * @returns The computed result.
+ */
 export function imageExtension(mime: string): string {
   return (mime.split('/')[1] ?? 'png').replace('+xml', '').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '')
 }

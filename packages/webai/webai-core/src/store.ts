@@ -94,12 +94,19 @@ export class WebAiStore extends Service {
     }
   }
 
-  /** Absolute profile directory of one site. */
+  /**
+   * Absolute profile directory of one site.
+   * @param siteId - Site id.
+   * @returns The computed result.
+   */
   profileDir(siteId: string): string {
     return join(profilesRoot(), siteId)
   }
 
-  /** Absolute default output directory for answers. */
+  /**
+   * Absolute default output directory for answers.
+   * @returns The computed result.
+   */
   productsDir(): string {
     return productsRoot()
   }
@@ -107,6 +114,7 @@ export class WebAiStore extends Service {
   /**
    * Register one site descriptor. Duplicate ids and malformed descriptors fail
    * here, at registration, instead of mid-ask.
+   * @param site - Site descriptor.
    */
   registerSite(site: SiteDescriptor): void {
     assertDescriptor(site)
@@ -114,12 +122,19 @@ export class WebAiStore extends Service {
     this.sites.set(site.id, site)
   }
 
-  /** Registered site ids in registration order. */
+  /**
+   * Registered site ids in registration order.
+   * @returns The computed result.
+   */
   siteIds(): string[] {
     return [...this.sites.keys()]
   }
 
-  /** One registered descriptor. */
+  /**
+   * One registered descriptor.
+   * @param siteId - Site id.
+   * @returns The computed result.
+   */
   site(siteId: string): SiteDescriptor {
     const site = this.sites.get(siteId)
     if (site === undefined) {
@@ -128,7 +143,10 @@ export class WebAiStore extends Service {
     return site
   }
 
-  /** Per-site queue/busy/last-result view. */
+  /**
+   * Per-site queue/busy/last-result view.
+   * @returns The computed result.
+   */
   state(): SiteState[] {
     return this.siteIds().map((siteId) => {
       const state: { siteId: string; busy: boolean; last?: AskOutcome; lastError?: string } = {
@@ -147,6 +165,9 @@ export class WebAiStore extends Service {
    * Ask one site a question: secret gate → per-site serial queue → open page →
    * ask flow. The answer text never touches disk here; the caller (tools layer)
    * owns markdown output rules and previews.
+   * @param siteId - Site id.
+   * @param text - Text content.
+   * @returns The computed result.
    */
   ask(siteId: string, text: string): Promise<AskOutcome> {
     return this.enqueue(siteId, async () => {
@@ -176,6 +197,9 @@ export class WebAiStore extends Service {
    * Capture the image of the last answer on a site (豆包生图/封面): original
    * URL download first, rendered screenshot as the fallback, byte-magic sniffed
    * extension. Must run inside the same per-site queue as an ask.
+   * @param outPath - Destination path.
+   * @param siteId - Site id.
+   * @returns The computed result.
    */
   async saveAnswerImage(siteId: string, outPath: string): Promise<{ out: string; how: string; bytes: number }> {
     const site = this.site(siteId)
@@ -202,6 +226,8 @@ export class WebAiStore extends Service {
    * Probe a subset (default: every registered site) with the shortest possible
    * question, and write one markdown report for cross-day comparison. A probe
    * row passes when the answer is short and contains 收到.
+   * @param siteIds - Site ids to probe.
+   * @returns The computed result.
    */
   async probe(siteIds?: readonly string[]): Promise<{ rows: ProbeRow[]; reportPath: string }> {
     const ids = siteIds ?? this.siteIds()
@@ -229,6 +255,8 @@ export class WebAiStore extends Service {
    * context on the same profile closes first (the profile directory is locked
    * by a running context). The headed context stays cached, so the following
    * asks reuse it without a second launch.
+   * @param siteId - Site id.
+   * @returns The computed result.
    */
   async login(siteId: string): Promise<{ ok: boolean; elapsedMs: number }> {
     const site = this.site(siteId)
@@ -257,6 +285,8 @@ export class WebAiStore extends Service {
    * Cached after the first check; login success sets true, login timeout and
    * NOT_LOGGED_IN ask failures set false. The first check opens a headless
    * context on the site's profile and runs on the site's serial queue.
+   * @param siteId - Site id.
+   * @returns The computed result.
    */
   async checkLogin(siteId: string): Promise<boolean> {
     this.site(siteId)

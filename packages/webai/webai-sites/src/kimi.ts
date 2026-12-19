@@ -7,6 +7,9 @@
 
 import type { SiteDescriptor } from '@deepseek-ai/dsh-webai-core/src/types.ts'
 
+/**
+ * Descriptor for the Kimi site.
+ */
 export const kimi: SiteDescriptor = {
   id: 'kimi',
   name: 'Kimi',

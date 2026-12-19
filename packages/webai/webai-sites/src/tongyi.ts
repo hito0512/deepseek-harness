@@ -7,6 +7,9 @@
 
 import type { SiteDescriptor } from '@deepseek-ai/dsh-webai-core/src/types.ts'
 
+/**
+ * Descriptor for the Tongyi site.
+ */
 export const tongyi: SiteDescriptor = {
   id: 'tongyi',
   name: '通义千问',

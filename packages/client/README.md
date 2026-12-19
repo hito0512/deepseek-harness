@@ -66,6 +66,8 @@ The kernel packages boot and serve the page; the UI feature packages present it.
 | [`ui-chat/`](ui-chat/README.md) | Projects and renders the Chat conversation target | — |
 | [`ui-approval/`](ui-approval/README.md) | Presents approval requests and returns user decisions | — |
 | [`ui-tool/`](ui-tool/README.md) | Composes Tool call trees and keyed per-Tool views | — |
+| [`ui-webai/`](ui-webai/README.md) | Adds the Web AI site sign-in entry to the model menu | — |
+| [`ui-workbench/`](ui-workbench/README.md) | Renders scene-memory domains, diagnostics, notices, and the command console | — |
 | [`ui-goal/`](ui-goal/README.md) | Presents and manages the current goal | — |
 | [`ui-trajectory/`](ui-trajectory/README.md) | Presents alternate views of agent activity | — |
 | [`ui-commands/`](ui-commands/README.md) | Provides session-aware command discovery and dispatch | — |

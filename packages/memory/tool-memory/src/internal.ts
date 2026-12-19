@@ -72,7 +72,12 @@ export const NOTIFY_OUTPUT_SCHEMA = {
   },
 } as const
 
-/** Project one claim result into the model-facing record. */
+/**
+ * Project one claim result into the model-facing record.
+ * @param freshClaim - Fresh claim result.
+ * @param result - Tool result.
+ * @returns The computed result.
+ */
 export function claimValue(result: ClaimResult, freshClaim: boolean): InferValue<typeof CLAIM_OUTPUT_SCHEMA> {
   return {
     claimed: true,
@@ -94,7 +99,11 @@ export function claimValue(result: ClaimResult, freshClaim: boolean): InferValue
   }
 }
 
-/** Project one binding status into the verification record. */
+/**
+ * Project one binding status into the verification record.
+ * @param status - Index status.
+ * @returns The evaluated result.
+ */
 export function checkValue(status: BindingStatus): InferValue<typeof CHECK_OUTPUT_SCHEMA> {
   return {
     bound: status.bound,
@@ -106,7 +115,11 @@ export function checkValue(status: BindingStatus): InferValue<typeof CHECK_OUTPU
   }
 }
 
-/** Resolve the duties list for setup: omitted duties become flagged placeholder text. */
+/**
+ * Resolve the duties list for setup: omitted duties become flagged placeholder text.
+ * @param duties - Duty lines.
+ * @returns The computed result.
+ */
 export function setupDuties(duties: readonly string[] | undefined): { duties: string[]; placeholder: boolean } {
   if (duties !== undefined) return { duties: [...duties], placeholder: false }
   return { duties: ['待补职责一', '待补职责二', '待补职责三'], placeholder: true }
@@ -115,11 +128,17 @@ export function setupDuties(duties: readonly string[] | undefined): { duties: st
 /** 模型面向的共享板动作枚举：待办、总索引、体检、收件箱、台账、待确认清单、九环与分诊。 */
 export const BOARD_ACTIONS = ['todo_add', 'todo_done', 'todo_list', 'index_set', 'index_list', 'health_write', 'health_show', 'inbox', 'ledger', 'rule_propose', 'rule_list', 'rule_confirm', 'rule_reject', 'candidate_add', 'candidate_list', 'candidate_accept', 'candidate_reject', 'skill_list', 'skill_show', 'skill_activate', 'skill_revise', 'skill_deprecate', 'rings', 'triage'] as const
 
+/**
+ * Action emitted by the memory board.
+ */
 export type BoardAction = (typeof BOARD_ACTIONS)[number]
 
 /** 模型面向的派单线动作：回执或收尾知悉。 */
 export const REPLY_ACTIONS = ['ack', 'close'] as const
 
+/**
+ * Reply action emitted by the memory board.
+ */
 export type ReplyAction = (typeof REPLY_ACTIONS)[number]
 
 /** 派单工具输出的统一形状。 */

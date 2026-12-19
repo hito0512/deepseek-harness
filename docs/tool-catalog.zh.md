@@ -51,6 +51,7 @@
 | `@deepseek-ai/dsh-tool-subagent` | `list_subagent_models`、`subagent` | `ctx.tools`、`ctx.subagents`、`ctx.systemPrompt`、`ctx.sessionProjections`、`用于模型发现和所选路由校验的 ctx.llm` | `tool/call`、`tool/result`、`child session events through the chosen provider` | `subagent`、`subagent_fork` | 加载时的 `toolName` 选择委派名称（默认为 `subagent`）；`modelSelection` 增加可选路由字段。`modelDiscovery` 默认关闭，每个作用域由一个实例注册共享发现工具。Web 与 Desktop preset 启用 spawn 发现和路由字段，并为 `subagent_fork` 保持路由字段关闭。Host 设置服务为每个新顶层 Session 记录授权；子 Session 继承该授权。没有已记录策略时，发现和显式选择只允许当前父级路由。每次委派都会立即返回子代理的名称；本地子代理接受后续消息，外部后端自动汇报单次执行结果。 |
 | `@deepseek-ai/dsh-tool-subagent-control` | `interrupt_agent`、`list_agents`、`send_message`、`wait_agent` | `ctx.tools`、`ctx.subagents`、`ctx.agents` | `tool/call`、`tool/result`、`child session events through ctx.subagents` | - | 共享控制工具发现并联系 subagent 树中的 Agent，中断有权控制的后代，并等待调用者收件箱中的输入。绑定提供方的 `tool-subagent` 实例提供委派工具。 |
 | `@deepseek-ai/dsh-tool-jobs` | `job_kill`、`job_list`、`job_output` | `ctx.tools`、`ctx.jobs`、`ctx.systemPrompt` | `tool/call`、`tool/result`、`user/message via agent.inject() for background completion notices` | - | 与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。 |
+| `@deepseek-ai/dsh-tool-memory` | `memory_board`、`memory_check`、`memory_claim`、`memory_dispatch`、`memory_notify`、`memory_reply`、`memory_setup` | `ctx.tools`、`ctx.sceneMemory`、`ctx.systemPrompt`、`ctx.skills`、`a calling Agent` | `tool/call`、`tool/result` | - | 场景记忆工具从身份卡为当前会话认领一个域，并可一次调用新建域；板上工具维护待办、派单、规则、九环与分诊视图。
 | `@deepseek-ai/dsh-tool-agent-team` | `team_task_create`, `team_task_get`, `team_task_list`, `team_task_update` | `ctx.tools`, `ctx.systemPrompt`, `ctx.agentTeams`, `ctx.subagents`, `an exact live Team member Agent` | `tool/call`, `team/task`, `tool/result` | - | 四个任务板工具共享 subagent 树的根 Session。在根 Session 开启 Team 模式，会在标准 subagent 委派和控制工具之外增加任务板指导。标准 subagent 控制工具提供必需身份，不受 Team 模式影响；其结果汇报要求仅在 Team 模式关闭时出现。 |
 | `@deepseek-ai/dsh-tool-todo` | `todo_write` | `ctx.tools`、`owning Agent session` | `tool/call`、`todo/write`、`tool/result` | - | todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为检查清单。`allowParallelInProgress` 是没有默认值的必填项，因此本目录明确选择 `true`，对应描述允许同时存在多个 `in_progress` 项。选择 `false` 的部署会获得同一工具，但描述会要求只能有 1 个活动任务。 |
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
@@ -2694,6 +2695,212 @@ subagent_oar 工具在为外部提供方配置的别名之间选择。本目录�
 来源：[`packages/jobs/tool-jobs/src/index.ts`](../packages/jobs/tool-jobs/src/index.ts)
 
 与任务种类无关的后台任务控制器：后台 bash 命令与 PTY 发送 都通过相同的 3 个工具读取、列出和终止。加载该插件会挂接控制器，从而启用生产方的 `ctx.jobs.start()`。
+
+<a id="deepseek-aidsh-tool-memory"></a>
+
+## `@deepseek-ai/dsh-tool-memory`
+
+### `memory_board`
+
+读写共享层：待办板（一件事一行）、总索引（活/常备/留档/待清）、体检结果（只留最新一份）、本域收件箱与派单台账、待确认清单（规则只认机主）、候选写回（自动归纳；机主拍板才并入）、消息九环自检。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "动作枚举：todo_add / todo_done / todo_list / index_set / index_list / health_write / health_show / inbox / ledger / rule_propose / rule_list / rule_confirm / rule_reject / candidate_add / candidate_list / candidate_accept / candidate_reject / skill_list / skill_show / skill_activate / skill_revise / skill_deprecate / rings / triage"
+    },
+    "text": {
+      "type": "string",
+      "description": "todo_add 的待办一行、rule_propose 的规矩内容、health_write 的问题清单等"
+    },
+    "id": {
+      "type": "string",
+      "description": "todo_done / rule_confirm / rule_reject 的行 id"
+    },
+    "path": {
+      "type": "string",
+      "description": "index_set 的文档路径"
+    },
+    "status": {
+      "type": "string",
+      "description": "index_set 的状态：活/常备/留档/待清"
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "health_write 的体检结论"
+    },
+    "warnings": {
+      "type": "array",
+      "description": "health_write 的警告清单",
+      "items": {
+        "type": "string"
+      }
+    },
+    "why": {
+      "type": "string",
+      "description": "rule_propose 的「为什么觉得该立这条」，必填；说不清理由的提议不进清单"
+    },
+    "source": {
+      "type": "string",
+      "description": "rule_propose 的依据来源：owner（机主原话）/ owner-approved（机主同意过的既有条款）/ tool / check / subagent / peer / generated / inference；非机主来源只能停在待确认"
+    },
+    "kind": {
+      "type": "string",
+      "description": "candidate_add 的候选类型：decision / handoff / rule / skill / project（缺省 decision）"
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_check`
+
+核验当前会话的场景记忆绑定：返回绑定的域、域指纹、§〇 年龄与新鲜度判定，以及绑定表本会话行。认领后或怀疑串台时调用。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_claim`
+
+按当前会话 id 认领场景记忆域：身份卡里盖了本会话 id 的域会被绑定，返回身份卡与 §〇 交接全文。会话开场时调用一次；已绑定时幂等返回当前域。
+
+```json
+{
+  "type": "object",
+  "properties": {}
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_dispatch`
+
+向另一个场景域派单（要对方动手的事，不是公告）：正文写四件套——现象 / 照哪做 / 怎么验 / 回一句（「我在等你的回执」）。落对方收件箱并记台账；同一件事一条活跃线，重复派单会被拒。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "to": {
+      "type": "string",
+      "description": "收单域 id"
+    },
+    "text": {
+      "type": "string",
+      "description": "四件套正文：现象/照哪做/怎么验/回一句，≤200 字 ≤10 行"
+    }
+  },
+  "required": [
+    "to",
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_notify`
+
+把一条公告写到共享层通知板（所有场景可见，只落盘、没有回执；要回执请用 memory_dispatch 逐域派单）。以本会话绑定的域名义发出。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "公告正文，一行一条；写回预算 10 行 / 2 KiB"
+    }
+  },
+  "required": [
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_reply`
+
+在一条派单线上回话：action=ack 发回执（结论 + 证据 + 落盘路径），action=close 由发起方发收尾知悉（最多 1 条，末行【结束】）。同一件事最多 3 条消息；收到知悉不要再回。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "ack（受单方回执）或 close（发起方收尾知悉）"
+    },
+    "hash": {
+      "type": "string",
+      "description": "派单线公共键"
+    },
+    "text": {
+      "type": "string",
+      "description": "回执或知悉正文，≤200 字 ≤10 行"
+    }
+  },
+  "required": [
+    "action",
+    "hash",
+    "text"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+### `memory_setup`
+
+新建场景记忆域并绑定到当前会话：建骨架、生成身份卡（盖当前会话 id）、绑定，一次完成。仅在机主明确要求新建场景时调用；已存在的域不会被覆盖交接。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "域 id：中文、字母、数字、下划线或短横线，不含空格与路径分隔符"
+    },
+    "title": {
+      "type": "string",
+      "description": "场景标题；缺省用域 id"
+    },
+    "duties": {
+      "type": "array",
+      "description": "核心职责至少 3 条：负责什么、不碰什么；缺省写入占位文本",
+      "items": {
+        "type": "string"
+      }
+    },
+    "boundaries": {
+      "type": "string",
+      "description": "边界说明：不碰什么、唯一对口什么；缺省写「边界待补」"
+    }
+  },
+  "required": [
+    "domain"
+  ]
+}
+```
+
+Source: [`packages/memory/tool-memory/src/index.ts`](../packages/memory/tool-memory/src/index.ts)
+
+场景记忆工具从身份卡为当前会话认领一个域，并可一次调用新建域。板上工具维护待办、派单、规则、九环与分诊视图；技能候选来自已绑定的域。
 
 <a id="deepseek-aidsh-tool-agent-team"></a>
 
