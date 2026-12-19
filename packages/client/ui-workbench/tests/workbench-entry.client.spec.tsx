@@ -206,3 +206,82 @@ describe('per-domain stage cards', () => {
     expect(screen.getByText('点一个节点，看它真实保存的内容')).toBeTruthy()
   })
 })
+
+/** Home-stage element whose active domain can change across rerenders, reusing one PanelStage instance. */
+function switchableStage() {
+  const props = face(true)
+  props.shared.set({
+    scenes: ['command', 'planning', 'memory', '司天监', '枢密院'].map(domain => scene(domain)),
+    notices: '- 2026-12-16T14:08:23.455Z（来自 枢密院）：派单演示，等回执。',
+    board: {
+      dispatches: [{ hash: 'd1', from: 'command', to: '枢密院', text: '盯一下收盘', state: 'dispatched', at: '' }],
+      inbox: [{ hash: 'i1', from: '行情盯盘', to: 'command', text: '收到', state: 'acknowledged', at: '' }],
+      pending: [{ id: 'r1', text: '允许自动派单', why: '规则', source: '', from: '枢密院', at: '' }],
+    },
+    error: '',
+  })
+  return (domain: string) => (
+    <WorkbenchEntry
+      {...props}
+      active={createSnapshotStore<ActiveScene>({ domain })}
+      hero
+      t={translate}
+      renderSlot={(() => null) as WorkbenchEntryProps['renderSlot']}
+      SessionProvider={(({ children }: { children?: ReactNode }) => <>{children}</>) as WorkbenchEntryProps['SessionProvider']}
+    >
+      <div data-testid="session-body">session body</div>
+    </WorkbenchEntry>
+  )
+}
+
+describe('domain switch rebuilds the stage layout', () => {
+  it('shows every domain all its cards when switching in sequence', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    const view = switchableStage()
+    const { rerender } = render(view('command'))
+
+    // 中书省 / command: dispatch board, notices, inbox, pending, AI
+    expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
+    expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
+    expect(screen.getByText('收件箱')).toBeTruthy()
+    expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
+    expect(screen.getByText('AI · 命令台')).toBeTruthy()
+
+    // 天禄阁 / memory: library + AI (the regression: only AI survived)
+    rerender(view('memory'))
+    expect(screen.getByText('记忆库 · 全部已保存记忆')).toBeTruthy()
+    expect(screen.getByText('AI · 记忆库')).toBeTruthy()
+    expect(screen.queryByText('派单板 · 我发出的')).toBeNull()
+
+    // 门下省 / planning: worklist, gates, pointers, AI
+    rerender(view('planning'))
+    expect(screen.getByText('待实现清单 · 按批次')).toBeTruthy()
+    expect(screen.getByText('验收 / 门禁动态')).toBeTruthy()
+    expect(screen.getByText('清单指针')).toBeTruthy()
+    expect(screen.getByText('AI · 规划台')).toBeTruthy()
+    expect(screen.queryByText('记忆库 · 全部已保存记忆')).toBeNull()
+
+    // 司天监 / generic: duty, handoff, AI
+    rerender(view('司天监'))
+    expect(screen.getByText('司天监 · 职责卡')).toBeTruthy()
+    expect(screen.getByText('司天监 · 交接')).toBeTruthy()
+    expect(screen.getByText('AI · 司天监')).toBeTruthy()
+    expect(screen.queryByText('待实现清单 · 按批次')).toBeNull()
+
+    // 枢密院 / generic: duty, handoff, AI
+    rerender(view('枢密院'))
+    expect(screen.getByText('枢密院 · 职责卡')).toBeTruthy()
+    expect(screen.getByText('枢密院 · 交接')).toBeTruthy()
+    expect(screen.getByText('AI · 枢密院')).toBeTruthy()
+
+    // back to 中书省 / command: all five cards again
+    rerender(view('command'))
+    expect(screen.getByText('派单板 · 我发出的')).toBeTruthy()
+    expect(screen.getByText('通知板 · 共享层')).toBeTruthy()
+    expect(screen.getByText('收件箱')).toBeTruthy()
+    expect(screen.getByText('待确认 · 规则只认机主')).toBeTruthy()
+    expect(screen.getByText('AI · 命令台')).toBeTruthy()
+  })
+})

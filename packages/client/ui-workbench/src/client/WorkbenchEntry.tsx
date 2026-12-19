@@ -274,7 +274,10 @@ export function WorkbenchEntry({
       const chat = sceneChat(state.domain)
       const panels: StagePanel[] = [...spec.cards]
       if (chat !== undefined) panels.push(chatPanel(spec.aiTitle, chat, spec.aiPlaceholder))
-      return <PanelStage view={stageLayout(state.domain)} panels={panels} />
+      const layout = stageLayout(state.domain)
+      // PanelStage seeds its tile tree once on mount; key by layout so switching
+      // domains rebuilds the tree for the new leaf set instead of reusing the old one.
+      return <PanelStage key={layout} view={layout} panels={panels} />
     }
     return null
   }
