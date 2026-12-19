@@ -225,7 +225,6 @@ function scenePanels(
 interface DomainStageSpec {
   readonly cards: readonly StagePanel[]
   readonly aiTitle: string
-  readonly aiPlaceholder: string
 }
 
 /**
@@ -245,18 +244,16 @@ function stageSpec(
       return {
         cards: [...commandCards(mem), ...planningCards()],
         aiTitle: CHROME.overview.ai,
-        aiPlaceholder: CHROME.overview.placeholder,
       }
     case '项目':
-      return { cards: projectCards(scene), aiTitle: CHROME.project.ai, aiPlaceholder: CHROME.project.placeholder }
+      return { cards: projectCards(scene), aiTitle: CHROME.project.ai }
     case 'memory':
-      return { cards: memoryCards(), aiTitle: CHROME.mem.ai, aiPlaceholder: CHROME.mem.placeholder }
+      return { cards: memoryCards(), aiTitle: CHROME.mem.ai }
     default: {
       const title = scene?.title ?? domain
       return {
         cards: scenePanels(scene, domain, t, confirmTask),
         aiTitle: `${CHROME.scene.aiPrefix}${title}`,
-        aiPlaceholder: CHROME.scene.placeholder,
       }
     }
   }
@@ -301,7 +298,7 @@ export function WorkbenchEntry({
       const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
       const chat = sceneChat(state.domain)
       const panels: StagePanel[] = [...spec.cards]
-      if (chat !== undefined) panels.push(chatPanel(spec.aiTitle, chat, spec.aiPlaceholder))
+      if (chat !== undefined) panels.push(chatPanel(spec.aiTitle, chat))
       const layout = stageLayout(state.domain)
       // PanelStage seeds its tile tree once on mount; key by layout so switching
       // domains rebuilds the tree for the new leaf set instead of reusing the old one.

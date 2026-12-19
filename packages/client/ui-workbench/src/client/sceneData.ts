@@ -30,17 +30,11 @@ export const CHROME = {
     pendingSub: '0',
     pendingEmpty: '暂无待确认规则',
     aiEmpty: '发一句话开始对话',
-    aiThinking: '思考中…',
-    placeholder: '说一句要办的事，我路由到对应场景（派单 / 通知 / 查收件箱）',
-    imageUnsupported: '仅支持 PNG、JPG、WebP、GIF 格式的图片',
-    imageRemove: '移除图片',
-    imageAdd: '添加图片',
     chatLoading: '加载对话…',
     chatIdle: '还没有对话，发一句话开始',
   },
   overview: {
     ai: 'AI · 总览',
-    placeholder: '说一句要办的事：派单 / 通知 / 查收件箱 / 看规划',
   },
   plan: {
     list: '待实现清单 · 按批次',
@@ -64,7 +58,6 @@ export const CHROME = {
     path: '路径',
     description: '简介',
     ai: 'AI · 项目',
-    placeholder: '口述一个真实项目，我登记到项目清单',
   },
   scene: {
     aiPrefix: 'AI · ',
@@ -75,7 +68,6 @@ export const CHROME = {
       '这里通过 memory RPC 读取绑定状态（state / fingerprint / §〇 年龄）',
       '完整 §〇 会注入本场景的 AI 对话',
     ],
-    placeholder: '给这个场景的 AI 发消息 · 回车发送',
   },
   mem: {
     title: '记忆库 · 全部已保存记忆',
@@ -84,7 +76,6 @@ export const CHROME = {
     empty: '点一个节点，看它真实保存的内容',
     all: '全部',
     ai: 'AI · 记忆库',
-    placeholder: '问记忆库的 AI · 回车发送',
     size: '大小',
   },
   state: { run: '进行', wait: '待接', done: '已回执' },

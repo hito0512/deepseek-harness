@@ -8,6 +8,7 @@ import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { SceneStrip, WorkbenchEntry, type SceneStripProps, type WorkbenchEntryProps } from '../src/client/WorkbenchEntry.tsx'
+import { SceneChatBody, SceneChatRuntimeContext } from '../src/client/SceneViews.tsx'
 import type { ActiveScene, CommandChatState, SceneChatBridge, SharedMemory } from '../src/client/mount.ts'
 
 /** One memory domain the stage can open. */
@@ -105,6 +106,33 @@ describe('workbench scene stage', () => {
     )
     expect(screen.queryByTestId('session-body')).toBeNull()
     expect(screen.getByText('枢密院 · 职责卡')).toBeTruthy()
+  })
+
+  it('renders only the shared conversation for a scene chat and no local fallback input', () => {
+    const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' })
+    const reference = createSnapshotStore<SessionReference | undefined>(undefined)
+    const bridge: SceneChatBridge = { chat, reference, send: async () => true }
+    const { container, rerender } = render(
+      <SceneChatRuntimeContext.Provider value={{ renderChat: ref => <div data-testid="shared-chat">{ref.sessionId}</div> }}>
+        <SceneChatBody bridge={bridge} />
+      </SceneChatRuntimeContext.Provider>,
+    )
+    expect(container.querySelector('input')).toBeNull()
+    expect(screen.queryByTestId('shared-chat')).toBeNull()
+    expect(screen.getByText('还没有对话，发一句话开始')).toBeTruthy()
+
+    act(() => { reference.set({ sessionId: 'session-a' } as unknown as SessionReference) })
+    expect(screen.getByTestId('shared-chat').textContent).toBe('session-a')
+    expect(container.querySelector('input')).toBeNull()
+
+    act(() => { reference.set(undefined) })
+    rerender(
+      <SceneChatRuntimeContext.Provider value={{ renderChat: ref => <div data-testid="shared-chat">{ref.sessionId}</div> }}>
+        <SceneChatBody bridge={bridge} />
+      </SceneChatRuntimeContext.Provider>,
+    )
+    expect(screen.queryByTestId('shared-chat')).toBeNull()
+    expect(container.querySelector('input')).toBeNull()
   })
 
   it('keeps the scene strip visible in a Session without compressing the Session header', () => {

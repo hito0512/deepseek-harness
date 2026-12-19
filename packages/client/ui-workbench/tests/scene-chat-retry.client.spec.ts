@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { ISessions, SessionBinding, SessionListState, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
-import { createSceneChatController, type ChatController } from '../src/client/mount.ts'
+import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
+import { createSceneChatController, needsSceneSession, type ChatController } from '../src/client/mount.ts'
 
 interface FakeState {
   preferred: string | undefined
@@ -109,6 +110,28 @@ function harness(initial: {
 
 afterEach(() => {
   vi.useRealTimers()
+})
+
+/** Minimal scene row carrying the binding field needsSceneSession reads. */
+function sceneRow(domain: string, sessionId: string): SceneView {
+  return {
+    domain, title: domain, state: 'ok', sessionId, fingerprint: '', handoffAgeMs: null,
+    duties: [], boundaries: '', handoff: null, tasks: [], projects: [], inbox: [],
+  }
+}
+
+function listState(phase: 'pending' | 'ready', ids: string[]): SessionListState {
+  const byId = Object.fromEntries(ids.map(id => [id, {}]))
+  return { ids: ids as never, byId: byId as never, phase, projectionsBySession: {} }
+}
+
+describe('needsSceneSession', () => {
+  it('requests a fresh bound session for an unbound or missing-binding scene once the list is ready', () => {
+    expect(needsSceneSession([sceneRow('项目', '')], '项目', listState('ready', []))).toBe(true)
+    expect(needsSceneSession([sceneRow('command', 'session-gone')], 'command', listState('ready', ['session-other']))).toBe(true)
+    expect(needsSceneSession([sceneRow('command', 'session-live')], 'command', listState('ready', ['session-live']))).toBe(false)
+    expect(needsSceneSession([sceneRow('项目', '')], '项目', listState('pending', []))).toBe(false)
+  })
 })
 
 describe('scene chat controller reopen', () => {

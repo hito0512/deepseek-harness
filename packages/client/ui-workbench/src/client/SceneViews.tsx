@@ -2,14 +2,14 @@
 
 import {
   createContext, useContext, useEffect, useRef, useState,
-  type ChangeEvent, type ClipboardEvent, type PointerEvent as ReactPointerEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ConversationViewsProps, WorkspaceSelectedHandler } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { DispatchView, SceneView } from '@deepseek-ai/dsh-memory-remote'
-import { sceneImageMediaType, type SceneChatBridge, type SharedMemory } from './mount.ts'
+import type { SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import {
   CHROME, MEMORY_GROUPS, PLANNING, memoryNodes, type MemoryNode,
@@ -402,12 +402,6 @@ function dispatchState(state: DispatchView['state']): 'run' | 'wait' | 'done' {
   return 'done'
 }
 
-/** One pasted image staged in the scene chat composer. */
-interface DraftImage {
-  readonly file: File
-  readonly previewUrl: string
-}
-
 /** Renderer for one retained workbench chat session through the main conversation UI. */
 export interface SceneChatRuntime {
   readonly renderChat: (reference: SessionReference) => ReactNode
@@ -415,7 +409,8 @@ export interface SceneChatRuntime {
 
 /**
  * Runtime provided by a host that can render the shared conversation frame.
- * Absent means the local lightweight chat renderer is used instead.
+ * Every scene chat uses it once its session is attached; before that the panel
+ * shows only the loading or empty hint.
  */
 export const SceneChatRuntimeContext = createContext<SceneChatRuntime | null>(null)
 
@@ -456,77 +451,16 @@ export function WorkbenchConversation({ renderFactorySlot }: PropsRuntime<'workb
 }
 
 /**
- * Scene AI panel content: the shared conversation, composer, and paste/attach handling.
+ * Scene AI panel content: the shared conversation and its composer once the
+ * scene's session is attached; before that only the loading or empty hint.
  */
-export function SceneChatBody({ bridge, placeholder }: {
+export function SceneChatBody({ bridge }: {
   bridge: SceneChatBridge
-  placeholder?: string | undefined
 }): ReactNode {
   const c = CHROME.cmd
   const state = useStore(bridge.chat)
   const reference = useStore(bridge.reference)
   const runtime = useContext(SceneChatRuntimeContext)
-  const [draft, setDraft] = useState('')
-  const [images, setImages] = useState<readonly DraftImage[]>([])
-  const [localError, setLocalError] = useState('')
-  const [sending, setSending] = useState(false)
-  const previewUrls = useRef(new Set<string>())
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => () => {
-    for (const url of previewUrls.current) URL.revokeObjectURL(url)
-    previewUrls.current.clear()
-  }, [])
-  const removeImage = (previewUrl: string): void => {
-    previewUrls.current.delete(previewUrl)
-    URL.revokeObjectURL(previewUrl)
-    setImages(current => current.filter(image => image.previewUrl !== previewUrl))
-  }
-  const addImages = (files: readonly File[]): void => {
-    const accepted = files.filter(file => sceneImageMediaType(file.type) !== undefined)
-    if (accepted.length < files.length) setLocalError(c.imageUnsupported)
-    else setLocalError('')
-    if (accepted.length === 0) return
-    const next: DraftImage[] = accepted.map((file) => {
-      const previewUrl = URL.createObjectURL(file)
-      previewUrls.current.add(previewUrl)
-      return { file, previewUrl }
-    })
-    setImages(current => [...current, ...next])
-  }
-  const onPaste = (event: ClipboardEvent<HTMLDivElement>): void => {
-    const files: File[] = []
-    for (const item of Array.from(event.clipboardData.items)) {
-      if (item.kind !== 'file') continue
-      const file = item.getAsFile()
-      if (file !== null && file.type.startsWith('image/')) files.push(file)
-    }
-    if (files.length === 0) return
-    event.preventDefault()
-    const text = event.clipboardData.getData('text/plain')
-    if (text !== '') setDraft(current => current + text)
-    addImages(files)
-  }
-  const onPickImages = (event: ChangeEvent<HTMLInputElement>): void => {
-    const files = Array.from(event.currentTarget.files ?? [])
-    event.currentTarget.value = ''
-    addImages(files)
-  }
-  const send = (): void => {
-    const text = draft.trim()
-    if ((text === '' && images.length === 0) || sending) return
-    setSending(true)
-    setLocalError('')
-    void bridge.send(text, images.map(image => image.file)).then((ok) => {
-      setSending(false)
-      if (!ok) return
-      setDraft('')
-      for (const image of images) {
-        previewUrls.current.delete(image.previewUrl)
-        URL.revokeObjectURL(image.previewUrl)
-      }
-      setImages([])
-    })
-  }
   let emptyHint: string = c.aiEmpty
   if (state.opening) emptyHint = c.chatLoading
   else if (runtime !== null) emptyHint = c.chatIdle
@@ -541,73 +475,7 @@ export function SceneChatBody({ bridge, placeholder }: {
   return (
     <div className={css.chat}>
       <div className={css.chatfill}>
-        {state.messages.length === 0
-          ? <div className={css.empty}>{emptyHint}</div>
-          : state.messages.map(row => (
-            <div
-              key={row.id}
-              className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
-            >
-              {row.text}
-            </div>
-          ))}
-        {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
-      </div>
-      {(localError !== '' || (state.error !== '' && state.messages.length > 0)) && (
-        <div className={css.chaterr}>{localError !== '' ? localError : state.error}</div>
-      )}
-      <div className={css.composer} onPaste={onPaste}>
-        {images.length > 0 && (
-          <div className={css.attachRow}>
-            {images.map(image => (
-              <span key={image.previewUrl} className={css.attach}>
-                <img className={css.attachImg} src={image.previewUrl} alt={image.file.name} />
-                <button
-                  type="button"
-                  className={css.attachX}
-                  aria-label={`${c.imageRemove} ${image.file.name}`}
-                  onClick={() => { removeImage(image.previewUrl) }}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        <div className={css.crow}>
-          <button
-            type="button"
-            className={css.attachBtn}
-            aria-label={c.imageAdd}
-            title={c.imageAdd}
-            onClick={() => { fileInputRef.current?.click() }}
-          >
-            ＋
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            multiple
-            hidden
-            onChange={onPickImages}
-          />
-          <input
-            className={css.input}
-            value={draft}
-            placeholder={placeholder ?? c.placeholder}
-            onChange={(e) => { setDraft(e.currentTarget.value) }}
-            onKeyDown={(e) => { if (e.key === 'Enter') send() }}
-          />
-          <button
-            type="button"
-            className={css.send}
-            disabled={sending || (draft.trim() === '' && images.length === 0)}
-            onClick={send}
-          >
-            ↑
-          </button>
-        </div>
+        <div className={css.empty}>{emptyHint}</div>
       </div>
     </div>
   )
@@ -864,11 +732,11 @@ export function memoryCards(): StagePanel[] {
 }
 
 /** Build the shared AI panel for any domain, wired to that domain's scene chat. */
-export function chatPanel(title: string, bridge: SceneChatBridge, placeholder?: string): StagePanel {
+export function chatPanel(title: string, bridge: SceneChatBridge): StagePanel {
   return {
     id: 'chat',
     title,
     className: css.chatPanel,
-    content: <SceneChatBody bridge={bridge} placeholder={placeholder} />,
+    content: <SceneChatBody bridge={bridge} />,
   }
 }

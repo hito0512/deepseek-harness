@@ -3,7 +3,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {
-  ISessions, SessionBinding, SessionEventLikeEntry, SessionReference,
+  ISessions, SessionBinding, SessionEventLikeEntry, SessionListState, SessionReference,
 } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { PromptContentPart } from '@deepseek-ai/dsh-api-session-controller/types'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -614,6 +614,25 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
 }
 
 /**
+ * Whether a scene has no usable bound session and should provision a fresh
+ * one for its chat panel: the scene declares no session id, or the session
+ * list is ready and that id is absent from the catalog. A pending list or a
+ * live-but-unopenable session returns false so a transient failure never
+ * steals an existing binding.
+ * @param scenes - Live scene snapshots from `memory.scenes()`.
+ * @param domain - Domain being opened.
+ * @param list - Current sessions catalog snapshot.
+ * @returns True when a fresh bound session should be created for the scene.
+ */
+export function needsSceneSession(scenes: readonly SceneView[], domain: string, list: SessionListState): boolean {
+  if (list.phase !== 'ready') return false
+  const scene = scenes.find(item => item.domain === domain)
+  const sessionId = scene?.sessionId ?? ''
+  if (sessionId === '') return true
+  return !Object.hasOwn(list.byId, sessionId)
+}
+
+/**
  * Register the scene workbench: the header scene strip in the conversation
  * header's leading seat and the scene stage in the hero seat. Every domain —
  * including command, 项目, and memory — is a Host `memory.scenes()` domain;
@@ -754,12 +773,22 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       }
     }
 
-    /** Open a scene: the stage switches in place and its AI chat opens lazily. */
+    /**
+     * Open a scene: the stage switches in place and its AI chat opens lazily.
+     * When no usable bound session exists (an empty or dead binding), create
+     * and bind a fresh one so the panel always uses the shared conversation
+     * composer like every other scene.
+     */
     const openScene = (domain: string): void => {
       active.set({ domain })
       persistActiveScene({ domain })
       const controller = ensureSceneChat(domain)
-      void controller.open().catch((error: unknown) => {
+      void (async () => {
+        const opened = await controller.open()
+        if (opened !== undefined) return
+        if (!needsSceneSession(shared.getSnapshot().scenes, domain, scope.sessions.list.getSnapshot())) return
+        await controller.open(true)
+      })().catch((error: unknown) => {
         controller.chat.set({
           ...controller.chat.getSnapshot(),
           error: error instanceof Error ? error.message : String(error),
