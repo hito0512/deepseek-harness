@@ -36,7 +36,7 @@ kind: "package-reference"
 | `项目` 舞台 | 项目清单与项目详情卡片，取自该域 `projects/项目清单.md` 七列表格（`memory/scenes()` → `projects`） |
 | `memory` 舞台 | 可点击的记忆库浏览器，浏览真实保存的记忆投影 |
 | 其它域 | 该域的职责/收件箱卡片、交接卡与它的 AI 对话 |
-| 场景 AI 对话 | 每个域绑定的会话，经统一的 `sceneChat(domain)` 桥接、`ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；打开场景时若绑定会话暂不可用，会在有限时间内重试等待会话列表就绪，超时后回落到空态提示；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
+| 场景 AI 对话 | 每个域绑定的会话，经统一的 `sceneChat(domain)` 桥接、`ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；打开场景时会事件驱动地等待会话列表就绪，再挂载绑定会话；瞬态打开失败在有限超时内短暂重试几次，超时后回落到空态提示；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
 
 `command`（总览）、`项目`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图，但舞台按域分派，各自渲染自己的功能卡片；其它域走通用的职责/交接舞台。在 `WorkbenchEntry.tsx` 的舞台注册表里给某个域加一项，即可为它配专属卡片。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
 

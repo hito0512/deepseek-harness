@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** Scene chat controller retries a temporarily unavailable bound session without creating one. */
+/** Scene chat waits for the sessions list event-driven, then opens the bound session without creating one. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { ISessions, SessionBinding, SessionListState, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSceneChatController, type ChatController } from '../src/client/mount.ts'
 
@@ -36,7 +36,12 @@ function fakeBinding(sessionId: string): SessionBinding {
 }
 
 /** Build a scene chat controller over fake sessions with configurable transient failures. */
-function harness(initial: { preferred?: string; retainFailures?: number; readyFailures?: number } = {}) {
+function harness(initial: {
+  preferred?: string
+  phase?: 'pending' | 'ready'
+  retainFailures?: number
+  readyFailures?: number
+} = {}) {
   const state: FakeState = {
     preferred: initial.preferred,
     retainFailures: initial.retainFailures ?? 0,
@@ -47,9 +52,26 @@ function harness(initial: { preferred?: string; retainFailures?: number; readyFa
     bindCalls: 0,
     released: [],
   }
-  const list = createSnapshotStore<SessionListState>({ ids: [], byId: {}, phase: 'pending', projectionsBySession: {} })
+  const list = createSnapshotStore<SessionListState>({
+    ids: [], byId: {}, phase: initial.phase ?? 'pending', projectionsBySession: {},
+  })
+  let subscribers = 0
+  const trackedList: ObservableSnapshot<SessionListState> = {
+    getSnapshot: () => list.getSnapshot(),
+    subscribe: (fn: () => void) => {
+      subscribers += 1
+      const unsubscribe = list.subscribe(fn)
+      let active = true
+      return () => {
+        if (!active) return
+        active = false
+        subscribers -= 1
+        unsubscribe()
+      }
+    },
+  }
   const sessions = {
-    list,
+    list: trackedList,
     retain: (target: unknown): SessionReference => {
       state.retainCalls += 1
       if (state.retainFailures > 0) {
@@ -69,7 +91,6 @@ function harness(initial: { preferred?: string; retainFailures?: number; readyFa
     },
     refresh: async (): Promise<void> => {
       state.refreshCalls += 1
-      list.set({ ...list.getSnapshot(), phase: 'ready' })
     },
     create: async (): Promise<string> => {
       state.createCalls += 1
@@ -83,83 +104,115 @@ function harness(initial: { preferred?: string; retainFailures?: number; readyFa
     preferred: () => state.preferred as never,
     bind: async () => { state.bindCalls += 1 },
   })
-  return { state, controller, list }
+  return { state, controller, list, activeSubscribers: () => subscribers }
 }
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('scene chat controller reopen retry', () => {
-  it('retries after retain fails because the sessions list is still loading', async () => {
+describe('scene chat controller reopen', () => {
+  it('attaches immediately when the sessions list moves from pending to ready', async () => {
     vi.useFakeTimers()
-    const h = harness({ preferred: 'session-a', retainFailures: 2 })
+    const h = harness({ preferred: 'session-a', phase: 'pending' })
 
     const opening = h.controller.open()
     await vi.advanceTimersByTimeAsync(0)
-    expect(h.state.retainCalls).toBe(2)
-    expect(h.state.refreshCalls).toBe(1)
-    expect(h.controller.reference.getSnapshot()).toBeUndefined()
+    expect(h.controller.chat.getSnapshot().opening).toBe(true)
+    expect(h.state.retainCalls).toBe(0)
+    expect(h.state.refreshCalls).toBe(0)
+    expect(h.activeSubscribers()).toBe(1)
 
-    await vi.advanceTimersByTimeAsync(500)
+    h.list.set({ ...h.list.getSnapshot(), phase: 'ready', ids: ['session-a' as never] })
     const bound = await opening
     expect(bound?.sessionId).toBe('session-a')
     expect(h.controller.reference.getSnapshot()?.sessionId).toBe('session-a')
-    expect(h.state.retainCalls).toBe(3)
+    expect(h.controller.chat.getSnapshot().opening).toBe(false)
+    expect(h.state.retainCalls).toBe(1)
+    expect(h.state.refreshCalls).toBe(0)
     expect(h.state.createCalls).toBe(0)
     expect(h.state.bindCalls).toBe(0)
+    expect(h.activeSubscribers()).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('releases the reference and retries when ready fails transiently', async () => {
+  it('releases the reference and retries after a short delay when ready fails transiently', async () => {
     vi.useFakeTimers()
-    const h = harness({ preferred: 'session-b', readyFailures: 1 })
+    const h = harness({ preferred: 'session-b', phase: 'ready', readyFailures: 1 })
 
     const opening = h.controller.open()
     await vi.advanceTimersByTimeAsync(0)
     expect(h.state.released).toEqual(['session-b'])
+    expect(h.state.retainCalls).toBe(1)
     expect(h.controller.reference.getSnapshot()).toBeUndefined()
+    expect(vi.getTimerCount()).toBe(1)
 
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(400)
     const bound = await opening
     expect(bound?.sessionId).toBe('session-b')
     expect(h.controller.reference.getSnapshot()?.sessionId).toBe('session-b')
+    expect(h.state.retainCalls).toBe(2)
+    expect(h.state.refreshCalls).toBe(0)
     expect(h.state.createCalls).toBe(0)
     expect(h.state.bindCalls).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('times out without creating a session, and a later open can still succeed', async () => {
+  it('refreshes the sessions list at most once while retrying a missing catalog row', async () => {
     vi.useFakeTimers()
-    const h = harness({ preferred: 'session-c', retainFailures: Number.MAX_SAFE_INTEGER })
+    const h = harness({ preferred: 'session-e', phase: 'ready', retainFailures: Number.MAX_SAFE_INTEGER })
+
+    const opening = h.controller.open()
+    for (let step = 0; step < 10; step += 1) await vi.advanceTimersByTimeAsync(400)
+    await expect(opening).resolves.toBeUndefined()
+    expect(h.state.refreshCalls).toBe(1)
+    expect(h.state.retainCalls).toBe(6)
+    expect(h.state.createCalls).toBe(0)
+    expect(h.state.bindCalls).toBe(0)
+    expect(h.controller.reference.getSnapshot()).toBeUndefined()
+    expect(h.controller.chat.getSnapshot().opening).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('times out to undefined without creating a session, and a later open can still succeed', async () => {
+    vi.useFakeTimers()
+    const h = harness({ preferred: 'session-c', phase: 'pending' })
 
     const first = h.controller.open()
     const second = h.controller.open()
     expect(second).toBe(first)
+    expect(h.controller.chat.getSnapshot().opening).toBe(true)
 
-    for (let step = 0; step < 30; step += 1) await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(12_000)
     await expect(first).resolves.toBeUndefined()
     expect(h.controller.reference.getSnapshot()).toBeUndefined()
+    expect(h.controller.chat.getSnapshot().opening).toBe(false)
+    expect(h.state.retainCalls).toBe(0)
     expect(h.state.createCalls).toBe(0)
     expect(h.state.bindCalls).toBe(0)
-    expect(h.state.retainCalls).toBeLessThanOrEqual(50)
-    expect(h.state.refreshCalls).toBeLessThanOrEqual(25)
+    expect(h.activeSubscribers()).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
 
-    h.state.retainFailures = 0
+    h.list.set({ ...h.list.getSnapshot(), phase: 'ready', ids: ['session-c' as never] })
     const bound = await h.controller.open()
     expect(bound?.sessionId).toBe('session-c')
     expect(h.controller.reference.getSnapshot()?.sessionId).toBe('session-c')
+    expect(h.state.retainCalls).toBe(1)
+    expect(h.state.refreshCalls).toBe(0)
     expect(h.state.createCalls).toBe(0)
     expect(h.state.bindCalls).toBe(0)
   })
 
-  it('dispose cancels a pending retry wait without leaking timers', async () => {
+  it('dispose cancels the list subscription and timeout without leaking', async () => {
     vi.useFakeTimers()
-    const h = harness({ preferred: 'session-d', retainFailures: Number.MAX_SAFE_INTEGER })
+    const h = harness({ preferred: 'session-d', phase: 'pending' })
 
     const opening = h.controller.open()
     await vi.advanceTimersByTimeAsync(0)
+    expect(h.activeSubscribers()).toBe(1)
     expect(vi.getTimerCount()).toBe(1)
     h.controller.dispose()
+    expect(h.activeSubscribers()).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
     await expect(opening).resolves.toBeUndefined()
     expect(h.controller.reference.getSnapshot()).toBeUndefined()

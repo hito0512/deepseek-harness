@@ -103,12 +103,12 @@ export interface ChatController extends SceneChatBridge {
   readonly dispose: () => void
 }
 
-/** Retry window for reopening a scene chat's bound session while the sessions list settles. */
-const SCENE_OPEN_RETRY_WINDOW_MS = 12_000
-/** Delay between retry rounds inside the retry window. */
-const SCENE_OPEN_RETRY_INTERVAL_MS = 500
-/** Hard cap on retry rounds so a stuck service cannot hold the panel open forever. */
-const SCENE_OPEN_RETRY_MAX_ATTEMPTS = Math.ceil(SCENE_OPEN_RETRY_WINDOW_MS / SCENE_OPEN_RETRY_INTERVAL_MS) + 1
+/** Total wait budget for reopening a scene chat's bound session (list hold plus retries). */
+const SCENE_OPEN_TIMEOUT_MS = 12_000
+/** Short delay before retrying a transient ready or catalog failure. */
+const SCENE_OPEN_RETRY_DELAY_MS = 400
+/** Hard cap on retain/ready attempts after the sessions list is ready. */
+const SCENE_OPEN_MAX_ATTEMPTS = 5
 
 /**
  * The scene the header strip selects and the blank-home stage renders.
@@ -246,14 +246,40 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
     sync()
   }
 
-  /** Delay one retry round; resolves false when the controller is disposed mid-wait. */
-  const waitRetry = (delayMs: number): Promise<boolean> => new Promise((resolve) => {
+  /** Resolve once the sessions list reports phase `ready`; false on timeout or disposal. */
+  const waitForListReady = (timeoutMs: number): Promise<boolean> => new Promise((resolve) => {
     if (isDisposed()) { resolve(false); return }
+    const list = deps.sessions.list
+    if (list.getSnapshot().phase === 'ready') { resolve(true); return }
+    let finished = false
+    function finish(ready: boolean): void {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      unsubscribe()
+      cancelWait = undefined
+      resolve(ready)
+    }
+    const unsubscribe = list.subscribe(() => {
+      if (list.getSnapshot().phase === 'ready') finish(true)
+    })
+    const timer = setTimeout(() => { finish(false) }, Math.max(0, timeoutMs))
+    cancelWait = () => { finish(false) }
+  })
+
+  /** Delay one retry; resolves false when the controller is disposed mid-wait. */
+  const waitDelay = (delayMs: number): Promise<boolean> => new Promise((resolve) => {
+    if (isDisposed()) { resolve(false); return }
+    let finished = false
     const timer = setTimeout(() => {
+      if (finished) return
+      finished = true
       cancelWait = undefined
       resolve(true)
     }, delayMs)
     cancelWait = () => {
+      if (finished) return
+      finished = true
       clearTimeout(timer)
       cancelWait = undefined
       resolve(false)
@@ -274,41 +300,52 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
     return options.preferred?.()
   }
 
-  /** Retain and ready one session id, refreshing the list once when it is not catalogued yet. */
-  const retainReady = async (sessionId: CommandSessionId): Promise<SessionReference | undefined> => {
+  /**
+   * Retain and ready one existing session. A catalog miss may refresh the
+   * sessions list once; a failed `ready` releases the reference so the caller
+   * can retry later.
+   */
+  const retainReady = async (
+    sessionId: CommandSessionId,
+    allowRefresh: boolean,
+  ): Promise<{ ref: SessionReference | undefined; refreshed: boolean }> => {
     const retain = (): SessionReference =>
       deps.sessions.retain(sessionId, { source: 'workbenchChat', facets: { conversation: true } })
     let candidate: SessionReference | undefined
+    let refreshed = false
     try {
       candidate = retain()
     } catch (error: unknown) {
-      // The list may still be loading right after a page load; refresh once before giving up this round.
+      // Not catalogued yet: refresh the list once per open attempt before retrying.
       void error
+      if (!allowRefresh) return { ref: undefined, refreshed }
+      refreshed = true
       try {
         await deps.sessions.refresh()
         candidate = retain()
       } catch (retryError: unknown) {
         void retryError
+        return { ref: undefined, refreshed }
       }
     }
-    if (candidate === undefined) return undefined
     try {
       await candidate.ready
-      return candidate
+      return { ref: candidate, refreshed }
     } catch (error: unknown) {
       // A transient open failure: release this reference and let the caller retry later.
       void error
       candidate.release()
-      return undefined
+      return { ref: undefined, refreshed }
     }
   }
 
   /**
    * Open, retain, and subscribe this chat's session. With `allowCreate`
-   * false (scene panels), an existing preferred Session that is temporarily
-   * unavailable — the list still loading or `ready` failing — is retried
-   * within a bounded window; this path never creates or rebinds a Session.
-   * Sending a message calls this with creation allowed.
+   * false (scene panels), wait for the sessions list to become `ready`
+   * without polling, then retain the preferred Session and retry a transient
+   * `ready` failure a bounded number of times within the overall timeout;
+   * this path never creates or rebinds a Session. Sending a message calls
+   * this with creation allowed.
    */
   const open = (allowCreate = options.createOnOpen ?? true): Promise<SessionBinding | undefined> => {
     if (binding !== undefined) return Promise.resolve(binding)
@@ -318,22 +355,30 @@ export function createSceneChatController(deps: SceneChatControllerDeps, options
       let ref: SessionReference | undefined
       if (allowCreate) {
         const sessionId = targetSessionId()
-        if (sessionId !== undefined) ref = await retainReady(sessionId)
+        if (sessionId !== undefined) ref = (await retainReady(sessionId, true)).ref
       } else {
-        const deadline = Date.now() + SCENE_OPEN_RETRY_WINDOW_MS
-        for (let round = 0; round < SCENE_OPEN_RETRY_MAX_ATTEMPTS; round += 1) {
+        const deadline = Date.now() + SCENE_OPEN_TIMEOUT_MS
+        if (deps.sessions.list.getSnapshot().phase !== 'ready') {
+          const ready = await waitForListReady(deadline - Date.now())
+          if (!ready || isDisposed()) return undefined
+        }
+        let refreshed = false
+        for (let attempt = 0; attempt < SCENE_OPEN_MAX_ATTEMPTS; attempt += 1) {
           if (isDisposed()) return undefined
-          // Re-read each round: shared.scenes() may arrive after the panel opened.
-          const sessionId = options.preferred?.()
+          // Re-read each attempt: shared.scenes() may arrive slightly after the list becomes ready.
+          const sessionId = targetSessionId()
           if (sessionId === undefined) break
-          ref = await retainReady(sessionId)
-          if (ref !== undefined) {
-            if (isDisposed()) { ref.release(); return undefined }
+          const outcome = await retainReady(sessionId, !refreshed)
+          refreshed = refreshed || outcome.refreshed
+          if (outcome.ref !== undefined) {
+            if (isDisposed()) { outcome.ref.release(); return undefined }
+            ref = outcome.ref
             break
           }
+          if (attempt + 1 >= SCENE_OPEN_MAX_ATTEMPTS) break
           const remaining = deadline - Date.now()
-          if (remaining <= 0 || round + 1 >= SCENE_OPEN_RETRY_MAX_ATTEMPTS) break
-          const proceed = await waitRetry(Math.min(SCENE_OPEN_RETRY_INTERVAL_MS, remaining))
+          if (remaining <= 0) break
+          const proceed = await waitDelay(Math.min(SCENE_OPEN_RETRY_DELAY_MS, remaining))
           if (!proceed) return undefined
         }
       }
