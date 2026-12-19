@@ -8673,7 +8673,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'workbench.conversation\', () => ctx.slots.register(\n      { name: \'workbench.conversation\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-workbench/src/client/mount.ts:32',
+    source: 'packages/client/ui-workbench/src/client/mount.ts:35',
   },
   {
     key: 'workbench.page.conversation',
@@ -8719,7 +8719,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'workbench.page.conversation\', () => ctx.slots.register(\n      { name: \'workbench.page.conversation\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-workbench/src/client/mount.ts:34',
+    source: 'packages/client/ui-workbench/src/client/mount.ts:37',
   },
   {
     key: 'workspace.picker.directoryFlow',

@@ -15,6 +15,9 @@ import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { CommandBoardView, SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
+import {
+  parseActiveScene, persistActiveScene, restoreActiveScene,
+} from './activeScene.ts'
 import { WorkbenchPage, type WorkbenchInjected } from './WorkbenchPage.tsx'
 import { SceneStrip, WorkbenchEntry, type WorkbenchSceneFace } from './WorkbenchEntry.tsx'
 import { SceneExecutorSelect } from './SceneExecutorSelect.tsx'
@@ -218,9 +221,27 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const active = createSnapshotStore<ActiveScene>({ domain: '', view: '' })
     /** Whether the hero seat currently wraps the blank standalone home. */
     const heroFlag = createSnapshotStore(false)
-    /** Remote scenes/notices the strip and stages read reactively. */
+    /** Remote data the strip and stages read reactively. */
     const emptyBoard: CommandBoardView = { dispatches: [], inbox: [], pending: [] }
     const shared = createSnapshotStore<SharedMemory>({ scenes: [], notices: '', board: emptyBoard, error: '' })
+    /** Restore the persisted scene exactly once, after the first successful scenes load. */
+    let restoredActive = false
+    const tryRestoreActive = (): void => {
+      if (restoredActive) return
+      restoredActive = true
+      let raw: string | null = null
+      try {
+        raw = globalThis.localStorage.getItem('dsh.client.workbench.active-scene')
+      } catch {
+        return
+      }
+      const domains = shared.getSnapshot().scenes.map(scene => scene.domain)
+      const saved = parseActiveScene(raw)
+      const target = restoreActiveScene(saved, domains)
+      if (target.domain !== '') openScene(target.domain)
+      else if (target.view !== '') openView(target.view as BuiltinView)
+      else if (saved.domain !== '' || saved.view !== '') persistActiveScene({ domain: '', view: '' })
+    }
     const load = (): void => {
       void Promise.all([
         scope.remote.memory.scenes(),
@@ -236,15 +257,18 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
           if (!notices.ok) {
             data.set({ ...data.getSnapshot(), scenes: [], notices: '', error: notices.error.message })
             shared.set({ scenes: scenes.value, notices: '', board: emptyBoard, error: notices.error.message })
+            tryRestoreActive()
             return
           }
           if (!board.ok) {
             data.set({ ...data.getSnapshot(), scenes: scenes.value, notices: notices.value.text, error: board.error.message })
             shared.set({ scenes: scenes.value, notices: notices.value.text, board: emptyBoard, error: board.error.message })
+            tryRestoreActive()
             return
           }
           data.set({ ...data.getSnapshot(), scenes: scenes.value, notices: notices.value.text, error: '' })
           shared.set({ scenes: scenes.value, notices: notices.value.text, board: board.value, error: '' })
+          tryRestoreActive()
         },
         (error: unknown) => {
           const message = error instanceof Error ? error.message : String(error)
@@ -568,6 +592,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const openScene = (domain: string): void => {
       data.set({ ...data.getSnapshot(), selectedDomain: domain, view: '' })
       active.set({ domain, view: '' })
+      persistActiveScene({ domain, view: '' })
       const controller = ensureSceneChat(domain)
       void controller.open().catch((error: unknown) => {
         controller.chat.set({
@@ -581,6 +606,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const openView = (view: BuiltinView): void => {
       data.set({ ...data.getSnapshot(), selectedDomain: '', view })
       active.set({ domain: '', view })
+      persistActiveScene({ domain: '', view })
       if (view === 'command') return
       const controller = ensureViewChat(view)
       void controller.open().catch((error: unknown) => {
@@ -595,6 +621,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     const goHome = (): void => {
       data.set({ ...data.getSnapshot(), selectedDomain: '', view: '' })
       active.set({ domain: '', view: '' })
+      persistActiveScene({ domain: '', view: '' })
       if (!heroFlag.getSnapshot()) scope.layout.selectPanel(null)
     }
 
