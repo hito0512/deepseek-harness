@@ -64,31 +64,14 @@ export interface CommandChatState {
   readonly error: string
 }
 
-/** One provider's models offered for a scene assistant session. */
-export interface CommandModelGroup {
-  readonly id: string
-  readonly name: string
-  readonly models: readonly { readonly id: string; readonly name: string }[]
-}
-
-/** Model catalog and current selection for a scene assistant session. */
-export interface CommandModelState {
-  readonly groups: readonly CommandModelGroup[]
-  readonly current: { readonly provider: string; readonly model: string } | null
-  readonly status: 'idle' | 'loading' | 'ready' | 'selecting' | 'error'
-  readonly error: string
-}
-
 type CommandSessionId = Awaited<ReturnType<ISessions['create']>>
 
-/** Reactive face of one scene's AI panel: conversation, models, and its two verbs. */
+/** Reactive face of one scene's AI panel: conversation and its retained session. */
 export interface SceneChatBridge {
   readonly chat: SnapshotStore<CommandChatState>
-  readonly models: SnapshotStore<CommandModelState>
   /** Retained session reference whose conversation the panel renders, once opened. */
   readonly reference: SnapshotStore<SessionReference | undefined>
   readonly send: (text: string, images?: readonly File[]) => Promise<boolean>
-  readonly selectModel: (provider: string, model: string) => Promise<boolean>
 }
 
 interface ChatOptions {
@@ -150,8 +133,8 @@ export interface SharedMemory {
   error: string
 }
 
-/** Required browser services: slots, locale, layout, sessions, and model directories; the typed remotes are injected in scope below. */
-export const inject = ['slots', 'locale', 'layout', 'sessions', 'modelDirectories']
+/** Required browser services: slots, locale, layout, and sessions; the typed remotes are injected in scope below. */
+export const inject = ['slots', 'locale', 'layout', 'sessions']
 
 /** Join the text blocks of one model-facing content array. */
 function textOf(content: readonly { readonly type: string; readonly text?: unknown }[]): string {
@@ -227,7 +210,7 @@ function base64ImageOf(file: File): Promise<string> {
 export function registerWorkbenchUi(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'client-ui-workbench: dictionaries')
 
-  ctx.inject(['remote', 'remote.memory', 'sessions', 'modelDirectories'], (scope) => {
+  ctx.inject(['remote', 'remote.memory', 'sessions'], (scope) => {
     const data = createSnapshotStore<WorkbenchState>({
       scenes: [], notices: '', error: '', selectedDomain: '', view: '',
     })
@@ -310,55 +293,11 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
      */
     const createChatController = (options: ChatOptions): ChatController => {
       const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, error: '' })
-      const models = createSnapshotStore<CommandModelState>({ groups: [], current: null, status: 'idle', error: '' })
       const referenceStore = createSnapshotStore<SessionReference | undefined>(undefined)
       let reference: SessionReference | undefined
       let binding: SessionBinding | undefined
       let opening: Promise<SessionBinding> | undefined
       let stopChat: (() => void) | undefined
-      let modelDirectory: ReturnType<typeof scope.modelDirectories.directoryFor> | undefined
-      let stopModels: (() => void) | undefined
-
-      /** Attach the shared per-session model directory for this chat. */
-      const attachModelDirectory = (sessionId: CommandSessionId): void => {
-        stopModels?.()
-        const directory = scope.modelDirectories.directoryFor(sessionId)
-        modelDirectory = directory
-        const sync = (): void => {
-          const snap = directory.store.getSnapshot()
-          models.set({
-            groups: snap.groups.map(group => ({
-              id: group.id,
-              name: group.name,
-              models: group.models.map(model => ({ id: model.id, name: model.name })),
-            })),
-            current: snap.current === null ? null : { provider: snap.current.provider, model: snap.current.model },
-            status: snap.status,
-            error: snap.error ?? '',
-          })
-        }
-        stopModels = directory.store.subscribe(sync)
-        sync()
-        void directory.load().catch((error: unknown) => {
-          models.set({
-            ...models.getSnapshot(),
-            status: 'error',
-            error: error instanceof Error ? error.message : String(error),
-          })
-        })
-      }
-
-      /** Switch this chat's session model through the shared directory. */
-      const selectModel = async (provider: string, model: string): Promise<boolean> => {
-        const directory = modelDirectory
-        if (directory === undefined) return false
-        const result = await directory.select({ provider, model })
-        if (!result.ok) {
-          models.set({ ...models.getSnapshot(), error: `${result.error.code}: ${result.error.message}` })
-          return false
-        }
-        return true
-      }
 
       /** Subscribe the chat store to the retained session's event feed and lifecycle. */
       const attachChat = (ref: SessionReference, bound: SessionBinding): void => {
@@ -467,7 +406,6 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
             }
           }
           attachChat(ref, bound)
-          attachModelDirectory(bound.sessionId)
           return bound
         })()
         opening = attempt
@@ -517,9 +455,6 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
 
       /** Release this chat's session reference and subscriptions. */
       const dispose = (): void => {
-        stopModels?.()
-        stopModels = undefined
-        modelDirectory = undefined
         stopChat?.()
         stopChat = undefined
         referenceStore.set(undefined)
@@ -529,7 +464,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         opening = undefined
       }
 
-      return { chat, models, reference: referenceStore, open, send, selectModel, dispose }
+      return { chat, reference: referenceStore, open, send, dispose }
     }
 
     /** Command console's assistant chat. */
@@ -583,10 +518,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       if (controller === undefined) return undefined
       return {
         chat: controller.chat,
-        models: controller.models,
         reference: controller.reference,
         send: controller.send,
-        selectModel: controller.selectModel,
       }
     }
 
@@ -626,10 +559,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       if (controller === undefined) return undefined
       return {
         chat: controller.chat,
-        models: controller.models,
         reference: controller.reference,
         send: controller.send,
-        selectModel: controller.selectModel,
       }
     }
 

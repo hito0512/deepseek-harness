@@ -32,8 +32,6 @@ export const CHROME = {
     ai: 'AI · 命令台',
     aiEmpty: '和命令台说一句话开始对话',
     aiThinking: '思考中…',
-    modelTip: '切换命令台模型',
-    modelEmpty: '暂无可用模型',
     placeholder: '说一句要办的事，我路由到对应场景（派单 / 通知 / 查收件箱）',
     imageUnsupported: '仅支持 PNG、JPG、WebP、GIF 格式的图片',
     imageRemove: '移除图片',
@@ -76,9 +74,6 @@ export const CHROME = {
   },
   state: { run: '进行', wait: '待接', done: '已回执' },
   field: { criteria: '判据', store: '落盘', ack: '回执' },
-  info: {
-    connected: 'Harness 已连接',
-  },
 } as const
 
 /** One item in a planning batch. */

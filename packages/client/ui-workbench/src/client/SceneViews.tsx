@@ -461,45 +461,6 @@ export function WorkbenchPageConversation({ renderFactorySlot }: PropsRuntime<'w
   return <EmbeddedConversation renderFactorySlot={renderFactorySlot} />
 }
 
-/** Model picker shown in a chat panel's header when the host renders no shared conversation frame. */
-export function SceneChatHead({ bridge }: { bridge: SceneChatBridge }): ReactNode {
-  const c = CHROME.cmd
-  const model = useStore(bridge.models)
-  const current = model.current
-  const listed = current !== null && model.groups.some(group =>
-    group.id === current.provider && group.models.some(item => item.id === current.model))
-  return (
-    <select
-      className={css.modelSelect}
-      value={current === null ? '' : JSON.stringify([current.provider, current.model])}
-      disabled={model.status === 'selecting'}
-      title={model.error !== '' ? model.error : c.modelTip}
-      aria-label={c.modelTip}
-      onChange={(e) => {
-        const value = e.currentTarget.value
-        if (value === '') return
-        const parsed: unknown = JSON.parse(value)
-        if (Array.isArray(parsed) && typeof parsed[0] === 'string' && typeof parsed[1] === 'string') {
-          void bridge.selectModel(parsed[0], parsed[1])
-        }
-      }}
-    >
-      {current === null && <option value="">{c.modelEmpty}</option>}
-      {current !== null && !listed && (
-        <option value={JSON.stringify([current.provider, current.model])}>{`${current.provider} / ${current.model}`}</option>
-      )}
-      {model.groups.map(group => (
-        <optgroup key={group.id} label={group.name}>
-          {group.models.map((item) => {
-            const value = JSON.stringify([group.id, item.id])
-            return <option key={value} value={value}>{item.name}</option>
-          })}
-        </optgroup>
-      ))}
-    </select>
-  )
-}
-
 /**
  * Scene AI panel content: the shared conversation, composer, and paste/attach
  * handling used by the command console and every memory-domain scene.
@@ -737,7 +698,6 @@ export function CommandView({ shared, bridge }: {
       id: 'chat',
       title: c.ai,
       className: css.chatPanel,
-      sub: <SceneChatHead bridge={bridge} />,
       content: <SceneChatBody bridge={bridge} placeholder={c.placeholder} />,
     },
   ]
@@ -769,7 +729,6 @@ export function PlanningView({ chat }: { chat?: SceneChatBridge | undefined }): 
       id: 'chat',
       title: p.ai,
       className: css.chatPanel,
-      sub: <SceneChatHead bridge={chat} />,
       content: <SceneChatBody bridge={chat} placeholder={p.placeholder} />,
     }
   const panels: readonly StagePanel[] = [
@@ -901,7 +860,6 @@ export function MemoryView({ chat }: { chat?: SceneChatBridge | undefined }): Re
       id: 'chat',
       title: m.ai,
       className: css.chatPanel,
-      sub: <SceneChatHead bridge={chat} />,
       content: <SceneChatBody bridge={chat} placeholder={m.placeholder} />,
     })
   }

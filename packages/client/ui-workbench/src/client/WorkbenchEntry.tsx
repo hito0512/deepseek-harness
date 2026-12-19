@@ -12,7 +12,7 @@ import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
-  CommandView, MemoryView, PlanningView, PanelStage, SceneChatBody, SceneChatHead,
+  CommandView, MemoryView, PlanningView, PanelStage, SceneChatBody,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
@@ -204,7 +204,6 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
     panels.push({
       id: 'chat',
       title: `${CHROME.scene.aiPrefix}${title}`,
-      sub: <SceneChatHead bridge={chat} />,
       content: <SceneChatBody bridge={chat} placeholder={CHROME.scene.placeholder} />,
     })
   }
@@ -250,11 +249,11 @@ export function WorkbenchEntry({
   if (!sceneActive) return children
   return (
     <>
-      <div className={css.infobar}>
-        {mem.error === ''
-          ? <span className={css.conn}><i aria-hidden="true" />{CHROME.info.connected}</span>
-          : <span className={css.connErr}><i aria-hidden="true" />{mem.error}</span>}
-      </div>
+      {mem.error !== '' && (
+        <div className={css.infobar}>
+          <span className={css.connErr}><i aria-hidden="true" />{mem.error}</span>
+        </div>
+      )}
       <div className={css.viewStage}>
         <SceneChatRuntimeContext.Provider value={runtime}>
           {stage()}

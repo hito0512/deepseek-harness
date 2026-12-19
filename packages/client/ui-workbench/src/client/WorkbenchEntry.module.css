@@ -76,21 +76,6 @@ header:has([data-workbench-active='true']) > :not([data-conversation-header-lead
   color: var(--dsw-alias-label-tertiary);
 }
 
-.conn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--dsw-alias-status-success, #34b37e);
-}
-
-.conn i {
-  width: 6px;
-  height: 6px;
-  display: block;
-  border-radius: 50%;
-  background: var(--dsw-alias-status-success, #34b37e);
-}
-
 .connErr {
   display: flex;
   align-items: center;
