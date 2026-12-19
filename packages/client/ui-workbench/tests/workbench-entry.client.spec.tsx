@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Scene strip stays in every header; the scene stage replaces only the blank home body. */
 
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -150,16 +150,55 @@ describe('workbench scene stage', () => {
     expect(container.querySelector('nav')?.getAttribute('data-workbench-active')).toBe('true')
   })
 
-  it('shows the handover action only on a scene and disables it while running', async () => {
+  it('puts the handover action inside the AI panel header in stage mode', async () => {
     vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
-    const homeProps = face(true)
-    homeProps.active.set({ domain: '' })
-    const homeView = render(<SceneStrip {...homeProps} t={translate} />)
-    expect(screen.queryByRole('button', { name: 'scene.handover' })).toBeNull()
-    homeView.unmount()
-
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
     let finish: (() => void) | undefined
     const props = face(true)
+    props.handoverAndNew = () => new Promise<void>((resolve) => { finish = resolve })
+    render(
+      <>
+        <SceneStrip {...props} t={translate} />
+        <WorkbenchEntry
+          {...props}
+          hero
+          t={translate}
+          renderSlot={(() => null) as WorkbenchEntryProps['renderSlot']}
+          SessionProvider={(({ children }: { children?: ReactNode }) => <>{children}</>) as WorkbenchEntryProps['SessionProvider']}
+        >
+          <div data-testid="session-body">session body</div>
+        </WorkbenchEntry>
+      </>,
+    )
+    const nav = screen.getByRole('navigation')
+    expect(within(nav).queryByRole('button', { name: 'scene.handover' })).toBeNull()
+    const title = screen.getByText('AI · 枢密院')
+    const panel = title.closest('section')
+    expect(panel).not.toBeNull()
+    const button = within(panel as HTMLElement).getByRole('button', { name: 'scene.handover' }) as HTMLButtonElement
+    expect(button.title).toBe('scene.handoverTitle')
+    fireEvent.click(button)
+    expect(button.disabled).toBe(true)
+    expect(within(panel as HTMLElement).getByText('scene.handingOver')).toBeTruthy()
+    fireEvent.doubleClick(button)
+
+    await act(async () => { finish?.() })
+    expect(button.disabled).toBe(false)
+    expect(within(panel as HTMLElement).getByText('scene.handover')).toBeTruthy()
+  })
+
+  it('omits the handover action on the home view without a scene', () => {
+    const props = face(true)
+    props.active.set({ domain: '' })
+    render(<SceneStrip {...props} t={translate} />)
+    expect(screen.queryByRole('button', { name: 'scene.handover' })).toBeNull()
+  })
+
+  it('keeps the handover action in the strip for an open Session and disables it while running', async () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    let finish: (() => void) | undefined
+    const props = face(false)
     props.handoverAndNew = () => new Promise<void>((resolve) => { finish = resolve })
     render(<SceneStrip {...props} t={translate} />)
     const button = screen.getByRole('button', { name: 'scene.handover' }) as HTMLButtonElement

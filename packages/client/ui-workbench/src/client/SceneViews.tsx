@@ -732,10 +732,11 @@ export function memoryCards(): StagePanel[] {
 }
 
 /** Build the shared AI panel for any domain, wired to that domain's scene chat. */
-export function chatPanel(title: string, bridge: SceneChatBridge): StagePanel {
+export function chatPanel(title: string, bridge: SceneChatBridge, action?: ReactNode): StagePanel {
   return {
     id: 'chat',
     title,
+    ...(action === undefined ? {} : { sub: action }),
     className: css.chatPanel,
     content: <SceneChatBody bridge={bridge} />,
   }

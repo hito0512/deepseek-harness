@@ -54,13 +54,44 @@ function glyph(scene: SceneView): string {
 }
 
 /**
+ * Handover-and-new action; disables itself while the flow runs. The stage
+ * mounts it in the AI panel header, while the header strip keeps it beside its
+ * scene buttons inside open Sessions.
+ */
+function HandoverButton({ handoverAndNew, t }: {
+  handoverAndNew: () => Promise<void>
+  t: (key: WorkbenchKey) => string
+}): ReactNode {
+  const [handingOver, setHandingOver] = useState(false)
+  return (
+    <button
+      type="button"
+      className={css.handoverBtn}
+      disabled={handingOver}
+      onClick={(event) => {
+        event.stopPropagation()
+        if (handingOver) return
+        setHandingOver(true)
+        void handoverAndNew().finally(() => { setHandingOver(false) })
+      }}
+      onDoubleClick={(event) => { event.stopPropagation() }}
+      title={t('scene.handoverTitle')}
+      aria-label={t('scene.handover')}
+    >
+      {handingOver ? t('scene.handingOver') : t('scene.handover')}
+    </button>
+  )
+}
+
+/**
  * The scene strip in the header's leading seat: whale plus every memory domain.
  * It stays visible inside open Sessions too, but the header-compress marker
  * applies only on the blank home where the scene stage is shown. Only the
  * selected scene button expands to show its full label; the others stay
- * icon-only. Overview, project, and memory are ordinary domains here. When a
- * scene is active, a small action button hands the session over and opens a
- * fresh one in the same domain.
+ * icon-only. Overview, project, and memory are ordinary domains here. Inside an
+ * open Session with an active scene, a small action button hands the session
+ * over and opens a fresh one in the same domain; the stage hosts that action in
+ * its AI panel header instead.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
@@ -68,7 +99,6 @@ export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, hand
   const state = useStore(active)
   const mem = useStore(shared)
   const hero = useStore(heroFlag)
-  const [handingOver, setHandingOver] = useState(false)
   const isHome = state.domain === ''
   const sceneActive = !isHome
   return (
@@ -98,22 +128,7 @@ export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, hand
           </button>
         )
       })}
-      {sceneActive && (
-        <button
-          type="button"
-          className={css.handoverBtn}
-          disabled={handingOver}
-          onClick={() => {
-            if (handingOver) return
-            setHandingOver(true)
-            void handoverAndNew().finally(() => { setHandingOver(false) })
-          }}
-          title={t('scene.handoverTitle')}
-          aria-label={t('scene.handover')}
-        >
-          {handingOver ? t('scene.handingOver') : t('scene.handover')}
-        </button>
-      )}
+      {sceneActive && !hero && <HandoverButton handoverAndNew={handoverAndNew} t={t} />}
     </nav>
   )
 }
@@ -278,7 +293,7 @@ function stageLayout(domain: string): string {
  * @returns a layout-neutral layer around the children.
  */
 export function WorkbenchEntry({
-  hero, shared, active, heroFlag, sceneChat, renderSlot, SessionProvider, children, t, confirmTask,
+  hero, shared, active, heroFlag, sceneChat, renderSlot, SessionProvider, children, t, confirmTask, handoverAndNew,
 }: WorkbenchEntryProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
@@ -298,7 +313,9 @@ export function WorkbenchEntry({
       const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
       const chat = sceneChat(state.domain)
       const panels: StagePanel[] = [...spec.cards]
-      if (chat !== undefined) panels.push(chatPanel(spec.aiTitle, chat))
+      if (chat !== undefined) {
+        panels.push(chatPanel(spec.aiTitle, chat, <HandoverButton handoverAndNew={handoverAndNew} t={t} />))
+      }
       const layout = stageLayout(state.domain)
       // PanelStage seeds its tile tree once on mount; key by layout so switching
       // domains rebuilds the tree for the new leaf set instead of reusing the old one.
