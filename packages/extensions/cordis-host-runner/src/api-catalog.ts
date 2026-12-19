@@ -3546,10 +3546,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote async confirmTask(domain: string, id: string): Promise<TaskConfirmationView>',
-        description: 'Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its domain\'s `projects/任务清单.md` and return the written status.',
+        description: 'Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its domain\'s `projects/任务清单.md` and return the written status. The session bound to that domain is passed to the store, so a stale global current-domain marker cannot veto a legitimate owner confirmation.',
         parameters: [{ name: 'domain', description: 'Domain whose task list owns the row.' }, { name: 'id', description: 'Task id in the table\'s first column.' }],
         returns: 'the confirmed domain, id, and written status.',
-        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.', '{RemoteError} `memory/domain-unbound` when no session holds the domain.'],
       },
       {
         signature: '@Remote async sceneExecutor(domain: string): Promise<SceneExecutorView>',
@@ -6755,6 +6755,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'The computed result.',
       },
       {
+        signature: 'async logout(siteId: string): Promise<void>',
+        description: 'Sign one site out locally: close its browser context, drop the cached login answer, and remove only that site\'s persistent profile directory (cookies, local storage, session state). Other sites\' profiles and all product/report files are untouched. Runs on the site\'s serial queue.',
+        parameters: [{ name: 'siteId', description: 'Registered site id.' }],
+      },
+      {
         signature: 'async dispose(): Promise<void>',
         description: 'Close every open browser context (teardown).',
         parameters: [],
@@ -6783,6 +6788,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Open the site\'s headed login window. Scan-code and captcha are completed by the human in that window; the returned promise settles when the descriptor\'s logged-in predicate passes or the configured login timeout expires.',
         parameters: [{ name: 'siteId', description: 'id from `sites()`.' }],
         returns: 'whether login completed, elapsed time, and an error message on failure.',
+      },
+      {
+        signature: '@Remote async logout(siteId: string): Promise<WebAiLogoutResult>',
+        description: 'Owner-only sign-out: clear one site\'s browser profile, cookies, and cached login state in the bridge. Other sites and all product/report files stay untouched.',
+        parameters: [{ name: 'siteId', description: 'id from `sites()`.' }],
+        returns: 'whether the cleanup completed and an error message on failure.',
+        throws: ['{RemoteError} `webai/owner-only` when the caller is not the owner.'],
       },
     ],
   },
@@ -14949,6 +14961,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WebAiLoginResult',
     declaration: 'export interface WebAiLoginResult {\n    readonly ok: boolean;\n    readonly elapsedMs: number;\n    readonly error: string;\n}',
+  },
+  {
+    name: 'WebAiLogoutResult',
+    declaration: 'export interface WebAiLogoutResult {\n    readonly ok: boolean;\n    readonly error: string;\n}',
   },
   {
     name: 'WebAiSiteView',

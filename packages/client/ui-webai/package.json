@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-webai",
-  "description": "Web model-menu entry that lists web AI sites and opens their headed login window",
+  "description": "Web header icons that sign web AI sites in and out from the always-visible trailing seat",
   "version": "0.3.0-rc.2",
   "publishConfig": {
     "access": "public"
@@ -31,8 +31,6 @@
       "inject": [
         "@deepseek-ai/dsh-api-remotes",
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-model-selection",
-        "@deepseek-ai/dsh-client-ui-primitives",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-webai-remote"
       ],
@@ -60,8 +58,6 @@
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-api-remotes": "workspace:*",
     "@deepseek-ai/dsh-client-locale": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-model-selection": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-primitives": "workspace:*",
     "@deepseek-ai/dsh-client-ui-slots": "workspace:*",
     "@deepseek-ai/dsh-webai-remote": "workspace:*",
     "react": "^19.3.1",

@@ -9,14 +9,16 @@
 }
 
 /* While a workbench scene replaces the conversation body, keep the header to
- * the scene strip only: collapse it to one row (same metrics as a header
- * without tabs) and hide the conversation title row and its utilities. */
+ * the scene strip plus the always-visible trailing seat: collapse it to one
+ * row (same metrics as a header without tabs) and hide the conversation title
+ * row and its utilities. */
 header:has([data-workbench-active='true']) {
   min-height: 0 !important;
   padding-bottom: 10px !important;
 }
-/* css-selector-gate: the conversation header's title slot is owned by another package and exposes no plugin-owned selector; this rule applies only while a workbench scene is active, keyed by the strip's data-workbench-active attribute. */
-header:has([data-workbench-active='true']) > :not([data-conversation-header-leading]) {
+/* css-selector-gate: the conversation header's title and trailing seats are owned by another package and expose no plugin-owned selectors; this rule applies only while a workbench scene is active, keyed by the strip's data-workbench-active attribute. */
+header:has([data-workbench-active='true'])
+  > :not([data-conversation-header-leading]):not([data-conversation-header-trailing]) {
   display: none !important;
 }
 

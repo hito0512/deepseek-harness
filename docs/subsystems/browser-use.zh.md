@@ -158,6 +158,15 @@ async login(siteId: string): Promise<{ ok: boolean; elapsedMs: number }>
  */
 async checkLogin(siteId: string): Promise<boolean>
 
+/**
+ * Sign one site out locally: close its browser context, drop the cached
+ * login answer, and remove only that site's persistent profile directory
+ * (cookies, local storage, session state). Other sites' profiles and all
+ * product/report files are untouched. Runs on the site's serial queue.
+ * @param siteId - Registered site id.
+ */
+async logout(siteId: string): Promise<void>
+
 /** Close every open browser context (teardown). */
 async dispose(): Promise<void>
 ```
@@ -196,6 +205,16 @@ Host service behind `ctx.remote.webai`.
  * @returns whether login completed, elapsed time, and an error message on failure.
  */
 @Remote async login(siteId: string): Promise<WebAiLoginResult>
+
+/**
+ * Owner-only sign-out: clear one site's browser profile, cookies, and cached
+ * login state in the bridge. Other sites and all product/report files stay
+ * untouched.
+ * @param siteId - id from `sites()`.
+ * @returns whether the cleanup completed and an error message on failure.
+ * @throws {RemoteError} `webai/owner-only` when the caller is not the owner.
+ */
+@Remote async logout(siteId: string): Promise<WebAiLogoutResult>
 ```
 
 Source: [`packages/webai/webai-remote/src/index.ts`](../../packages/webai/webai-remote/src/index.ts)

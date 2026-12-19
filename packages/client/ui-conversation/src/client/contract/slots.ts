@@ -269,6 +269,15 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
       owner: ConversationHeaderLeadingOwnerProps
     }
     /**
+     * Always-visible far-right header seat. It lives outside the Session title
+     * row, so scene-mode header compaction does not hide it.
+     */
+    'conversation.header.trailing': {
+      kind: 'single'
+      scope: 'root'
+      owner: ConversationHeaderTrailingOwnerProps
+    }
+    /**
      * The header's far-right corner, past the utilities' edge and into the
      * header's own padding, for one control. The corner is laid out only while
      * its occupant renders something; an occupant with nothing to show renders
@@ -480,6 +489,12 @@ export interface ConversationHeaderCornerOwnerProps {
 
 /** The leading seat exposes global navigation independently of a Session. */
 export interface ConversationHeaderLeadingOwnerProps {
+  /** Marker field: the occupant receives no owner-specific values. */
+  children?: never
+}
+
+/** The trailing seat exposes global controls independently of a Session. */
+export interface ConversationHeaderTrailingOwnerProps {
   /** Marker field: the occupant receives no owner-specific values. */
   children?: never
 }
@@ -815,7 +830,7 @@ export type ConversationSessionSlotProps =
 /** Full props of the resident navigation header. */
 export type ConversationHeaderProps =
   PropsRuntime<'conversation.header'>
-  & PropsRenderSlots<'conversation.header.leading' | 'conversation.session.header'>
+  & PropsRenderSlots<'conversation.header.leading' | 'conversation.header.trailing' | 'conversation.session.header'>
 
 /** Full props of the strict Session header. */
 export type ConversationSessionHeaderSlotProps =

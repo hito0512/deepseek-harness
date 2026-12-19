@@ -1,0 +1,103 @@
+/* Header trailing seat: one compact glyph button per web AI site. */
+
+.group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+}
+
+.icon {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 7px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon:hover:not(:disabled) {
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.icon[data-logged-in='true'] {
+  color: var(--dsw-alias-success-text);
+}
+
+.icon:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.dot {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--dsw-alias-bg-base);
+  background: var(--dsw-alias-status-success, var(--dsw-alias-success-text, #34b37e));
+}
+
+.menu {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  z-index: 4;
+  display: flex;
+  min-width: 108px;
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+}
+
+.item {
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.notice {
+  position: absolute;
+  top: 32px;
+  right: 0;
+  z-index: 4;
+  max-width: 280px;
+  padding: 6px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 11px;
+  line-height: 17px;
+  white-space: normal;
+}

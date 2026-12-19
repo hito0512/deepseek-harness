@@ -108,6 +108,7 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'account/watch': 'owner-only', // owner account and sign-in; the served page never reads it
   'account/watchExpiry': 'owner-only', // owner account and sign-in; the served page never reads it
   'webai/login': 'owner-only',
+  'webai/logout': 'owner-only', // clearing a site's local profile is owner-only too
   'webai/loginState': 'owner-only', // owner opens the web AI sign-in window; the served page never reads it
   'webai/sites': 'owner-only', // owner web AI site list; the served page never reads it
   'memory/scenes': 'owner-only', // owner scene-memory binding states; a reader never sees the binding table
@@ -116,6 +117,9 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'memory/bindCommand': 'owner-only', // owner binds the command console session to its memory domain
   'memory/bindDomain': 'owner-only', // owner binds a scene session to an existing memory domain
   'memory/commandBoard': 'owner-only', // owner command-console dispatch, inbox, and pending-rule view
+  'memory/confirmTask': 'owner-only', // owner confirms duty-card task rows
+  'memory/sceneExecutor': 'owner-only', // owner reads per-scene executor preferences
+  'memory/setSceneExecutor': 'owner-only', // owner writes per-scene executor preferences
   'commands/execute': 'owner-only', // owner executes a slash command
   'job/kill': 'owner-only', // owner background jobs
   'session/create': 'owner-only', // owner creates a Session

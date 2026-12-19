@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Entrée de connexion IA Web",
-    "description": "Liste des sites et bouton de connexion dans le menu des modèles : choisir un site ouvre sa fenêtre Edge ; chaque site garde son profil."
+    "title": "Icônes de connexion IA Web",
+    "description": "Icônes de sites en haut à droite : connexion dans une fenêtre visible ou déconnexion depuis le menu de l’icône ; chaque site garde son profil."
   }
 }

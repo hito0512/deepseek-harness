@@ -1,5 +1,5 @@
 ---
-description: "网页版 AI 登录 Host RPC：给 Web 模型菜单列出已注册站点、打开有头登录窗口，供组合 Web 登录入口的维护者使用。"
+description: "网页版 AI 登录 Host RPC：列站点、探测登录态、打开有头登录窗口、清理单站本地登录态，供组合 Web 头部图标的维护者使用。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-webai-remote` 在 `ctx.webai` 上给 Web 模型菜单暴露两个 Host RPC：`sites()` 返回已注册的网页版 AI 站点，`login(siteId)` 打开该站的有头 Edge 窗口供人工登录。浏览器流程仍在 `dsh-webai-core` 里，本服务只把登录操作投影给浏览器，返回结构化的成功状态、耗时与错误文本。Web 客户端要触发网页版 AI 登录而又不自己驱动浏览器时，使用这个服务。
+`dsh-webai-remote` 在 `ctx.webai` 上给 Web 头部图标暴露四个 Host RPC：`sites()` 列出已注册站点，`loginState(siteId)` 探测单站登录态，`login(siteId)` 打开有头 Edge 窗口供人工登录，机主专用的 `logout(siteId)` 清理该站本地 profile 与登录缓存。浏览器流程仍在 `dsh-webai-core` 里，本服务投影这些操作，返回结构化状态、耗时与错误文本。
 
 ## 目录
 
@@ -31,10 +31,12 @@ kind: "package-reference"
 
 | 方法 | 返回 | 用途 |
 |---|---|---|
-| `sites()` | `{ id, name, description }[]` | 按注册顺序返回站点 |
+| `sites()` | `{ id, name, description, loggedIn }[]` | 按注册顺序返回站点 |
+| `loginState(siteId)` | `boolean` | 探测单站已存登录态 |
 | `login(siteId)` | `{ ok, elapsedMs, error }` | 打开有头登录窗口，等描述符的登录判定通过 |
+| `logout(siteId)` | `{ ok, error }` | 机主专用：清理单站 profile 与登录缓存 |
 
-登录成功或桥的 `loginTimeoutMs` 到期时，`login` 返回。扫码和验证码由人在窗口里完成；没有无头登录路径。
+登录成功或桥的 `loginTimeoutMs` 到期时，`login` 返回。`logout` 对非机主抛 `webai/owner-only`，且不触碰其他站点。扫码和验证码由人在窗口里完成；没有无头登录路径。
 
 ### 组合
 
@@ -61,15 +63,15 @@ kind: "package-reference"
 
 ### 设计
 
-- **结构化结果。** 两个 RPC 都返回纯数据；登录失败是带错误文本的结果，不是传输层拒绝。
-- **公开类型子路径。** `WebAiSiteView` 与 `WebAiLoginResult` 从 `./types` 导出，满足 Typert 对生成客户端类型的边界要求。
+- **结构化结果。** 登录与退出返回带错误文本的纯数据；探测失败与非机主调用走类型化远程错误。
+- **公开类型子路径。** `WebAiSiteView`、`WebAiLoginResult` 与 `WebAiLogoutResult` 从 `./types` 导出，满足 Typert 对生成客户端类型的边界要求。
 
 ### 源码地图
 
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 服务、RPC 方法、`webaiRemote` Context 键 |
-| [`src/types.ts`](src/types.ts) | 客户端可见的站点与登录结果类型 |
+| [`src/types.ts`](src/types.ts) | 客户端可见的站点、登录与退出结果类型 |
 
 </details>
 
@@ -79,7 +81,7 @@ kind: "package-reference"
 ## 延伸阅读
 
 - [核心包](../webai-core/README.zh.md) — RPC 背后的桥服务。
-- [Web UI 包](../../client/ui-webai/README.zh.md) — 调用本服务的模型菜单入口。
+- [Web UI 包](../../client/ui-webai/README.zh.md) — 调用本服务的头部图标。
 
 -----
 
@@ -90,11 +92,11 @@ kind: "package-reference"
 
 #### 模型看到什么
 
-本服务不构造模型请求，也不添加工具。人工点击模型菜单里的登录入口，Web 客户端通过这些 RPC 调用它；选择站点和登录过程都与模型无关。
+本服务不构造模型请求，也不添加工具。人工点击头部图标，Web 客户端通过 `webai/sites`、`webai/loginState`、`webai/login` 或 `webai/logout` 调用它；选择站点和变更登录态都与模型无关。
 
 #### Token 影响
 
-本服务不产生 token。Web UI 贡献一个固定的模型菜单入口，RPC 结果只带站点名和简短状态文本。
+本服务不产生 token。Web UI 贡献固定的头部图标，RPC 结果只带站点名和简短状态文本。
 
 #### KV Cache 影响
 

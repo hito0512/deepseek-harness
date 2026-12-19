@@ -9,11 +9,8 @@
     { "path": "../../../vendor/cordis" },
     { "path": "../../api/remotes/tsconfig.client.json" },
     { "path": "../locale/tsconfig.client.json" },
-    { "path": "../ui-model-selection" },
-    { "path": "../ui-primitives" },
     { "path": "../ui-slots" },
     { "path": "../ui-renderer" },
-    { "path": "../store" },
     { "path": "../../webai/webai-remote" }
   ]
 }

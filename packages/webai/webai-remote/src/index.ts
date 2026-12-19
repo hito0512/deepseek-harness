@@ -1,13 +1,13 @@
 /**
  * Host RPC over the web AI bridge: enumerate registered sites and open the
- * headed login window from the Web model menu. The browser flow itself stays in
- * `dsh-webai-core`; this service only exposes the two UI operations.
+ * headed login window or clear one site's local session. The browser flow
+ * itself stays in `dsh-webai-core`; this service only exposes UI operations.
  * @module @deepseek-ai/dsh-webai-remote
  */
 
-import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { Remote, RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
 import type {} from '@deepseek-ai/dsh-webai-core'
-import type { WebAiLoginResult, WebAiSiteView } from './types.ts'
+import type { WebAiLoginResult, WebAiLogoutResult, WebAiSiteView } from './types.ts'
 
 export type * from './types.ts'
 
@@ -70,6 +70,27 @@ export class WebAiRemoteService extends TypertRemoteService {
       return { ok, elapsedMs, error: ok ? '' : '登录等待超时；请在打开的窗口里完成后重试' }
     } catch (error) {
       return { ok: false, elapsedMs: 0, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+
+  /**
+   * Owner-only sign-out: clear one site's browser profile, cookies, and cached
+   * login state in the bridge. Other sites and all product/report files stay
+   * untouched.
+   * @param siteId - id from `sites()`.
+   * @returns whether the cleanup completed and an error message on failure.
+   * @throws {RemoteError} `webai/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async logout(siteId: string): Promise<WebAiLogoutResult> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('webai/owner-only', 'only the owner may sign web AI sites out', {})
+    }
+    try {
+      await this.ctx.webai.logout(siteId)
+      return { ok: true, error: '' }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   }
 }

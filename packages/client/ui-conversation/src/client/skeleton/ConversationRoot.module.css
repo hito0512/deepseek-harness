@@ -58,7 +58,8 @@
 :global([data-platform='darwin']) .headerLeading,
 :global([data-platform='darwin']) .headerActions,
 :global([data-platform='darwin']) .headerUtilities,
-:global([data-platform='darwin']) .headerCorner {
+:global([data-platform='darwin']) .headerCorner,
+:global([data-platform='darwin']) .headerTrailing {
   -webkit-app-region: no-drag;
 }
 
@@ -206,6 +207,23 @@
 }
 
 .headerCorner:empty {
+  display: none;
+}
+
+/* Global controls that must stay visible in every phase, including the
+ * scene-mode header compaction that hides the rest of the row. Positioned
+ * against the Conversation root and stacked above the title and corner seats. */
+.headerTrailing {
+  position: absolute;
+  top: 10px;
+  right: 28px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.headerTrailing:empty {
   display: none;
 }
 

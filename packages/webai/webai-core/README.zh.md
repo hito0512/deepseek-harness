@@ -47,7 +47,7 @@ kind: "package-reference"
 
 ### 登录与体检
 
-`login(siteId)` 先关闭缓存的上下文，在该站 profile 上开有头窗口，轮询描述符的 `loggedIn` 谓词，通过或超过 `loginTimeoutMs` 为止。扫码和验证码由人窗口里手动完成。`probe(sites?)` 给每个站问一句最短的话，记录每站通过与否、耗时与错误文本，并把 Markdown 报告写到 `体检/` 下，供跨天比对。
+`login(siteId)` 先关闭缓存的上下文，在该站 profile 上开有头窗口，轮询描述符的 `loggedIn` 谓词，通过或超过 `loginTimeoutMs` 为止。`logout(siteId)` 关闭该站上下文、丢弃登录缓存，并只删该站 profile 目录，不影响其他站点。扫码和验证码由人窗口里手动完成。`probe(sites?)` 给每个站问一句最短的话，记录每站通过与否、耗时与错误文本，并把 Markdown 报告写到 `体检/` 下，供跨天比对。
 
 ### 图片与机密
 
@@ -88,7 +88,7 @@ kind: "package-reference"
 | 文件 | 职责 |
 |---|---|
 | [`src/index.ts`](src/index.ts) | 服务注册与公开导出 |
-| [`src/store.ts`](src/store.ts) | 浏览器生命周期、队列、ask/login/probe/image 操作 |
+| [`src/store.ts`](src/store.ts) | 浏览器生命周期、队列、ask/login/logout/probe/image 操作 |
 | [`src/flow.ts`](src/flow.ts) | 基于 `PageLike` 的问答状态机与图片抓取 |
 | [`src/text.ts`](src/text.ts) | Markdown 落盘命名与围栏剥离 |
 | [`src/secrets.ts`](src/secrets.ts) | 机密关键词与数字形状闸 |

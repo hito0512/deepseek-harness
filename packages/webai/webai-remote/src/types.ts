@@ -3,6 +3,13 @@
  * @module @deepseek-ai/dsh-webai-remote/types
  */
 
+declare module '@deepseek-ai/dsh-typert-protocol' {
+  interface RemoteErrorDetailsMap {
+    /** Only the owner may clear a web AI site's local sign-in state. */
+    'webai/owner-only': {}
+  }
+}
+
 /** One registered web AI site as shown in the Web model menu. */
 export interface WebAiSiteView {
   /** Stable site id, also the `webai_<id>` tool suffix. */
@@ -22,5 +29,13 @@ export interface WebAiLoginResult {
   /** Wall-clock time spent opening the window and waiting, in milliseconds. */
   readonly elapsedMs: number
   /** Error text when the attempt failed; empty on success. */
+  readonly error: string
+}
+
+/** Outcome of clearing one site's local sign-in state from the Web UI. */
+export interface WebAiLogoutResult {
+  /** Whether the site's profile and cached login flag were cleared. */
+  readonly ok: boolean
+  /** Error text when the cleanup failed; empty on success. */
   readonly error: string
 }

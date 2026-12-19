@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -315,6 +315,27 @@ describe('WebAiStore — 单飞队列与状态', () => {
     await instance.ask('test-site', '问')
     expect(page.gotoCount).toBe(0)
   }, 30_000)
+
+  it('logout 只清目标站点的 profile 与登录缓存，不影响其他站点', async () => {
+    const page = new FakePage()
+    const instance = storeWith(page, site({ id: 'alpha' }))
+    instance.registerSite(site({ id: 'beta', name: '乙站' }))
+    const alphaDir = instance.profileDir('alpha')
+    const betaDir = instance.profileDir('beta')
+    await mkdir(alphaDir, { recursive: true })
+    await mkdir(betaDir, { recursive: true })
+    await writeFile(join(alphaDir, 'Cookies'), 'alpha-cookie', 'utf8')
+    await writeFile(join(betaDir, 'Cookies'), 'beta-cookie', 'utf8')
+    expect(await instance.checkLogin('alpha')).toBe(true)
+
+    await instance.logout('alpha')
+
+    await expect(readFile(join(alphaDir, 'Cookies'), 'utf8')).rejects.toThrow()
+    expect(await readFile(join(betaDir, 'Cookies'), 'utf8')).toBe('beta-cookie')
+    page.loggedInResult = false
+    expect(await instance.checkLogin('alpha')).toBe(false)
+    await expect(instance.logout('nope')).rejects.toMatchObject({ code: 'SITE_UNKNOWN' })
+  })
 
   it('checkLogin：首次探测后走缓存，第二次不再开 context', async () => {
     const page = new FakePage()

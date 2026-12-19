@@ -47,7 +47,7 @@ Every site descriptor declares a `WaitPolicy`: `firstTokenMs` (how long the firs
 
 ### Login and probe
 
-`login(siteId)` closes any cached context, opens a headed window on the site's profile, and polls the descriptor's `loggedIn` predicate until it passes or `loginTimeoutMs` expires. Scan-code and captcha steps belong to the human at the window. `probe(sites?)` asks each site one shortest sentence, records per-site pass/fail with timing and error text, and writes a Markdown report under `体检/` for day-over-day comparison.
+`login(siteId)` closes any cached context, opens a headed window on the site's profile, and polls the descriptor's `loggedIn` predicate until it passes or `loginTimeoutMs` expires. `logout(siteId)` closes that site's context, drops its cached login answer, and deletes only that site's profile directory, leaving other sites untouched. Scan-code and captcha steps belong to the human at the window. `probe(sites?)` asks each site one shortest sentence, records per-site pass/fail with timing and error text, and writes a Markdown report under `体检/` for day-over-day comparison.
 
 ### Images and secrets
 
@@ -88,7 +88,7 @@ The store owns the browser lifecycle, the per-site queues, and the ask state mac
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Service registration and public exports |
-| [`src/store.ts`](src/store.ts) | Browser lifecycle, queues, ask/login/probe/image operations |
+| [`src/store.ts`](src/store.ts) | Browser lifecycle, queues, ask/login/logout/probe/image operations |
 | [`src/flow.ts`](src/flow.ts) | Ask state machine and image capture over `PageLike` |
 | [`src/text.ts`](src/text.ts) | Markdown output naming and fence stripping |
 | [`src/secrets.ts`](src/secrets.ts) | Secret keyword and digit-shape gates |

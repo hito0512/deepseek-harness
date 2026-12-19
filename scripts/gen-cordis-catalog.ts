@@ -1530,6 +1530,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   SiteDescriptor: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
   SiteState: 'WebAI service data is owned by packages/webai/webai-core/src/types.ts and README.md',
   WebAiLoginResult: 'WebAI RPC data is owned by packages/webai/webai-remote/src/types.ts and README.md',
+  WebAiLogoutResult: 'WebAI RPC data is owned by packages/webai/webai-remote/src/types.ts and README.md',
   WebAiSiteView: 'WebAI RPC data is owned by packages/webai/webai-remote/src/types.ts and README.md',
   BridgeState: 'WorkBuddy service data is owned by packages/workbuddy/workbuddy-core/src/types.ts and README.md',
   ModelView: 'WorkBuddy service data is owned by packages/workbuddy/workbuddy-core/src/types.ts and README.md',

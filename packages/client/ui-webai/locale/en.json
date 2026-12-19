@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Web AI sign-in entry",
-    "description": "Site list and sign-in button in the model menu: choosing a site opens its Edge window, and each site keeps its own login profile."
+    "title": "Web AI sign-in icons",
+    "description": "Site icons at the top right of the page: sign in through a headed window or sign out from the icon's menu; each site keeps its own login profile."
   }
 }

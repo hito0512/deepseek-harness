@@ -3,11 +3,12 @@
  * the harness home (`data/webai/profiles/<id>`), a per-site serial ask queue
  * (same site never concurrent; different sites run in parallel), the ask /
  * probe / login / image flows, and the disk-side output rules. Archive and
- * product writes are additive; no path here removes user data.
+ * product writes are additive; only an explicit site logout removes that
+ * site's own profile directory.
  * @module @deepseek-ai/dsh-webai-core/store
  */
 
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { dshPath } from '@deepseek-ai/dsh-home-paths'
@@ -304,6 +305,23 @@ export class WebAiStore extends Service {
       const loggedIn = await site.loggedIn(page)
       this.loginCache.set(siteId, loggedIn)
       return loggedIn
+    })
+  }
+
+  /**
+   * Sign one site out locally: close its browser context, drop the cached
+   * login answer, and remove only that site's persistent profile directory
+   * (cookies, local storage, session state). Other sites' profiles and all
+   * product/report files are untouched. Runs on the site's serial queue.
+   * @param siteId - Registered site id.
+   */
+  async logout(siteId: string): Promise<void> {
+    this.site(siteId)
+    await this.enqueue(siteId, async () => {
+      await this.closeContext(siteId)
+      this.loginCache.delete(siteId)
+      this.lastErrors.delete(siteId)
+      await rm(this.profileDir(siteId), { recursive: true, force: true })
     })
   }
 

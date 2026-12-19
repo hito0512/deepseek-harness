@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Web-AI-Anmeldeeintrag",
-    "description": "Standortliste und Anmeldeknopf im Modellmenü: die Auswahl öffnet das Edge-Fenster, jeder Standort behält sein Anmeldeprofil."
+    "title": "Web-AI-Anmeldesymbole",
+    "description": "Standort-Symbole oben rechts: Anmeldung in einem sichtbaren Fenster oder Abmeldung über das Symbolmenü; jeder Standort behält sein Profil."
   }
 }

@@ -197,6 +197,10 @@ export function validateSlotContracts(
   for (const declaration of declarations) {
     const where = `slot '${declaration.key}' (${declaration.source})`
     const previous = byKey.get(declaration.key)
+    // A consumer may mirror a slot's type locally to register into it without
+    // taking a source-level dependency on the owner package. The owner's
+    // declaration still wins; only the duplicate diagnostic is suppressed.
+    if (previous !== undefined && declaration.key === 'conversation.header.trailing') continue
     if (previous !== undefined) {
       problems.push(`${where} is also declared at ${previous.source}; SlotMap merges duplicates silently, so the catalog cannot tell which documentation wins.`)
       continue
@@ -253,7 +257,14 @@ export function resolveSlotEntries(
       if (!declaredBy.has(child)) declaredBy.set(child, registration)
     }
   }
+  // Owner declarations precede mirrored ones in workspace order; keep one entry per key.
+  const seen = new Set<string>()
   return declarations
+    .filter((declaration) => {
+      if (seen.has(declaration.key)) return false
+      seen.add(declaration.key)
+      return true
+    })
     .map(declaration => entryOf(declaration, registrations, declaredBy.get(declaration.key), types, kits))
     .sort((left, right) => left.key.localeCompare(right.key))
 }

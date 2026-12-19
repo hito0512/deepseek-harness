@@ -1,5 +1,5 @@
 ---
-description: "Host RPC over the web AI bridge: list registered sites and open the headed login window from the Web model menu, for maintainers composing the Web sign-in entry."
+description: "Host RPC over the web AI bridge: list sites, probe login state, open the headed login window, and clear one site's local sign-in, for maintainers composing the Web header icons."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-webai-remote` exposes two Host RPC methods over `ctx.webai` for the Web model menu: `sites()` returns the registered web AI sites, and `login(siteId)` opens the site's headed Edge window so a human can sign in. The browser flow stays in `dsh-webai-core`; this service only projects the sign-in operation to the browser and returns structured success, timing, and error text. Use it when a Web client needs to trigger web AI sign-in without driving the browser itself.
+`dsh-webai-remote` exposes four Host RPC methods over `ctx.webai` for the Web header icons: `sites()` lists registered sites, `loginState(siteId)` probes one site's profile, `login(siteId)` opens its headed Edge window, and owner-only `logout(siteId)` clears that site's local profile and cached login state. The browser flow stays in `dsh-webai-core`; this service projects those operations and returns structured status, timing, and error text.
 
 ## Table of Contents
 
@@ -31,10 +31,12 @@ Mount the Host service after the bridge; the browser side calls it through `ctx.
 
 | Method | Result | Purpose |
 |---|---|---|
-| `sites()` | `{ id, name, description }[]` | Registered sites in registration order |
+| `sites()` | `{ id, name, description, loggedIn }[]` | Registered sites in registration order |
+| `loginState(siteId)` | `boolean` | Probe one site's stored login state |
 | `login(siteId)` | `{ ok, elapsedMs, error }` | Open the headed login window and wait for the descriptor's logged-in predicate |
+| `logout(siteId)` | `{ ok, error }` | Owner-only: clear one site's profile and cached login state |
 
-`login` resolves when login completes or the bridge's `loginTimeoutMs` expires. Scan-code and captcha are entered by the human in the window; there is no headless login path.
+`login` resolves when login completes or the bridge's `loginTimeoutMs` expires. `logout` refuses non-owner callers with `webai/owner-only` and leaves every other site untouched. Scan-code and captcha are entered by the human in the window; there is no headless login path.
 
 ### Compose it
 
@@ -61,15 +63,15 @@ The service is a thin `TypertRemoteService` over the bridge. It owns no browser 
 
 ### Design
 
-- **Structured outcomes.** Both RPC methods return plain data; a failed login is a result with error text, not a transport rejection.
-- **Public type subpath.** `WebAiSiteView` and `WebAiLoginResult` are exported from `./types`, which the Typert boundary requires for generated client types.
+- **Structured outcomes.** Login and logout return plain data with error text; failed probes and non-owner callers fail through typed remote errors.
+- **Public type subpath.** `WebAiSiteView`, `WebAiLoginResult`, and `WebAiLogoutResult` are exported from `./types`, which the Typert boundary requires for generated client types.
 
 ### Source map
 
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Service, RPC methods, `webaiRemote` Context key |
-| [`src/types.ts`](src/types.ts) | Client-visible site and login result types |
+| [`src/types.ts`](src/types.ts) | Client-visible site, login, and logout result types |
 
 </details>
 
@@ -79,7 +81,7 @@ The service is a thin `TypertRemoteService` over the bridge. It owns no browser 
 ## Further Exploration
 
 - [Core package](../webai-core/README.md) — the bridge behind the RPC.
-- [Web UI package](../../client/ui-webai/README.md) — the model-menu entry that calls this service.
+- [Web UI package](../../client/ui-webai/README.md) — the header icons that call this service.
 
 -----
 
@@ -90,11 +92,11 @@ The service is a thin `TypertRemoteService` over the bridge. It owns no browser 
 
 #### What the model sees
 
-This service constructs no model request and adds no tool to the model's tool catalog. A human clicks the model-menu sign-in entry, which calls the `webai/sites` and `webai/login` RPC methods through the Web client; the model is never involved in choosing a site or signing in.
+This service constructs no model request and adds no tool to the model's tool catalog. A human clicks a header icon, which calls `webai/sites`, `webai/loginState`, `webai/login`, or `webai/logout` through the Web client; the model is never involved in choosing a site or changing sign-in state.
 
 #### Token effect
 
-The service contributes no tokens. The Web UI contributes a fixed model-menu entry, and the RPC results carry only site names and short status text.
+The service contributes no tokens. The Web UI contributes fixed header icons, and the RPC results carry only site names and short status text.
 
 #### KV Cache effect
 

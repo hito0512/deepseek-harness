@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Entrada de acceso a IA web",
-    "description": "Lista de sitios y botón de acceso en el menú de modelos: al elegir un sitio se abre su ventana de Edge; cada sitio guarda su perfil."
+    "title": "Iconos de acceso a IA web",
+    "description": "Iconos de sitios en la esquina superior derecha: inicia sesión en una ventana visible o cierra sesión desde el menú del icono; cada sitio guarda su perfil."
   }
 }

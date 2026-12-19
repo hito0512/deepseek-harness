@@ -1,5 +1,5 @@
 ---
-description: "Web model-menu entry for web AI sign-in: list registered sites, open the headed login window per site, for maintainers composing the Web client."
+description: "Web header icons for web AI sign-in: one site icon at the page's top right with login, login-state probe, and sign-out, for maintainers composing the Web client."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-webai` adds one entry to the composer's model menu: a "Web AI sign-in" pane listing the registered web AI sites. Choosing a site calls `ctx.remote.webai.login(siteId)`, which opens that site's headed Edge window for a human to sign in. The entry never changes the model selection, and per-site login profiles are reused by later headless asks. Use this package in Web profiles that compose the web AI bridge.
+`dsh-client-ui-webai` puts one icon per registered site in the page's top-right header seat. A signed-out icon calls `ctx.remote.webai.login(siteId)` to open that site's headed Edge window; `loginState(siteId)` self-checks the result before a green dot appears. A signed-in icon opens a small menu with `ctx.remote.webai.logout(siteId)`. The icons never change model selection, and per-site profiles are reused by later headless asks.
 
 ## Table of Contents
 
@@ -25,17 +25,15 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount the browser plugin alongside `ui-model-selection` and the typed remotes; the Host side needs `dsh-webai-remote`.
+Mount the browser plugin alongside `ui-conversation` and the typed remotes; the Host side needs `dsh-webai-remote`.
 
-### Model-menu entry
+### Header icons
 
-The entry appears in `conversation.input.model.options` and opens a keyed pane in `conversation.input.model.pane`. Each row shows the site's name and specialty with a sign-in button; progress, success time, and errors stay in the pane and are also reported through the menu's toast.
+Each site contributes one glyph button to `conversation.header.trailing`, available in ordinary Sessions and in scene mode. Page load probes every site with `loginState(siteId)`; the green dot appears only when that check passes. Signing in opens a headed window, re-checks the state, and shows a localized error on failure or timeout. Signing out calls `logout(siteId)` and clears just that site's dot.
 
 ### Compose it
 
 ```yaml
-- id: ui-model-selection
-  name: '@deepseek-ai/dsh-client-ui-model-selection'
 - id: ui-webai
   name: '@deepseek-ai/dsh-client-ui-webai'
 ```
@@ -50,12 +48,13 @@ Sign-in itself runs on the Host. The human completes scan-code or captcha in the
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The plugin registers locale dictionaries and two slot contributions. It holds a small snapshot store for the site list and calls the typed remote for login.
+The plugin registers locale dictionaries and one header slot contribution. The component owns the site rows and calls typed remotes for probing, login, and logout.
 
 ### Design
 
-- **No model mutation** — the entry only opens a pane; `ModelSelection` is untouched.
-- **Structured RPC results** — the login result carries timing and error text, and failures surface through the menu's own failure channel.
+- **No model mutation** — the icons only drive web AI sign-in; `ModelSelection` is untouched.
+- **Probe-gated dot** — the green dot follows `loginState(siteId)`, never the raw login promise.
+- **Structured RPC results** — login and logout return timing or error text, and failures surface as an inline alert.
 
 ### Source map
 
@@ -63,8 +62,8 @@ The plugin registers locale dictionaries and two slot contributions. It holds a 
 |---|---|
 | [`src/client/index.ts`](src/client/index.ts) | Browser entry and exports |
 | [`src/client/mount.ts`](src/client/mount.ts) | Locale dictionaries and slot registration |
-| [`src/client/WebAiToggle.tsx`](src/client/WebAiToggle.tsx) | Model-menu entry button |
-| [`src/client/WebAiPane.tsx`](src/client/WebAiPane.tsx) | Site list and sign-in rows |
+| [`src/client/WebAiHeader.tsx`](src/client/WebAiHeader.tsx) | Site icons, green dots, and sign-out menu |
+| [`src/client/WebAiHeader.module.css`](src/client/WebAiHeader.module.css) | Icon, dot, menu, and alert styles |
 
 </details>
 
@@ -73,8 +72,8 @@ The plugin registers locale dictionaries and two slot contributions. It holds a 
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [Host RPC package](../../webai/webai-remote/README.md) — the `ctx.remote.webai` service behind the pane.
-- [Model selection package](../ui-model-selection/README.md) — the menu slots this plugin extends.
+- [Host RPC package](../../webai/webai-remote/README.md) — the `ctx.remote.webai` service behind the icons.
+- [Conversation package](../ui-conversation/README.md) — the header slot this plugin occupies.
 
 -----
 
@@ -85,15 +84,15 @@ The plugin registers locale dictionaries and two slot contributions. It holds a 
 
 #### What the model sees
 
-The model sees no new tool or prompt text from this package. The entry is a human-facing control in the model menu that calls `ctx.remote.webai.login(siteId)`; the model's tool catalog and system prompt are unchanged.
+The model sees no new tool or prompt text from this package. The header icons are human-facing controls that call `ctx.remote.webai.login(siteId)` and `ctx.remote.webai.logout(siteId)`; the model's tool catalog and system prompt are unchanged.
 
 #### Token effect
 
-The package contributes no tokens. It renders a fixed menu entry and a site list fetched from the Host.
+The package contributes no tokens. It renders header icons from the site list fetched from the Host.
 
 #### KV Cache effect
 
-The package contributes no request tokens and does not change cache reuse. Menu state lives in the browser and never enters conversation content.
+The package contributes no request tokens and does not change cache reuse. Icon and green-dot state lives in the browser and never enters conversation content.
 
 ## Known Limitations and Deferred Work
 
@@ -103,7 +102,7 @@ The package contributes no request tokens and does not change cache reuse. Menu 
 These limits describe the current UI contract, not a task backlog.
 
 - **Web only** — the plugin declares `platform: web` and is composed only into Web profiles.
-- **Human sign-in** — the pane opens the Host's headed window; scan-code and captcha are completed by the human.
+- **Human sign-in** — the icon opens the Host's headed window; scan-code and captcha are completed by the human.
 
 <a id="dev-note"></a>
 ### Dev Note
