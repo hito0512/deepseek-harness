@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Puente de escritorio QwenWork",
+    "description": "Inyecta comandos en el cuadro de entrada del cliente de escritorio QwenWork y lee la respuesta del turno correspondiente desde los registros de sesión, con cola serie y compuerta de secretos."
+  }
+}

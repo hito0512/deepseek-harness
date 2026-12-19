@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "QwenWork-Desktop-Brücke",
+    "description": "Fügt Befehle in das Eingabefeld des laufenden QwenWork-Desktop-Clients ein und liest die passende Antwort aus Sitzungsprotokollen zurück, mit serieller Warteschlange und Geheimnis-Schleuse."
+  }
+}

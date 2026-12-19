@@ -187,6 +187,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   webai: 'browser-use.md',
   webaiRemote: 'browser-use.md',
   workbuddy: 'extensions.md',
+  qwen: 'extensions.md',
 
 }
 

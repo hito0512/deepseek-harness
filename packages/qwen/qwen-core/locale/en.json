@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "QwenWork desktop bridge",
+    "description": "Injects commands into the running QwenWork desktop home input box and reads the matching turn back from session logs, with a serial queue and a secret gate."
+  }
+}

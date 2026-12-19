@@ -219,7 +219,9 @@ Host service behind `ctx.remote.memory`.
  * @param domain - Domain whose preference is written.
  * @param executor - Agent family that will carry follow-up tasks.
  * @returns the written preference.
- * @throws {RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.
+ * @throws {RemoteError} `memory/owner-only` for a non-owner,
+ *   `memory/executor-invalid` for an unknown choice, `memory/domain-unbound`
+ *   when no session holds the domain.
  */
 @Remote async setSceneExecutor(domain: string, executor: SceneExecutor): Promise<SceneExecutorView>
 

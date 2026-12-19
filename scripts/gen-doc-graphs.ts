@@ -1207,6 +1207,7 @@ const SERVICE_ROLES: ServiceRole[] = [
   { key: 'webai', pkg: 'webai-core', title: 'Web AI bridge', mode: 'service', consumers: ['webai-tools', 'webai-remote'], note: 'Drives logged-in web AI sites through a real browser profile.' },
   { key: 'webaiRemote', pkg: 'webai-remote', title: 'Web AI RPC', mode: 'service', consumers: ['ui-webai'], note: 'Typed Host RPC for site listing and login.' },
   { key: 'workbuddy', pkg: 'workbuddy-core', title: 'WorkBuddy bridge', mode: 'service', consumers: ['workbuddy-tools'], note: 'Local model bridge state, ask, probe, and model availability.' },
+  { key: 'qwen', pkg: 'qwen-core', title: 'QwenWork bridge', mode: 'service', consumers: ['qwen-tools'], note: 'Local desktop bridge state, ask, probe, and per-turn answer read-back.' },
 
 ]
 

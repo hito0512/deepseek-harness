@@ -1,0 +1,70 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/qwen/qwen-core/README.md
+/:
+  en: 194d91ee023dcf1e
+  zh: 194d91ee023dcf1e
+/deepseek-ai-dsh-qwen-core:
+  en: 1e8ef34b537a6fb9
+  zh: 850347b5c3bc354c
+/deepseek-ai-dsh-qwen-core/summary:
+  en: e5d4f57df4b0ed43
+  zh: 816ea8de4fdd6d30
+/deepseek-ai-dsh-qwen-core/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: d152484eb41ac6b4
+/deepseek-ai-dsh-qwen-core/use-this-package:
+  en: 2434ae2302166d42
+  zh: dd3203c91f1ddafe
+/deepseek-ai-dsh-qwen-core/use-this-package/layout-on-disk:
+  en: 44fb354f4fb8a309
+  zh: 85a12aaf54775168
+/deepseek-ai-dsh-qwen-core/use-this-package/the-ask-flow:
+  en: f22697b2bfaccf92
+  zh: 0b0ce75327d572dc
+/deepseek-ai-dsh-qwen-core/use-this-package/per-turn-read-back-safety:
+  en: 8fbcc869eeb3a47a
+  zh: 186844d938c2e0fa
+/deepseek-ai-dsh-qwen-core/use-this-package/geometry-and-calibration:
+  en: 5c23151eef6599e3
+  zh: 0c684b9186703e2a
+/deepseek-ai-dsh-qwen-core/use-this-package/secrets:
+  en: 9a001c8eb6a1c94f
+  zh: bbc1a2daa02d67af
+/deepseek-ai-dsh-qwen-core/use-this-package/compose-it:
+  en: 327536a2162dff0f
+  zh: e64e94671d922888
+/deepseek-ai-dsh-qwen-core/understand-the-implementation:
+  en: 0b30e36253bbaad3
+  zh: f58379d831c91272
+/deepseek-ai-dsh-qwen-core/understand-the-implementation/design:
+  en: 76d6ee282c3be68c
+  zh: 6dec084c6ecb4738
+/deepseek-ai-dsh-qwen-core/understand-the-implementation/source-map:
+  en: 034b5d51a10eb798
+  zh: 034b5d51a10eb798
+/deepseek-ai-dsh-qwen-core/further-exploration:
+  en: d2985364aeb7361e
+  zh: d2985364aeb7361e
+/deepseek-ai-dsh-qwen-core/model-experience:
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-qwen-core/model-experience/qwenwork-desktop-bridge-tools:
+  en: 8e0af94a9810f7a0
+  zh: 8e0af94a9810f7a0
+/deepseek-ai-dsh-qwen-core/model-experience/qwenwork-desktop-bridge-tools/what-the-model-sees:
+  en: 47bed1a29d80bb67
+  zh: c75471c789cd23cc
+/deepseek-ai-dsh-qwen-core/model-experience/qwenwork-desktop-bridge-tools/token-effect:
+  en: 52c7e04d06149e52
+  zh: f2095bf00abda809
+/deepseek-ai-dsh-qwen-core/model-experience/qwenwork-desktop-bridge-tools/kv-cache-effect:
+  en: 012b5704e5ff69a2
+  zh: f0e8944d89acbef2
+/deepseek-ai-dsh-qwen-core/known-limitations-and-deferred-work:
+  en: 58bdb08e7647b2c8
+  zh: c288b808cf35d3e7
+/deepseek-ai-dsh-qwen-core/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e67f633dc6fe7773

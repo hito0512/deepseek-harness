@@ -3563,7 +3563,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Store one scene\'s executor choice where the Host agent can read it. No session message is changed and no extra prompt is sent for this preference.',
         parameters: [{ name: 'domain', description: 'Domain whose preference is written.' }, { name: 'executor', description: 'Agent family that will carry follow-up tasks.' }],
         returns: 'the written preference.',
-        throws: ['{RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.'],
+        throws: ['{RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice, `memory/domain-unbound` when no session holds the domain.'],
       },
       {
         signature: '@Remote async notices(): Promise<NoticeView>',
@@ -4111,6 +4111,54 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Execute resolved inputs; program outcomes resolve as result fields.',
         parameters: [{ name: 'spec', description: 'directory, deadline, program, bindings, cancellation and supported policy.' }],
         returns: 'Captured output and the execution outcome.',
+      },
+    ],
+  },
+  {
+    key: 'qwen',
+    summary: 'The bridge service: serial queue, ask/probe/models, and last-result state.',
+    description: 'The bridge service: serial queue, ask/probe/models, and last-result state. A `Driver` override lets tests and alternate transports replace the Python driver without touching the flows.',
+    methods: [
+      {
+        signature: 'state(): BridgeState',
+        description: 'Current bridge state.',
+        parameters: [],
+        returns: 'busy flag and the last result or error, when one exists.',
+      },
+      {
+        signature: 'productsDir(): string',
+        description: 'Directory where the bridge writes Markdown answers.',
+        parameters: [],
+        returns: 'the harness-relative products directory.',
+      },
+      {
+        signature: 'async models(): Promise<readonly ModelView[]>',
+        description: 'Models currently available in the desktop app.',
+        parameters: [],
+        returns: 'empty today; the app\'s catalog is stored encrypted.',
+      },
+      {
+        signature: 'async ask(text: string, model: string = \'\'): Promise<AskOutcome>',
+        description: 'Inject one command and read its answer back. Runs on the serial queue. The answer is matched by the exact sent text plus the send timestamp, so a stale answer from an older session is never returned.',
+        parameters: [{ name: 'text', description: 'exact command text.' }, { name: 'model', description: 'reserved; the driver skips model switching today.' }],
+        returns: 'the answer, model, elapsed time, and source session log.',
+      },
+      {
+        signature: 'async save(answer: string, outPath: string = productsRoot()): Promise<{ file: string; chars: number }>',
+        description: 'Write an answer to disk as Markdown and return the path and size.',
+        parameters: [{ name: 'answer', description: 'answer text to write.' }, { name: 'outPath', description: 'target file path; defaults to the bridge products directory.' }],
+        returns: 'the written file path and its character count.',
+      },
+      {
+        signature: 'async probe(): Promise<{ file: string; row: ProbeRow }>',
+        description: 'Health check: send the probe command and record a report.',
+        parameters: [],
+        returns: 'the report file path and the probe result row.',
+      },
+      {
+        signature: 'assertModelAvailable(id: string, models: readonly ModelView[]): void',
+        description: 'Reject an unknown model id early with a named error.',
+        parameters: [{ name: 'id', description: 'model id or name to check.' }, { name: 'models', description: 'models reported by the app.' }],
       },
     ],
   },
@@ -8595,10 +8643,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrandedNumber<B extends string> = number & {\n    readonly [BRAND]: B;\n};',
   },
   {
-    name: 'BridgeState',
-    declaration: 'export interface BridgeState {\n    readonly busy: boolean;\n    readonly last?: AskOutcome;\n    readonly lastError?: string;\n}',
-  },
-  {
     name: 'BrowserDetailsReport',
     declaration: 'export interface BrowserDetailsReport {\n    readonly platform?: string;\n    readonly platformVersion?: string;\n    readonly model?: string;\n    readonly browser?: DeviceBrowserInfo;\n    readonly desktopModeIPad?: true;\n}',
   },
@@ -11649,10 +11693,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ModelReasoningEffort',
     declaration: 'export interface ModelReasoningEffort {\n    readonly id: string;\n    readonly name: string;\n    readonly description?: string;\n}',
-  },
-  {
-    name: 'ModelView',
-    declaration: 'export interface ModelView {\n    readonly id: string;\n    readonly name: string;\n}',
   },
   {
     name: 'ModEvents',

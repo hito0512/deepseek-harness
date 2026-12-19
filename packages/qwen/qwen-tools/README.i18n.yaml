@@ -1,0 +1,61 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/qwen/qwen-tools/README.md
+/:
+  en: b762ac2f9b78852f
+  zh: b762ac2f9b78852f
+/deepseek-ai-dsh-qwen-tools:
+  en: 954b6f1953862a8b
+  zh: 3f566ccf193047dd
+/deepseek-ai-dsh-qwen-tools/summary:
+  en: 6419635a812c1bed
+  zh: 81fcb81fe32d1668
+/deepseek-ai-dsh-qwen-tools/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: d152484eb41ac6b4
+/deepseek-ai-dsh-qwen-tools/use-this-package:
+  en: 7221b1576a258959
+  zh: 3efbe9890b0d5ffd
+/deepseek-ai-dsh-qwen-tools/use-this-package/tools:
+  en: 2a3af9fa833fdc70
+  zh: a54003c36076abd5
+/deepseek-ai-dsh-qwen-tools/use-this-package/configuration:
+  en: 84f444532dc87a79
+  zh: 0f539d5601ff8dac
+/deepseek-ai-dsh-qwen-tools/use-this-package/compose-it:
+  en: 4287c407393259ec
+  zh: 4287c407393259ec
+/deepseek-ai-dsh-qwen-tools/understand-the-implementation:
+  en: afb8fce1c601b18c
+  zh: 9c6da8e0912f9913
+/deepseek-ai-dsh-qwen-tools/understand-the-implementation/design:
+  en: e23692cf7230e08c
+  zh: 59b3b81c144bfab7
+/deepseek-ai-dsh-qwen-tools/understand-the-implementation/source-map:
+  en: 86138c5e4c105ea1
+  zh: 86138c5e4c105ea1
+/deepseek-ai-dsh-qwen-tools/further-exploration:
+  en: 68d2c636b3f0bc9d
+  zh: 68d2c636b3f0bc9d
+/deepseek-ai-dsh-qwen-tools/model-experience:
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-qwen-tools/model-experience/qwenwork-bridge-tools:
+  en: 6f57988ed8ce09cf
+  zh: 6f57988ed8ce09cf
+/deepseek-ai-dsh-qwen-tools/model-experience/qwenwork-bridge-tools/what-the-model-sees:
+  en: 169e2662dc59468a
+  zh: 8d0544b068d0e715
+/deepseek-ai-dsh-qwen-tools/model-experience/qwenwork-bridge-tools/token-effect:
+  en: c7f90aa799aed9a2
+  zh: 2cf41b06db097efa
+/deepseek-ai-dsh-qwen-tools/model-experience/qwenwork-bridge-tools/kv-cache-effect:
+  en: feab552b9c017aac
+  zh: ff8ccce4e395bd1d
+/deepseek-ai-dsh-qwen-tools/known-limitations-and-deferred-work:
+  en: 9621b1a71513202f
+  zh: 282d98c464b46769
+/deepseek-ai-dsh-qwen-tools/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: e67f633dc6fe7773

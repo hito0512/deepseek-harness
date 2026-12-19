@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pont bureau QwenWork",
+    "description": "Injecte des commandes dans la zone de saisie du client de bureau QwenWork et relit la réponse du tour correspondant depuis les journaux de session, avec file sérielle et garde-fou à secrets."
+  }
+}

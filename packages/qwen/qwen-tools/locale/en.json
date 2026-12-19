@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "QwenWork bridge tools",
+    "description": "Model-facing tools over the QwenWork desktop bridge: ask, status, and probe; answers land on disk and only a bounded preview is returned."
+  }
+}

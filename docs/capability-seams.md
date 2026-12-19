@@ -399,6 +399,9 @@ flowchart LR
   pkg_workbuddy_core["workbuddy-core"]
   svc_workbuddy["ctx.workbuddy<br/>WorkBuddy bridge"]
   pkg_workbuddy_tools["workbuddy-tools"]
+  pkg_qwen_core["qwen-core"]
+  svc_qwen["ctx.qwen<br/>QwenWork bridge"]
+  pkg_qwen_tools["qwen-tools"]
   pkg_action_cards --> svc_actionCards
   pkg_agent --> svc_agents
   pkg_agent_default_model --> svc_agentDefaultModel
@@ -532,6 +535,7 @@ flowchart LR
   pkg_ptc_runtime --> svc_ptcRuntime
   pkg_ptc_runtime_node --> svc_ptcRuntime
   pkg_pwsh_local --> svc_shell
+  pkg_qwen_core --> svc_qwen
   pkg_read_aloud --> svc_readAloud
   pkg_remote_config --> svc_remoteConfig
   pkg_sandbox --> svc_sandbox
@@ -703,6 +707,7 @@ flowchart LR
   svc_pluginRegistryProbe --> pkg_client_ui_plugin_manager
   svc_profileContext --> pkg_plugin_manager
   svc_ptcRuntime --> pkg_tool_registry_ptc
+  svc_qwen --> pkg_qwen_tools
   svc_remoteAccess --> pkg_api_gateway
   svc_remoteAccess --> pkg_api_session_controller
   svc_remoteAccess --> pkg_api_workspace_controller
@@ -970,5 +975,6 @@ flowchart LR
 | `ctx.webai` | `service` | [`webai-core`](../packages/webai/webai-core) | - | [`webai-tools`](../packages/webai/webai-tools), [`webai-remote`](../packages/webai/webai-remote) | - | Drives logged-in web AI sites through a real browser profile. |
 | `ctx.webaiRemote` | `service` | [`webai-remote`](../packages/webai/webai-remote) | - | `ui-webai` | - | Typed Host RPC for site listing and login. |
 | `ctx.workbuddy` | `service` | [`workbuddy-core`](../packages/workbuddy/workbuddy-core) | - | [`workbuddy-tools`](../packages/workbuddy/workbuddy-tools) | - | Local model bridge state, ask, probe, and model availability. |
+| `ctx.qwen` | `service` | [`qwen-core`](../packages/qwen/qwen-core) | - | [`qwen-tools`](../packages/qwen/qwen-tools) | - | Local desktop bridge state, ask, probe, and per-turn answer read-back. |
 
 Maintenance mode: hybrid: services are discovered from Cordis declarations; interface/implementation/consumer roles are classified in `scripts/gen-doc-graphs.ts` with a completeness guard.

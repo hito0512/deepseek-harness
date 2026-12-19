@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ponte desktop do QwenWork",
+    "description": "Injeta comandos na caixa de entrada do cliente desktop QwenWork e lê a resposta do turno correspondente dos registros de sessão, com fila serial e porta de segredos."
+  }
+}

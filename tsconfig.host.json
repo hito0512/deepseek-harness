@@ -298,6 +298,8 @@
     { "path": "./packages/webai/webai-provider" },
     { "path": "./packages/workbuddy/workbuddy-core" },
     { "path": "./packages/workbuddy/workbuddy-tools" },
+    { "path": "./packages/qwen/qwen-core" },
+    { "path": "./packages/qwen/qwen-tools" },
     { "path": "./packages/client/ui-webai" },
     { "path": "./packages/client/ui-workbench" },
     { "path": "./packages/feedback/command-feedback" },

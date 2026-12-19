@@ -149,6 +149,8 @@
     "@deepseek-ai/dsh-webai-remote": "workspace:*",
     "@deepseek-ai/dsh-workbuddy-core": "workspace:*",
     "@deepseek-ai/dsh-workbuddy-tools": "workspace:*",
+    "@deepseek-ai/dsh-qwen-core": "workspace:*",
+    "@deepseek-ai/dsh-qwen-tools": "workspace:*",
     "@deepseek-ai/dsh-working-directory": "workspace:*",
     "@deepseek-ai/dsh-working-directory-context": "workspace:*"
   },

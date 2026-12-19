@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Herramientas del puente QwenWork",
+    "description": "Herramientas orientadas al modelo sobre el puente de escritorio QwenWork: preguntar, estado y sondeo; las respuestas se guardan en disco y solo se devuelve una vista previa acotada."
+  }
+}
