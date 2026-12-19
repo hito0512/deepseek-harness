@@ -14,15 +14,13 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { CommandBoardView, SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
+import type { SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
 import {
   parseActiveScene, persistActiveScene, restoreActiveScene,
 } from './activeScene.ts'
-import { WorkbenchPage, type WorkbenchInjected } from './WorkbenchPage.tsx'
 import { SceneStrip, WorkbenchEntry, type WorkbenchSceneFace } from './WorkbenchEntry.tsx'
 import { SceneExecutorSelect } from './SceneExecutorSelect.tsx'
-import { WorkbenchConversation, WorkbenchPageConversation } from './SceneViews.tsx'
+import { WorkbenchConversation } from './SceneViews.tsx'
 import { de, en, es, fr, ja, NS, pt, ru, zh, type WorkbenchKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
@@ -34,8 +32,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface SlotMap {
     /** Standard conversation content rendered inside a workbench AI panel in the scene stage. */
     'workbench.conversation': { kind: 'single'; scope: 'session' }
-    /** Standard conversation content rendered inside the full-window workbench command view. */
-    'workbench.page.conversation': { kind: 'single'; scope: 'session' }
   }
 }
 
@@ -45,12 +41,6 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
     workbenchChat: unknown
   }
 }
-
-/** Main-panel id that owns the workbench view. */
-const PANEL_ID = 'workbench' as MainPanelId
-
-/** Persisted id of the command console's own PTC-mode assistant session. */
-const COMMAND_SESSION_KEY = 'dsh.client.workbench.command-chat.ptc'
 
 /** One rendered row of a scene assistant conversation. */
 export interface CommandChatMessage {
@@ -103,9 +93,6 @@ interface ChatController extends SceneChatBridge {
   readonly dispose: () => void
 }
 
-/** Built-in view shown instead of a memory domain; empty means the domain launcher. */
-export type BuiltinView = 'command' | 'planning' | 'memory'
-
 /**
  * The scene the header strip selects and the blank-home stage renders.
  * Shared through a snapshot store so the strip (header seat) and the stage
@@ -114,30 +101,16 @@ export type BuiltinView = 'command' | 'planning' | 'memory'
 export interface ActiveScene {
   /** Memory domain id; empty means no domain scene. */
   domain: string
-  /** Built-in view id; takes precedence over `domain` while set. */
-  view: BuiltinView | ''
-}
-
-/** Shared workbench state: remote snapshot plus the scene the main panel last selected. */
-interface WorkbenchState {
-  scenes: readonly SceneView[]
-  notices: string
-  error: string
-  selectedDomain: string
-  /** Built-in view id; takes precedence over `selectedDomain` while set. */
-  view: BuiltinView | ''
 }
 
 /**
- * Remote data the header strip and the built-in stages read reactively —
+ * Remote data the header strip and the scene stage read reactively —
  * `scenes()` / `notices()` resolve after mount, so components subscribe
  * instead of taking static props.
  */
 export interface SharedMemory {
   scenes: readonly SceneView[]
   notices: string
-  /** Real shared-layer data for the command console's panels. */
-  board: CommandBoardView
   error: string
 }
 
@@ -211,24 +184,21 @@ function base64ImageOf(file: File): Promise<string> {
 
 /**
  * Register the scene workbench: the header scene strip in the conversation
- * header's leading seat, the stage in the hero seat, and the full-window main
- * panel. Data comes from the Host `memory` remote, never from local files.
+ * header's leading seat and the scene stage in the hero seat. Every domain —
+ * including command, planning, and memory — is a Host `memory.scenes()` domain;
+ * data comes from the Host remote, never from local files.
  * @param ctx - Client Context carrying slots, locale, and remotes.
  */
 export function registerWorkbenchUi(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'client-ui-workbench: dictionaries')
 
   ctx.inject(['remote', 'remote.memory', 'sessions'], (scope) => {
-    const data = createSnapshotStore<WorkbenchState>({
-      scenes: [], notices: '', error: '', selectedDomain: '', view: '',
-    })
     /** Scene selection shared by the header strip and the stage. */
-    const active = createSnapshotStore<ActiveScene>({ domain: '', view: '' })
+    const active = createSnapshotStore<ActiveScene>({ domain: '' })
     /** Whether the hero seat currently wraps the blank standalone home. */
     const heroFlag = createSnapshotStore(false)
     /** Remote data the strip and stages read reactively. */
-    const emptyBoard: CommandBoardView = { dispatches: [], inbox: [], pending: [] }
-    const shared = createSnapshotStore<SharedMemory>({ scenes: [], notices: '', board: emptyBoard, error: '' })
+    const shared = createSnapshotStore<SharedMemory>({ scenes: [], notices: '', error: '' })
     /** Restore the persisted scene exactly once, after the first successful scenes load. */
     let restoredActive = false
     const tryRestoreActive = (): void => {
@@ -244,41 +214,29 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       const saved = parseActiveScene(raw)
       const target = restoreActiveScene(saved, domains)
       if (target.domain !== '') openScene(target.domain)
-      else if (target.view !== '') openView(target.view as BuiltinView)
-      else if (saved.domain !== '' || saved.view !== '') persistActiveScene({ domain: '', view: '' })
+      else if (saved.domain !== '') persistActiveScene({ domain: '' })
     }
     const load = (): void => {
       void Promise.all([
         scope.remote.memory.scenes(),
         scope.remote.memory.notices(),
-        scope.remote.memory.commandBoard(),
       ]).then(
-        ([scenes, notices, board]) => {
+        ([scenes, notices]) => {
           if (!scenes.ok) {
-            data.set({ ...data.getSnapshot(), scenes: [], notices: '', error: scenes.error.message })
-            shared.set({ scenes: [], notices: '', board: emptyBoard, error: scenes.error.message })
+            shared.set({ scenes: [], notices: '', error: scenes.error.message })
             return
           }
           if (!notices.ok) {
-            data.set({ ...data.getSnapshot(), scenes: [], notices: '', error: notices.error.message })
-            shared.set({ scenes: scenes.value, notices: '', board: emptyBoard, error: notices.error.message })
+            shared.set({ scenes: scenes.value, notices: '', error: notices.error.message })
             tryRestoreActive()
             return
           }
-          if (!board.ok) {
-            data.set({ ...data.getSnapshot(), scenes: scenes.value, notices: notices.value.text, error: board.error.message })
-            shared.set({ scenes: scenes.value, notices: notices.value.text, board: emptyBoard, error: board.error.message })
-            tryRestoreActive()
-            return
-          }
-          data.set({ ...data.getSnapshot(), scenes: scenes.value, notices: notices.value.text, error: '' })
-          shared.set({ scenes: scenes.value, notices: notices.value.text, board: board.value, error: '' })
+          shared.set({ scenes: scenes.value, notices: notices.value.text, error: '' })
           tryRestoreActive()
         },
         (error: unknown) => {
           const message = error instanceof Error ? error.message : String(error)
-          data.set({ ...data.getSnapshot(), scenes: [], notices: '', error: message })
-          shared.set({ scenes: [], notices: '', board: emptyBoard, error: message })
+          shared.set({ scenes: [], notices: '', error: message })
         },
       )
     }
@@ -505,23 +463,6 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       return { chat, reference: referenceStore, open, send, dispose }
     }
 
-    /** Command console's assistant chat. */
-    const commandChat = createChatController({
-      storageKey: COMMAND_SESSION_KEY,
-      persist: true,
-      rename: '命令台',
-      agentPreset: 'ptc',
-      bindAlways: true,
-      bind: async (sessionBinding) => {
-        try {
-          const bound = await scope.remote.memory.bindCommand(sessionBinding.sessionId)
-          if (!bound.ok) console.warn('workbench: binding the command domain failed', bound.error.message)
-          else load()
-        } catch (error: unknown) {
-          console.warn('workbench: binding the command domain failed', error)
-        }
-      },
-    })
     /** One chat controller per memory-domain scene, created on first open. */
     const sceneChats = new Map<string, ChatController>()
     const ensureSceneChat = (domain: string): ChatController => {
@@ -562,68 +503,11 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       }
     }
 
-    /** One chat controller per built-in view other than the command console. */
-    const viewChats = new Map<string, ChatController>()
-    const ensureViewChat = (view: BuiltinView): ChatController => {
-      let controller = viewChats.get(view)
-      if (controller === undefined) {
-        const label = view === 'planning' ? zh['nav.planning'] : view === 'memory' ? zh['nav.memory'] : zh['nav.command']
-        controller = createChatController({
-          storageKey: `dsh.client.workbench.view-chat.${view}`,
-          persist: true,
-          rename: label,
-          bindAlways: true,
-          bind: async (sessionBinding) => {
-            try {
-              const scenes = await scope.remote.memory.scenes()
-              if (scenes.ok && scenes.value.some(scene => scene.domain === view
-                && scene.sessionId === sessionBinding.sessionId)) return
-              const res = await sessionBinding.session.command(`/memory use ${view}`)
-              if (!res.ok) console.warn('workbench: binding the view domain failed', res.error.message)
-              else load()
-            } catch (error: unknown) {
-              console.warn('workbench: binding the view domain failed', error)
-            }
-          },
-        })
-        viewChats.set(view, controller)
-      }
-      return controller
-    }
-
-    /** Bridge for the stage to read one built-in view's AI chat. */
-    const viewChat = (view: BuiltinView): SceneChatBridge | undefined => {
-      if (view === 'command') return commandChat
-      const controller = viewChats.get(view)
-      if (controller === undefined) return undefined
-      return {
-        chat: controller.chat,
-        reference: controller.reference,
-        send: controller.send,
-      }
-    }
-
     /** Open a scene: the stage switches in place and its AI chat opens lazily. */
     const openScene = (domain: string): void => {
-      data.set({ ...data.getSnapshot(), selectedDomain: domain, view: '' })
-      active.set({ domain, view: '' })
-      persistActiveScene({ domain, view: '' })
+      active.set({ domain })
+      persistActiveScene({ domain })
       const controller = ensureSceneChat(domain)
-      void controller.open().catch((error: unknown) => {
-        controller.chat.set({
-          ...controller.chat.getSnapshot(),
-          error: error instanceof Error ? error.message : String(error),
-        })
-      })
-    }
-
-    /** Open a built-in view (command / planning / memory); same in-place stage as `openScene`. */
-    const openView = (view: BuiltinView): void => {
-      data.set({ ...data.getSnapshot(), selectedDomain: '', view })
-      active.set({ domain: '', view })
-      persistActiveScene({ domain: '', view })
-      if (view === 'command') return
-      const controller = ensureViewChat(view)
       void controller.open().catch((error: unknown) => {
         controller.chat.set({
           ...controller.chat.getSnapshot(),
@@ -639,9 +523,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
 
     /** Back to the Home scene: reset the strip and return to the conversation. */
     const goHome = (): void => {
-      data.set({ ...data.getSnapshot(), selectedDomain: '', view: '' })
-      active.set({ domain: '', view: '' })
-      persistActiveScene({ domain: '', view: '' })
+      active.set({ domain: '' })
+      persistActiveScene({ domain: '' })
       showHome()
     }
 
@@ -651,56 +534,16 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       showHome()
     }
 
-    /** Built-in view click inside an open Session: show the stage on the blank home. */
-    const showView = (view: BuiltinView): void => {
-      openView(view)
-      showHome()
-    }
-
     /** Face shared by the header strip and the stage. */
     const face = (): WorkbenchSceneFace => ({
       shared,
       active,
       heroFlag,
-      commandChat,
       sceneChat,
-      viewChat,
       onHome: goHome,
       onOpenScene: showScene,
-      onOpenView: showView,
       confirmTask,
     })
-
-    /** Open the remembered command conversation when the command view is selected. */
-    const stopCommandWatch = active.subscribe(() => {
-      if (active.getSnapshot().view !== 'command') return
-      void commandChat.open().catch((error: unknown) => {
-        commandChat.chat.set({
-          ...commandChat.chat.getSnapshot(),
-          error: error instanceof Error ? error.message : String(error),
-        })
-      })
-    })
-
-    scope.slots.inject('main', () => scope.slots.register({
-      name: 'main',
-      key: PANEL_ID,
-      locale: NS,
-      children: { 'workbench.page.conversation': { kind: 'single', scope: 'session' } },
-      inject: (): WorkbenchInjected => ({
-        ...data.getSnapshot(),
-        shared,
-        commandChat,
-        viewChat,
-        refresh: load,
-        layout: scope.layout,
-        onSelectDomain: openScene,
-        onSelectView: openView,
-      }),
-    }, WorkbenchPage))
-    scope.slots.inject('workbench.page.conversation', () => scope.slots.register({
-      name: 'workbench.page.conversation',
-    }, WorkbenchPageConversation))
 
     scope.slots.inject('conversation.header.leading', () => scope.slots.register({
       name: 'conversation.header.leading',
@@ -727,12 +570,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     }, SceneExecutorSelect))
 
     scope.effect(() => () => {
-      stopCommandWatch()
-      commandChat.dispose()
       for (const controller of sceneChats.values()) controller.dispose()
       sceneChats.clear()
-      for (const controller of viewChats.values()) controller.dispose()
-      viewChats.clear()
     }, 'client-ui-workbench: scene chat sessions')
 
     load()

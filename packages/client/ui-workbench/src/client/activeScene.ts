@@ -1,44 +1,42 @@
 /** LocalStorage persistence and restore helpers for the workbench's active scene. */
 
-/** Built-in view ids that can be restored without a memory domain. */
-const BUILTIN_VIEWS: readonly string[] = ['command', 'planning', 'memory']
+/** Built-in view ids that older builds persisted as a `view` field. */
+const LEGACY_VIEWS: readonly string[] = ['command', 'planning', 'memory']
 
-/** Active scene selection persisted across reloads: one of domain or view may be set. */
+/** Active scene selection persisted across reloads: one domain id, or empty for home. */
 export interface ActiveSceneSelection {
   /** Memory domain id; empty when none is active. */
   readonly domain: string
-  /** Built-in view id; empty when none is active. */
-  readonly view: string
 }
 
 /** Decode a stored active scene, ignoring malformed values.
+ * Older records may carry only a built-in `view`; those map to a domain of the
+ * same id now that views are unified into scene domains.
  * @param raw - The raw localStorage value, or null when absent.
  * @returns The decoded selection, or an empty home selection when invalid.
  */
 export function parseActiveScene(raw: string | null): ActiveSceneSelection {
-  if (raw === null || raw === '') return { domain: '', view: '' }
+  if (raw === null || raw === '') return { domain: '' }
   try {
     const value: unknown = JSON.parse(raw)
-    if (typeof value !== 'object' || value === null) return { domain: '', view: '' }
+    if (typeof value !== 'object' || value === null) return { domain: '' }
     const row = value as Record<string, unknown>
-    const domain = typeof row.domain === 'string' ? row.domain : ''
+    const rawDomain = typeof row.domain === 'string' ? row.domain : ''
     const rawView = typeof row.view === 'string' ? row.view : ''
-    // A present view must be a known built-in; a garbage view voids the whole record.
-    if (rawView !== '' && !BUILTIN_VIEWS.includes(rawView)) return { domain: '', view: '' }
-    if (domain !== '' && rawView !== '') return { domain: '', view: '' }
-    return { domain, view: rawView }
+    if (rawDomain !== '') return { domain: rawDomain }
+    return { domain: LEGACY_VIEWS.includes(rawView) ? rawView : '' }
   } catch {
-    return { domain: '', view: '' }
+    return { domain: '' }
   }
 }
 
 /** Encode an active scene for storage; the home selection persists as an empty string.
  * @param active - The active selection to encode.
- * @returns A JSON string for a scene/view, or an empty string for home.
+ * @returns A JSON string for a domain, or an empty string for home.
  */
 export function encodeActiveScene(active: ActiveSceneSelection): string {
-  if (active.domain === '' && active.view === '') return ''
-  return JSON.stringify({ domain: active.domain, view: active.view })
+  if (active.domain === '') return ''
+  return JSON.stringify({ domain: active.domain })
 }
 
 /** Write the active scene to localStorage, clearing it for home; storage failures are ignored.
@@ -61,7 +59,6 @@ export function persistActiveScene(active: ActiveSceneSelection): void {
  * @returns The selection to restore, or home when a saved domain no longer exists or the value is invalid.
  */
 export function restoreActiveScene(saved: ActiveSceneSelection, domains: readonly string[]): ActiveSceneSelection {
-  if (saved.domain !== '') return domains.includes(saved.domain) ? { domain: saved.domain, view: '' } : { domain: '', view: '' }
-  if (saved.view !== '') return { domain: '', view: saved.view }
-  return { domain: '', view: '' }
+  if (saved.domain !== '') return { domain: domains.includes(saved.domain) ? saved.domain : '' }
+  return { domain: '' }
 }

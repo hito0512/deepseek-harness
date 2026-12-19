@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { SceneStrip, WorkbenchEntry, type SceneStripProps, type WorkbenchEntryProps } from '../src/client/WorkbenchEntry.tsx'
-import type { ActiveScene, CommandChatState, SharedMemory } from '../src/client/mount.ts'
+import type { ActiveScene, SharedMemory } from '../src/client/mount.ts'
 
 /** One memory domain the stage can open. */
 function scene(domain: string): SceneView {
@@ -37,29 +37,20 @@ class MeasuredResizeObserver implements ResizeObserver {
 }
 
 const translate = ((key: string) => key) as SceneStripProps['t']
-const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' })
-const commandChat = {
-  chat,
-  reference: createSnapshotStore<undefined>(undefined),
-  send: async () => true,
-}
 
 function face(hero: boolean) {
   const shared = createSnapshotStore<SharedMemory>({
-    scenes: [scene('枢密院')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '',
+    scenes: [scene('枢密院')], notices: '', error: '',
   })
-  const active = createSnapshotStore<ActiveScene>({ domain: '枢密院', view: '' })
+  const active = createSnapshotStore<ActiveScene>({ domain: '枢密院' })
   const heroFlag = createSnapshotStore(hero)
   return {
     shared,
     active,
     heroFlag,
-    commandChat,
     sceneChat: () => undefined,
-    viewChat: () => undefined,
     onHome: () => {},
     onOpenScene: () => {},
-    onOpenView: () => {},
     confirmTask: async () => false,
   }
 }

@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-workbench` 提供 Web 客户端主面板，把每个场景记忆域渲染成卡片。诊断条读取 Host RPC `memory/scenes` 并显示绑定新鲜度；通知板读取 `memory/notices`。命令台承载专属助手 Session 并渲染其会话。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
+`dsh-client-ui-workbench` 提供 Web 客户端顶部场景条与空白首页场景舞台。每个场景记忆域——包括 `command`、`planning`、`memory`——都是 Host `memory.scenes()` 的域，没有写死的内置视图。场景条读取 `memory/scenes`，舞台渲染所选域的职责/收件箱卡片、交接卡与它自己的 AI 对话。在打开的会话里，场景条保持可见，职责/交接卡留在会话正文旁边。工作台自身不写记忆数据，适用于挂载 `dsh-memory-remote` 的 Web profile。
 
 ## 目录
 
@@ -31,14 +31,11 @@ kind: "package-reference"
 
 | 区域 | 数据源 |
 |---|---|
-| 场景卡片 | `memory/scenes()`——每个记忆域一张卡 |
-| 绑定诊断条 | `SceneView.state`——ok / warn / err |
-| 通知板 | `memory/notices()`——跨场景通知板 |
-| 命令台 AI 对话 | 独立助手会话的事件流，经 `ctx.sessions`（`create` / `retain` / `prompt`）；命令台会话以 `ptc` Agent preset 创建；共用输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
-| 记忆域场景 AI | 该场景绑定的会话，经 `ctx.sessions`；场景舞台复用命令台的输入框与模型选择 |
-| 内置视图 AI | 规划台、记忆库同样使用 `SceneChatPanel`，各自持有独立会话 |
+| 场景条 | `memory/scenes()`——每个记忆域一个按钮（鲸鱼主页 + 全部域） |
+| 场景舞台 | 所选域的职责/收件箱卡片、交接卡与它的 AI 对话 |
+| 场景 AI 对话 | 该域绑定的会话，经 `ctx.sessions`（`create` / `retain` / `prompt`）；只在用户发消息时新建会话；输入框支持粘贴或选择 PNG / JPEG / WebP / GIF 图片并作为图片块发送 |
 
-工作台的每个 AI 面板都为自身保留的会话渲染与主页面相同的 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
+`command`、`planning`、`memory` 都是场景条上的普通记忆域，不是写死的内置视图。每个场景 AI 面板都为自身保留的会话渲染 Conversation 内容（`conversation.content`），因此 Markdown、工具调用、推理与流式输出与主对话一致。
 
 ### 组合
 
@@ -62,7 +59,7 @@ kind: "package-reference"
 <details>
 <summary>实现内部——点开查看</summary>
 
-插件注册两个 slot：`main` 放工作台页面，`sidebar.panellist` 放入口图标。快照存储保存最近一次 Host 响应，页面通过 slot 的 inject 面订阅。
+插件注册四个 slot：顶部场景条（`conversation.header.leading`）、空白首页场景舞台（`conversation.hero.frame`）、内嵌场景对话（`workbench.conversation`）与执行方控件（`conversation.input.right`）。快照存储保存最近一次 Host 响应，场景条与舞台通过 slot 的 inject 面订阅。
 
 ### 设计
 
@@ -74,9 +71,10 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/client/mount.ts`](src/client/mount.ts) | slot 注册、Host RPC 读取、快照存储 |
-| [`src/client/WorkbenchPage.tsx`](src/client/WorkbenchPage.tsx) | 场景网格与绑定诊断条 |
-| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | 场景舞台、职责/收件箱面板与交接视图 |
+| [`src/client/mount.ts`](src/client/mount.ts) | slot 注册、Host RPC 读取、会话绑定、快照存储 |
+| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | 顶部场景条、空白首页场景舞台、会话内职责/交接卡 |
+| [`src/client/SceneViews.tsx`](src/client/SceneViews.tsx) | 平铺面板舞台、内嵌对话、场景 AI 输入框 |
+| [`src/client/activeScene.ts`](src/client/activeScene.ts) | 当前域持久化与旧视图迁移 |
 | [`src/client/locales.ts`](src/client/locales.ts) | 八语言字典 |
 
 </details>

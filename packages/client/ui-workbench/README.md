@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-`dsh-client-ui-workbench` contributes a Web client main panel that renders each scene-memory domain as a card. Its diagnostic bar reads the `memory/scenes` Host RPC and shows binding freshness; a notice board reads `memory/notices`. The command console hosts a dedicated assistant session and renders its conversation. The workbench writes no memory data itself and is intended for Web profiles that mount `dsh-memory-remote`.
+`dsh-client-ui-workbench` contributes a Web client header scene strip and a blank-home scene stage. Every scene-memory domain — including `command`, `planning`, and `memory` — is a Host `memory.scenes()` domain; there are no hard-coded built-in views. The strip reads the `memory/scenes` Host RPC, and the stage renders the selected domain's duty/handoff cards and its own AI conversation. Inside an open Session the strip stays visible and the duty/handoff cards remain beside the Session body. The workbench writes no memory data itself and is intended for Web profiles that mount `dsh-memory-remote`.
 
 ## Table of Contents
 
@@ -31,14 +31,11 @@ Compose the client plugin into a Web profile that also mounts the Host service. 
 
 | Area | Data source |
 |---|---|
-| Scene cards | `memory/scenes()` — one card per memory domain |
-| Binding diagnostic bar | `SceneView.state` — ok / warn / err |
-| Notice board | `memory/notices()` — the cross-scene notice board |
-| Command console AI conversation | The dedicated assistant session's event feed via `ctx.sessions` (`create` / `retain` / `prompt`); the session is created under the `ptc` Agent preset; the shared composer accepts pasted or picked PNG / JPEG / WebP / GIF images and sends them as prompt image parts |
-| Memory-domain scene AI | The scene's bound session via `ctx.sessions`; the scene stage shares the composer and model select with the command console |
-| Built-in view AI | Planning and Memory views carry the same `SceneChatPanel` and an independent session per view |
+| Scene strip | `memory/scenes()` — one button per memory domain (whale home plus every domain) |
+| Scene stage | The selected domain's duty/inbox cards, handoff card, and its AI conversation |
+| Scene AI conversation | The domain's bound session via `ctx.sessions` (`create` / `retain` / `prompt`); the session is created only when the user sends a message; the composer accepts pasted or picked PNG / JPEG / WebP / GIF images and sends them as prompt image parts |
 
-Every workbench AI panel renders the shared main-page Conversation content (`conversation.content`) for its own retained Session, so Markdown, tool calls, reasoning, and streaming match the main conversation.
+`command`, `planning`, and `memory` are ordinary memory domains on the strip, not hard-coded views. Each scene AI panel renders the shared Conversation content (`conversation.content`) for its own retained Session, so Markdown, tool calls, reasoning, and streaming match the main conversation.
 
 ### Compose it
 
@@ -62,7 +59,7 @@ The generated `./remote` contribution is mounted by `dsh-api-remotes`, so the pl
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The plugin registers two slots: `main` for the workbench page and `sidebar.panellist` for its entry icon. A snapshot store holds the last Host response; the page subscribes through the slot's `inject` face.
+The plugin registers slots for the header scene strip (`conversation.header.leading`), the blank-home scene stage (`conversation.hero.frame`), the embedded scene conversation (`workbench.conversation`), and the executor control (`conversation.input.right`). A snapshot store holds the last Host response; the strip and stage subscribe through their slot's `inject` face.
 
 ### Design
 
@@ -74,9 +71,10 @@ The plugin registers two slots: `main` for the workbench page and `sidebar.panel
 
 | File | Role |
 |---|---|
-| [`src/client/mount.ts`](src/client/mount.ts) | Slot registration, Host RPC load, snapshot store |
-| [`src/client/WorkbenchPage.tsx`](src/client/WorkbenchPage.tsx) | Scene grid and binding diagnostic bar |
-| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | Scene stage, duty/inbox panels, handoff view |
+| [`src/client/mount.ts`](src/client/mount.ts) | Slot registration, Host RPC load, session binding, snapshot store |
+| [`src/client/WorkbenchEntry.tsx`](src/client/WorkbenchEntry.tsx) | Header scene strip, blank-home scene stage, in-Session duty/handoff cards |
+| [`src/client/SceneViews.tsx`](src/client/SceneViews.tsx) | Tiling panel stage, embedded conversation, scene AI composer |
+| [`src/client/activeScene.ts`](src/client/activeScene.ts) | Active-domain persistence and legacy view migration |
 | [`src/client/locales.ts`](src/client/locales.ts) | Eight-language dictionaries |
 
 </details>

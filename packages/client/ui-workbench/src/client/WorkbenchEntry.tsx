@@ -7,22 +7,15 @@ import { FishLogo } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HeroFrameOwnerProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { PropsLocale, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
-import type { ActiveScene, BuiltinView, SceneChatBridge, SharedMemory } from './mount.ts'
+import type { ActiveScene, SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
 import { CHROME } from './sceneData.ts'
 import {
-  CommandView, MemoryView, PlanningView, PanelStage, SceneChatBody,
+  PanelStage, SceneChatBody,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
 } from './SceneViews.tsx'
 import css from './WorkbenchEntry.module.css'
-
-/** Built-in views shown before the memory domains on the strip. */
-const BUILTINS: readonly { id: BuiltinView; glyph: string; key: 'nav.command' | 'nav.planning' | 'nav.memory' }[] = [
-  { id: 'command', glyph: '⌘', key: 'nav.command' },
-  { id: 'planning', glyph: '🗺', key: 'nav.planning' },
-  { id: 'memory', glyph: '🧠', key: 'nav.memory' },
-]
 
 /**
  * Face shared by the header strip and the hero stage: the strip drives the
@@ -35,15 +28,10 @@ export interface WorkbenchSceneFace {
   shared: SnapshotStore<SharedMemory>
   active: SnapshotStore<ActiveScene>
   heroFlag: SnapshotStore<boolean>
-  /** Bridge for the command console AI chat. */
-  commandChat: SceneChatBridge
   /** Bridge for a memory-domain scene's AI chat, created when the scene opens. */
   sceneChat: (domain: string) => SceneChatBridge | undefined
-  /** Bridge for a built-in view's AI chat (command / planning / memory). */
-  viewChat: (view: BuiltinView) => SceneChatBridge | undefined
   onHome: () => void
   onOpenScene: (domain: string) => void
-  onOpenView: (view: BuiltinView) => void
   /** Owner-only task confirmation; resolves true when the task list was rewritten. */
   confirmTask: (domain: string, id: string) => Promise<boolean>
 }
@@ -64,21 +52,20 @@ function glyph(scene: SceneView): string {
 }
 
 /**
- * The scene strip in the header's leading seat: whale, built-ins, and memory
- * domains. It stays visible inside open Sessions too, but the header-compress
- * marker applies only on the blank home where the scene stage is shown.
- * Only the selected scene button expands to show its full label; the others
- * stay icon-only.
+ * The scene strip in the header's leading seat: whale plus every memory domain.
+ * It stays visible inside open Sessions too, but the header-compress marker
+ * applies only on the blank home where the scene stage is shown. Only the
+ * selected scene button expands to show its full label; the others stay
+ * icon-only. Command, planning, and memory are ordinary domains here.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
-export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, onOpenView, t }: SceneStripProps): ReactNode {
+export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, t }: SceneStripProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
   const hero = useStore(heroFlag)
-  const isHome = state.view === '' && state.domain === ''
+  const isHome = state.domain === ''
   const sceneActive = !isHome
-  const scenes = mem.scenes.filter(scene => !['command', 'planning', 'memory'].includes(scene.domain))
   return (
     <nav className={css.strip} aria-label={t('panel')} data-workbench-active={sceneActive && hero ? 'true' : undefined}>
       <button
@@ -90,23 +77,7 @@ export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, onOp
       >
         <FishLogo size={16} />
       </button>
-      {BUILTINS.map((item) => {
-        const selected = state.view === item.id
-        return (
-          <button
-            key={item.id}
-            type="button"
-            className={`${css.sceneBtn} ${selected ? css.active : ''} ${selected ? css.expanded : ''}`}
-            onClick={() => { onOpenView(item.id) }}
-            title={t(item.key)}
-            aria-label={t(item.key)}
-          >
-            <span aria-hidden="true">{item.glyph}</span>
-            {selected && <span className={css.sceneName}>{t(item.key)}</span>}
-          </button>
-        )
-      })}
-      {scenes.map((scene) => {
+      {mem.scenes.map((scene) => {
         const selected = state.domain === scene.domain
         return (
           <button
@@ -256,7 +227,7 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
  * @returns a layout-neutral layer around the children.
  */
 export function WorkbenchEntry({
-  hero, shared, active, heroFlag, commandChat, sceneChat, viewChat, renderSlot, SessionProvider, children, t, confirmTask,
+  hero, shared, active, heroFlag, sceneChat, renderSlot, SessionProvider, children, t, confirmTask,
 }: WorkbenchEntryProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
@@ -271,9 +242,6 @@ export function WorkbenchEntry({
   }), [SessionProvider, renderSlot])
 
   const stage = (): ReactNode => {
-    if (state.view === 'command') return <CommandView shared={shared} bridge={commandChat} />
-    if (state.view === 'planning') return <PlanningView chat={viewChat('planning')} />
-    if (state.view === 'memory') return <MemoryView chat={viewChat('memory')} />
     if (state.domain !== '') {
       const scene = mem.scenes.find(item => item.domain === state.domain)
       return <DomainStage scene={scene} domain={state.domain} chat={sceneChat(state.domain)} t={t} confirmTask={confirmTask} />
@@ -281,11 +249,10 @@ export function WorkbenchEntry({
     return null
   }
 
-  const sceneActive = state.view !== '' || state.domain !== ''
+  const sceneActive = state.domain !== ''
   if (nested) return children
   if (!sceneActive) return children
   if (!hero) {
-    if (state.domain === '') return children
     const scene = mem.scenes.find(item => item.domain === state.domain)
     const cards = scenePanels(scene, state.domain, t, confirmTask)
     return (
