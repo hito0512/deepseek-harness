@@ -674,6 +674,21 @@ describe('SceneMemoryStore.updateTaskStatus', () => {
     await expect(service.updateTaskStatus('other', '任务清单.md', '261219-01', '✅ 完成', 'session-cmd'))
       .rejects.toMatchObject({ code: 'DOMAIN_FOREIGN' })
   })
+
+  it('current-domain 指向别的域时，带绑定会话的任务确认仍可写', async () => {
+    const service = store()
+    const { root } = await service.initialize('GUI改造')
+    await writeFile(join(root, 'projects', '任务清单.md'), table, 'utf8')
+    await mkdir(join(home, 'state', 'scene-memory'), { recursive: true })
+    await writeFile(join(home, 'state', 'scene-memory', 'current-domain'), 'memory\n', 'utf8')
+    await service.bindSession('s-gui', 'GUI改造')
+    expect(await service.currentDomain()).toBe('memory')
+
+    await expect(service.updateTaskStatus('GUI改造', '任务清单.md', '261219-02', '✅ 完成'))
+      .rejects.toMatchObject({ code: 'DOMAIN_FOREIGN' })
+    await expect(service.updateTaskStatus('GUI改造', '任务清单.md', '261219-02', '✅ 完成', 's-gui'))
+      .resolves.toMatchObject({ domain: 'GUI改造', id: '261219-02', status: '✅ 完成' })
+  })
 })
 
 describe('SceneMemoryStore 场景执行方偏好', () => {

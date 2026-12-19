@@ -24,7 +24,9 @@ interface StoreStub {
   identities: Map<string, Identity | undefined>
   handoffs: Map<string, Handoff | undefined>
   projects: Map<string, string | undefined>
-  confirmed: { domain: string; name: string; id: string; status: string }[]
+  confirmed: { domain: string; name: string; id: string; status: string; sessionId?: string }[]
+  /** Legacy marker the store falls back to when a write carries no session id. */
+  currentDomain?: string
   confirmError?: Error
   executors: Map<string, SceneExecutor | null>
   executorError?: Error
@@ -63,9 +65,16 @@ function ctxWith(stub: StoreStub): Context {
         return handoff
       },
       readProject: async (domain: string, name: string) => stub.projects.get(`${domain}/${name}`),
-      updateTaskStatus: async (domain: string, name: string, id: string, status: string) => {
+      updateTaskStatus: async (domain: string, name: string, id: string, status: string, sessionId?: string) => {
         if (stub.confirmError !== undefined) throw stub.confirmError
-        stub.confirmed.push({ domain, name, id, status })
+        const bound = sessionId === undefined ? undefined : stub.bindings.get(sessionId)?.domain
+        if (sessionId !== undefined && bound !== undefined && bound !== domain) {
+          throw new Error(`DOMAIN_FOREIGN: session ${sessionId} is bound to ${bound}, not ${domain}`)
+        }
+        if (sessionId === undefined && stub.currentDomain !== undefined && stub.currentDomain !== domain) {
+          throw new Error(`DOMAIN_FOREIGN: domain ${domain} is not the bound domain ${stub.currentDomain}`)
+        }
+        stub.confirmed.push({ domain, name, id, status, ...(sessionId === undefined ? {} : { sessionId }) })
         return { domain, file: name, id, status, content: stub.projects.get(`${domain}/${name}`) ?? '' }
       },
       sceneExecutor: async (domain: string) => {
@@ -139,6 +148,7 @@ function stub(): StoreStub {
       ].join('\n')],
     ]),
     confirmed: [],
+    currentDomain: 'memory',
     executors: new Map(),
     notices: undefined,
     posted: [],
@@ -307,19 +317,41 @@ describe('memory-remote — Host RPC', () => {
     expect(data.posted).toEqual([{ fromDomain: '命令台', text: 'owner 通知' }])
   })
 
-  it('confirmTask 允许 owner 把任务清单里的指定任务标为完成', async () => {
+  it('confirmTask 在当前域标记指向别的域时仍用绑定会话写回', async () => {
     const data = stub()
+    data.currentDomain = 'memory'
     const service = serviceAs(data, { kind: 'owner' })
     await expect(service.confirmTask('行情盯盘', '261219-02')).resolves.toEqual({
       domain: '行情盯盘', id: '261219-02', status: '✅ 完成',
     })
-    expect(data.confirmed).toEqual([{ domain: '行情盯盘', name: '任务清单.md', id: '261219-02', status: '✅ 完成' }])
+    expect(data.confirmed).toEqual([{
+      domain: '行情盯盘', name: '任务清单.md', id: '261219-02', status: '✅ 完成', sessionId: 's-1',
+    }])
   })
 
   it('confirmTask 拒绝非 owner，且不触碰任务清单', async () => {
     const data = stub()
     const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
     await expect(service.confirmTask('行情盯盘', '261219-02')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.confirmed).toEqual([])
+  })
+
+  it('confirmTask 拒绝未绑定会话的域，不回退到 current-domain 标记', async () => {
+    const data = stub()
+    data.currentDomain = '开发值班'
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.confirmTask('开发值班', '261219-02')).rejects.toMatchObject({ code: 'memory/domain-unbound' })
+    expect(data.confirmed).toEqual([])
+  })
+
+  it('confirmTask 拒绝跨域会话，不借用别的域的 sessionId 写入', async () => {
+    const data = stub()
+    data.bindings = new Map([
+      ['s-1', { domain: '行情盯盘', boundAt: '2026-12-16T10:00:00Z', fingerprint: 'a1b2c3d4e5f6' }],
+    ])
+    data.currentDomain = '写作工坊'
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.confirmTask('写作工坊', '261219-02')).rejects.toMatchObject({ code: 'memory/domain-unbound' })
     expect(data.confirmed).toEqual([])
   })
 

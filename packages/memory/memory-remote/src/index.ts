@@ -100,18 +100,27 @@ export class MemoryRemoteService extends TypertRemoteService {
 
   /**
    * Owner-only manual confirmation: mark one duty-card task `✅ 完成` in its
-   * domain's `projects/任务清单.md` and return the written status.
+   * domain's `projects/任务清单.md` and return the written status. The session
+   * bound to that domain is passed to the store, so a stale global
+   * current-domain marker cannot veto a legitimate owner confirmation.
    * @param domain - Domain whose task list owns the row.
    * @param id - Task id in the table's first column.
    * @returns the confirmed domain, id, and written status.
    * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   * @throws {RemoteError} `memory/domain-unbound` when no session holds the domain.
    */
   @Remote
   async confirmTask(domain: string, id: string): Promise<TaskConfirmationView> {
     if (principalOf(this.ctx.invocation) !== undefined) {
       throw new RemoteError('memory/owner-only', 'only the owner may confirm tasks', {})
     }
-    const result = await this.ctx.sceneMemory.updateTaskStatus(domain, '任务清单.md', id, '✅ 完成')
+    const bindings = await this.ctx.sceneMemory.bindings()
+    const bound = [...bindings].find(([, row]) => row.domain === domain)
+    if (bound === undefined) {
+      throw new RemoteError('memory/domain-unbound', `no session is bound to domain ${domain}`, { domain })
+    }
+    const [sessionId] = bound
+    const result = await this.ctx.sceneMemory.updateTaskStatus(domain, '任务清单.md', id, '✅ 完成', sessionId)
     return { domain: result.domain, id: result.id, status: result.status }
   }
 

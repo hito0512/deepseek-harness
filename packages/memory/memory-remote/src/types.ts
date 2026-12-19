@@ -11,6 +11,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'memory/owner-only': {}
     /** The browser offered a value outside the two supported executor choices. */
     'memory/executor-invalid': { readonly value: string }
+    /** No AI session is bound to the domain whose task was being confirmed. */
+    'memory/domain-unbound': { readonly domain: string }
   }
 }
 
