@@ -203,6 +203,24 @@ Host service behind `ctx.remote.memory`.
 @Remote async confirmTask(domain: string, id: string): Promise<TaskConfirmationView>
 
 /**
+ * Read one scene's executor preference from the shared layer.
+ * @param domain - Domain whose preference is requested.
+ * @returns the stored executor, or null before the owner chooses one.
+ * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+ */
+@Remote async sceneExecutor(domain: string): Promise<SceneExecutorView>
+
+/**
+ * Store one scene's executor choice where the Host agent can read it. No
+ * session message is changed and no extra prompt is sent for this preference.
+ * @param domain - Domain whose preference is written.
+ * @param executor - Agent family that will carry follow-up tasks.
+ * @returns the written preference.
+ * @throws {RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.
+ */
+@Remote async setSceneExecutor(domain: string, executor: SceneExecutor): Promise<SceneExecutorView>
+
+/**
  * The cross-scene notice board, newest first as stored by scene-memory.
  * @returns the raw notice board text; empty when nothing has been posted.
  */
@@ -441,9 +459,29 @@ async readProject(domain: string, name: string): Promise<string | undefined>
  * @param status - Replacement status for the fourth column.
  * @param sessionId - Session id used for the scene sovereignty check.
  * @returns the updated file and the written status.
- * @throws {SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID` for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.
+ * @throws {SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID`
+ * for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.
  */
 async updateTaskStatus(domain: string, name: string, id: string, status: string, sessionId?: string): Promise<TaskStatusUpdateResult>
+
+/**
+ * Read one domain's executor preference from the shared layer.
+ * @param domain - Domain whose preference is requested.
+ * @returns the recorded executor, or null when the owner has not chosen one.
+ * @throws {SceneMemoryError} `DOMAIN_INVALID` when the domain id is malformed.
+ */
+async sceneExecutor(domain: string): Promise<SceneExecutor | null>
+
+/**
+ * Persist one domain's executor choice in the shared layer for the Host agent.
+ * The read-modify-write runs inside the binding queue before an atomic rename.
+ * @param domain - Domain whose preference is written.
+ * @param executor - Agent family that will carry the domain's follow-up tasks.
+ * @param sessionId - Session id used for the scene sovereignty check.
+ * @returns the written preference.
+ * @throws {SceneMemoryError} `DOMAIN_INVALID`, `BOARD_INVALID`, or `DOMAIN_FOREIGN`.
+ */
+async setSceneExecutor(domain: string, executor: SceneExecutor, sessionId?: string): Promise<SceneExecutorView>
 
 /**
  * Overwrite the file index with the supplied entries.

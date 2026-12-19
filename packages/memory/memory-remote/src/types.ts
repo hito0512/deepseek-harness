@@ -9,6 +9,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     /** Only the owner may post notices from the workbench command console. */
     'memory/owner-only': {}
+    /** The browser offered a value outside the two supported executor choices. */
+    'memory/executor-invalid': { readonly value: string }
   }
 }
 
@@ -75,6 +77,17 @@ export interface TaskConfirmationView {
   readonly id: string
   /** Status written into the task table. */
   readonly status: string
+}
+
+/** Agent family that carries follow-up tasks for one scene domain. */
+export type SceneExecutor = 'workbuddy' | 'qwen'
+
+/** One domain's persisted executor choice, projected to the browser. */
+export interface SceneExecutorView {
+  /** Domain whose preference was read or written. */
+  readonly domain: string
+  /** Chosen executor, or null while the owner has not chosen one. */
+  readonly executor: SceneExecutor | null
 }
 
 /** Cross-scene notice board content, newest first as stored. */

@@ -16,6 +16,8 @@ import type {
   NoticeView,
   RuleView,
   SceneBindState,
+  SceneExecutor,
+  SceneExecutorView,
   SceneHandoffView,
   SceneTaskView,
   SceneView,
@@ -111,6 +113,39 @@ export class MemoryRemoteService extends TypertRemoteService {
     }
     const result = await this.ctx.sceneMemory.updateTaskStatus(domain, '任务清单.md', id, '✅ 完成')
     return { domain: result.domain, id: result.id, status: result.status }
+  }
+
+  /**
+   * Read one scene's executor preference from the shared layer.
+   * @param domain - Domain whose preference is requested.
+   * @returns the stored executor, or null before the owner chooses one.
+   * @throws {RemoteError} `memory/owner-only` when the caller is not the owner.
+   */
+  @Remote
+  async sceneExecutor(domain: string): Promise<SceneExecutorView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may read scene executors', {})
+    }
+    return { domain, executor: await this.ctx.sceneMemory.sceneExecutor(domain) }
+  }
+
+  /**
+   * Store one scene's executor choice where the Host agent can read it. No
+   * session message is changed and no extra prompt is sent for this preference.
+   * @param domain - Domain whose preference is written.
+   * @param executor - Agent family that will carry follow-up tasks.
+   * @returns the written preference.
+   * @throws {RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.
+   */
+  @Remote
+  async setSceneExecutor(domain: string, executor: SceneExecutor): Promise<SceneExecutorView> {
+    if (principalOf(this.ctx.invocation) !== undefined) {
+      throw new RemoteError('memory/owner-only', 'only the owner may set scene executors', {})
+    }
+    if (executor !== 'workbuddy' && executor !== 'qwen') {
+      throw new RemoteError('memory/executor-invalid', `unsupported scene executor: ${String(executor)}`, { value: String(executor) })
+    }
+    return await this.ctx.sceneMemory.setSceneExecutor(domain, executor)
   }
 
   /**

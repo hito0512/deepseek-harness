@@ -77,6 +77,8 @@ import type {
   RotateResult,
   CandidateKind,
   CandidateRecord,
+  SceneExecutor,
+  SceneExecutorView,
   SkillRecord,
 } from './types.ts'
 import {
@@ -109,6 +111,7 @@ const SHARED = {
   archiveDir: 'archive',
   exceptions: '例外.json',
   bindings: 'session-bindings.json',
+  executors: 'scene-executors.json',
 } as const
 
 const AUDIT_DIR = '_audit'
@@ -505,6 +508,29 @@ export class SceneMemoryStore extends Service {
   /** 绑定表路径，位于控制层，任何域之外。 */
   private bindingsPath(): string {
     return join(this.sharedRoot(), SHARED.bindings)
+  }
+
+  /** Shared executor preference path, readable by the Host agent for any scene. */
+  private executorsPath(): string {
+    return join(this.sharedRoot(), SHARED.executors)
+  }
+
+  /** Read the executor map, dropping malformed domains and unknown choices. */
+  private async readExecutors(): Promise<Record<string, SceneExecutor>> {
+    const raw = await readIfPresent(this.executorsPath())
+    if (raw === undefined) return {}
+    try {
+      const value: unknown = JSON.parse(raw)
+      if (!isRecord(value) || !isRecord(value.executors)) return {}
+      const result: Record<string, SceneExecutor> = {}
+      for (const [domain, executor] of Object.entries(value.executors)) {
+        if (!isDomainId(domain)) continue
+        if (executor === 'workbuddy' || executor === 'qwen') result[domain] = executor
+      }
+      return result
+    } catch {
+      return {}
+    }
   }
 
   /** 串行执行绑定表的读-改-写；单次失败不污染后续操作。 */
@@ -1160,6 +1186,43 @@ export class SceneMemoryStore extends Service {
     })
     await this.appendAudit('task-status', domain, { id: taskId, status: nextStatus })
     return { domain, file: name, id: taskId, status: nextStatus, content }
+  }
+
+  /**
+   * Read one domain's executor preference from the shared layer.
+   * @param domain - Domain whose preference is requested.
+   * @returns the recorded executor, or null when the owner has not chosen one.
+   * @throws {SceneMemoryError} `DOMAIN_INVALID` when the domain id is malformed.
+   */
+  async sceneExecutor(domain: string): Promise<SceneExecutor | null> {
+    this.domainRoot(domain)
+    return (await this.readExecutors())[domain] ?? null
+  }
+
+  /**
+   * Persist one domain's executor choice in the shared layer for the Host agent.
+   * The read-modify-write runs inside the binding queue before an atomic rename.
+   * @param domain - Domain whose preference is written.
+   * @param executor - Agent family that will carry the domain's follow-up tasks.
+   * @param sessionId - Session id used for the scene sovereignty check.
+   * @returns the written preference.
+   * @throws {SceneMemoryError} `DOMAIN_INVALID`, `BOARD_INVALID`, or `DOMAIN_FOREIGN`.
+   */
+  async setSceneExecutor(domain: string, executor: SceneExecutor, sessionId?: string): Promise<SceneExecutorView> {
+    this.domainRoot(domain)
+    if (executor !== 'workbuddy' && executor !== 'qwen') {
+      throw new SceneMemoryError('BOARD_INVALID', `invalid scene executor: ${String(executor)}`)
+    }
+    await this.assertWritable(domain, sessionId)
+    const view = await this.enqueue(async () => {
+      const rows = await this.readExecutors()
+      rows[domain] = executor
+      await mkdir(this.sharedRoot(), { recursive: true })
+      await atomicWrite(this.executorsPath(), `${JSON.stringify({ executors: rows }, null, 2)}\n`)
+      return { domain, executor }
+    })
+    await this.appendAudit('scene-executor', domain, { executor })
+    return view
   }
 
   /**

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { PeerId, Principal, RemoteInvocation } from '@deepseek-ai/dsh-typert-protocol'
 import type { BindingRow, Handoff, Identity } from '@deepseek-ai/dsh-scene-memory/src/types.ts'
 import { MemoryRemoteService } from '../src/index.ts'
+import type { SceneExecutor } from '../src/types.ts'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface PrincipalMap {
@@ -25,6 +26,8 @@ interface StoreStub {
   projects: Map<string, string | undefined>
   confirmed: { domain: string; name: string; id: string; status: string }[]
   confirmError?: Error
+  executors: Map<string, SceneExecutor | null>
+  executorError?: Error
   notices: string | undefined
   posted: { fromDomain: string; text: string }[]
   postError?: Error
@@ -64,6 +67,15 @@ function ctxWith(stub: StoreStub): Context {
         if (stub.confirmError !== undefined) throw stub.confirmError
         stub.confirmed.push({ domain, name, id, status })
         return { domain, file: name, id, status, content: stub.projects.get(`${domain}/${name}`) ?? '' }
+      },
+      sceneExecutor: async (domain: string) => {
+        if (stub.executorError !== undefined) throw stub.executorError
+        return stub.executors.get(domain) ?? null
+      },
+      setSceneExecutor: async (domain: string, executor: SceneExecutor) => {
+        if (stub.executorError !== undefined) throw stub.executorError
+        stub.executors.set(domain, executor)
+        return { domain, executor }
       },
       readNotices: async () => stub.notices,
       postNotice: async (fromDomain: string, text: string) => {
@@ -127,6 +139,7 @@ function stub(): StoreStub {
       ].join('\n')],
     ]),
     confirmed: [],
+    executors: new Map(),
     notices: undefined,
     posted: [],
     ledger: [],
@@ -315,6 +328,46 @@ describe('memory-remote — Host RPC', () => {
     data.confirmError = new Error('BOARD_INVALID: task not found in 任务清单.md: 261219-99')
     const service = serviceAs(data, { kind: 'owner' })
     await expect(service.confirmTask('行情盯盘', '261219-99')).rejects.toThrow('task not found')
+  })
+
+  it('sceneExecutor 允许 owner 读取未选择与已选择的执行方', async () => {
+    const data = stub()
+    data.executors.set('行情盯盘', 'qwen')
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.sceneExecutor('行情盯盘')).resolves.toEqual({ domain: '行情盯盘', executor: 'qwen' })
+    await expect(service.sceneExecutor('开发值班')).resolves.toEqual({ domain: '开发值班', executor: null })
+  })
+
+  it('setSceneExecutor 允许 owner 写入执行方且不改动会话消息', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.setSceneExecutor('行情盯盘', 'workbuddy')).resolves.toEqual({
+      domain: '行情盯盘', executor: 'workbuddy',
+    })
+    expect(data.executors.get('行情盯盘')).toBe('workbuddy')
+  })
+
+  it('执行方读写拒绝非 owner，且不触碰共享偏好', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'memory-remote-test-guest' })
+    await expect(service.sceneExecutor('行情盯盘')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    await expect(service.setSceneExecutor('行情盯盘', 'qwen')).rejects.toMatchObject({ code: 'memory/owner-only' })
+    expect(data.executors.size).toBe(0)
+  })
+
+  it('setSceneExecutor 拒绝两项之外的执行方', async () => {
+    const data = stub()
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.setSceneExecutor('行情盯盘', 'grok' as SceneExecutor))
+      .rejects.toMatchObject({ code: 'memory/executor-invalid' })
+    expect(data.executors.size).toBe(0)
+  })
+
+  it('setSceneExecutor 透传 store 的写回错误', async () => {
+    const data = stub()
+    data.executorError = new Error('BOARD_INVALID: bad executor')
+    const service = serviceAs(data, { kind: 'owner' })
+    await expect(service.setSceneExecutor('行情盯盘', 'qwen')).rejects.toThrow('bad executor')
   })
 
   it('commandBoard 只列出 command 发出与收到的单，以及待机主确认的规则', async () => {

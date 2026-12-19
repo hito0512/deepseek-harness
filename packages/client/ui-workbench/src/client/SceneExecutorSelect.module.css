@@ -1,0 +1,33 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 112px;
+  height: 28px;
+  padding: 0 var(--dsw-space-2, 6px);
+  border: 1px solid transparent;
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  appearance: none;
+}
+
+@media (hover: hover) {
+  .root:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.root:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.root:disabled {
+  color: var(--dsw-alias-label-dimmed);
+  cursor: default;
+}

@@ -14,9 +14,10 @@ import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { CommandBoardView, SceneView } from '@deepseek-ai/dsh-memory-remote'
+import type { CommandBoardView, SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { WorkbenchPage, type WorkbenchInjected } from './WorkbenchPage.tsx'
 import { SceneStrip, WorkbenchEntry, type WorkbenchSceneFace } from './WorkbenchEntry.tsx'
+import { SceneExecutorSelect } from './SceneExecutorSelect.tsx'
 import { WorkbenchConversation, WorkbenchPageConversation } from './SceneViews.tsx'
 import { de, en, es, fr, ja, NS, pt, ru, zh, type WorkbenchKey } from './locales.ts'
 
@@ -287,6 +288,20 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         })
         return false
       }
+    }
+
+    /** Read a scene's executor choice through the owner-only Host RPC. */
+    const readSceneExecutor = async (domain: string): Promise<SceneExecutorView> => {
+      const result = await scope.remote.memory.sceneExecutor(domain)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    }
+
+    /** Persist a scene's executor choice through the owner-only Host RPC. */
+    const writeSceneExecutor = async (domain: string, executor: SceneExecutor): Promise<SceneExecutorView> => {
+      const result = await scope.remote.memory.setSceneExecutor(domain, executor)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
     }
 
     /**
@@ -713,6 +728,13 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
     scope.slots.inject('workbench.conversation', () => scope.slots.register({
       name: 'workbench.conversation',
     }, WorkbenchConversation))
+
+    scope.slots.inject('conversation.input.right', () => scope.slots.register({
+      name: 'conversation.input.right',
+      id: 'workbench-scene-executor',
+      locale: NS,
+      inject: () => ({ shared, readSceneExecutor, writeSceneExecutor }),
+    }, SceneExecutorSelect))
 
     scope.effect(() => () => {
       stopCommandWatch()

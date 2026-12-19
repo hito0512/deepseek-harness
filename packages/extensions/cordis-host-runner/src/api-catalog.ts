@@ -3552,6 +3552,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
       },
       {
+        signature: '@Remote async sceneExecutor(domain: string): Promise<SceneExecutorView>',
+        description: 'Read one scene\'s executor preference from the shared layer.',
+        parameters: [{ name: 'domain', description: 'Domain whose preference is requested.' }],
+        returns: 'the stored executor, or null before the owner chooses one.',
+        throws: ['{RemoteError} `memory/owner-only` when the caller is not the owner.'],
+      },
+      {
+        signature: '@Remote async setSceneExecutor(domain: string, executor: SceneExecutor): Promise<SceneExecutorView>',
+        description: 'Store one scene\'s executor choice where the Host agent can read it. No session message is changed and no extra prompt is sent for this preference.',
+        parameters: [{ name: 'domain', description: 'Domain whose preference is written.' }, { name: 'executor', description: 'Agent family that will carry follow-up tasks.' }],
+        returns: 'the written preference.',
+        throws: ['{RemoteError} `memory/owner-only` for a non-owner, `memory/executor-invalid` for an unknown choice.'],
+      },
+      {
         signature: '@Remote async notices(): Promise<NoticeView>',
         description: 'The cross-scene notice board, newest first as stored by scene-memory.',
         parameters: [],
@@ -4433,6 +4447,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'domain', description: 'Domain owning the project file.' }, { name: 'name', description: 'Bare project file name, e.g. `任务清单.md`.' }, { name: 'id', description: 'Task id in the table\'s first column.' }, { name: 'status', description: 'Replacement status for the fourth column.' }, { name: 'sessionId', description: 'Session id used for the scene sovereignty check.' }],
         returns: 'the updated file and the written status.',
         throws: ['{SceneMemoryError} `IO_ERROR` for a bad file name, `BOARD_INVALID` for a bad id or missing/duplicate row, `DOMAIN_MISSING` when the file is absent.'],
+      },
+      {
+        signature: 'async sceneExecutor(domain: string): Promise<SceneExecutor | null>',
+        description: 'Read one domain\'s executor preference from the shared layer.',
+        parameters: [{ name: 'domain', description: 'Domain whose preference is requested.' }],
+        returns: 'the recorded executor, or null when the owner has not chosen one.',
+        throws: ['{SceneMemoryError} `DOMAIN_INVALID` when the domain id is malformed.'],
+      },
+      {
+        signature: 'async setSceneExecutor(domain: string, executor: SceneExecutor, sessionId?: string): Promise<SceneExecutorView>',
+        description: 'Persist one domain\'s executor choice in the shared layer for the Host agent. The read-modify-write runs inside the binding queue before an atomic rename.',
+        parameters: [{ name: 'domain', description: 'Domain whose preference is written.' }, { name: 'executor', description: 'Agent family that will carry the domain\'s follow-up tasks.' }, { name: 'sessionId', description: 'Session id used for the scene sovereignty check.' }],
+        returns: 'the written preference.',
+        throws: ['{SceneMemoryError} `DOMAIN_INVALID`, `BOARD_INVALID`, or `DOMAIN_FOREIGN`.'],
       },
       {
         signature: 'async writeIndex(domain: string, entries: readonly IndexEntry[]): Promise<void>',

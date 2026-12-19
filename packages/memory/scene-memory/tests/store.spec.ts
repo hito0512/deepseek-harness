@@ -675,3 +675,46 @@ describe('SceneMemoryStore.updateTaskStatus', () => {
       .rejects.toMatchObject({ code: 'DOMAIN_FOREIGN' })
   })
 })
+
+describe('SceneMemoryStore 场景执行方偏好', () => {
+  it('按域写入共享 JSON，读取返回已选执行方，未选时为 null', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('行情盯盘')
+    expect(await service.sceneExecutor('cmd')).toBeNull()
+
+    expect(await service.setSceneExecutor('cmd', 'workbuddy')).toEqual({ domain: 'cmd', executor: 'workbuddy' })
+    expect(await service.setSceneExecutor('行情盯盘', 'qwen')).toEqual({ domain: '行情盯盘', executor: 'qwen' })
+    expect(await service.sceneExecutor('cmd')).toBe('workbuddy')
+    expect(await service.sceneExecutor('行情盯盘')).toBe('qwen')
+
+    const raw = await readFile(join(home, 'data', 'memory', '_shared', 'scene-executors.json'), 'utf8')
+    expect(JSON.parse(raw)).toEqual({ executors: { cmd: 'workbuddy', '行情盯盘': 'qwen' } })
+
+    await service.setSceneExecutor('cmd', 'qwen')
+    expect(await service.sceneExecutor('cmd')).toBe('qwen')
+    expect(await service.sceneExecutor('行情盯盘')).toBe('qwen')
+  })
+
+  it('拒绝非法域、非法执行方与越域会话', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    await service.initialize('other')
+    await service.bindSession('session-cmd', 'cmd')
+    await expect(service.setSceneExecutor('../escape', 'qwen')).rejects.toMatchObject({ code: 'DOMAIN_INVALID' })
+    await expect(service.setSceneExecutor('cmd', 'grok' as never)).rejects.toMatchObject({ code: 'BOARD_INVALID' })
+    await expect(service.setSceneExecutor('other', 'qwen', 'session-cmd')).rejects.toMatchObject({ code: 'DOMAIN_FOREIGN' })
+    await expect(service.sceneExecutor('../escape')).rejects.toMatchObject({ code: 'DOMAIN_INVALID' })
+  })
+
+  it('损坏的共享文件按未选择处理，下一次写入可恢复', async () => {
+    const service = store()
+    await service.initialize('cmd')
+    const path = join(home, 'data', 'memory', '_shared', 'scene-executors.json')
+    await mkdir(join(home, 'data', 'memory', '_shared'), { recursive: true })
+    await writeFile(path, '{ not json', 'utf8')
+    expect(await service.sceneExecutor('cmd')).toBeNull()
+    await service.setSceneExecutor('cmd', 'workbuddy')
+    expect(JSON.parse(await readFile(path, 'utf8'))).toEqual({ executors: { cmd: 'workbuddy' } })
+  })
+})

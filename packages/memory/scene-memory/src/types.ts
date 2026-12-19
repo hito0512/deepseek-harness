@@ -30,6 +30,17 @@ export const NOTICE_BOARD_MAX_BYTES = 16 * 1024
 /** A §〇 older than this window is stale; binding to its domain warns first. */
 export const HANDOFF_FRESH_WINDOW_MS = 2 * 60 * 60 * 1000
 
+/** Agent family that carries follow-up tasks for one scene domain. */
+export type SceneExecutor = 'workbuddy' | 'qwen'
+
+/** Persisted executor choice for one scene domain; null means the owner has not chosen yet. */
+export interface SceneExecutorView {
+  /** Domain whose preference was read or written. */
+  readonly domain: string
+  /** Chosen executor, or null when no choice is recorded. */
+  readonly executor: SceneExecutor | null
+}
+
 /** Severity of a check finding: problems fail the gate, warnings only report. */
 export type FindingSeverity = 'problem' | 'warn'
 
