@@ -51,7 +51,9 @@ const DEFAULT_TREES: Record<string, TileNode> = {
   project: tileSplit('h', 0.47,
     tileSplit('v', 0.5, tileLeaf('projects'), tileLeaf('projectDetail')),
     tileLeaf('chat')),
-  memory: tileSplit('h', 0.62, tileLeaf('library'), tileLeaf('chat')),
+  memory: tileSplit('h', 0.62,
+    tileSplit('h', 0.58, tileLeaf('graph'), tileLeaf('detail')),
+    tileLeaf('chat')),
   scene: tileSplit('h', 0.47, tileSplit('v', 0.50, tileLeaf('identity'), tileLeaf('handoff')), tileLeaf('chat')),
 }
 
@@ -598,87 +600,201 @@ export function projectCards(scene: SceneView | undefined): StagePanel[] {
   ]
 }
 
+/** Pointer drag state anchored on one graph node. */
+interface GraphDrag {
+  readonly key: string
+  readonly pointerId: number
+  readonly offsetX: number
+  readonly offsetY: number
+}
+
 /**
- * Memory library browser: a clickable source graph beside the real saved text
- * behind the selected node. Owns its own filter/selection local state.
+ * Memory graph: filter chips and a draggable source graph. Node positions
+ * start from memoryNodes() and live only in this component's state.
  */
-function MemoryBrowser(): ReactNode {
+function MemoryGraph({ onSelect }: {
+  onSelect: (node: MemoryNode) => void
+}): ReactNode {
   const m = CHROME.mem
-  const nodes = memoryNodes()
-  const [selected, setSelected] = useState<MemoryNode | null>(null)
+  const [nodes] = useState<readonly MemoryNode[]>(() => memoryNodes())
+  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(() => (
+    Object.fromEntries(nodes.map(node => [node.key, { x: node.x, y: node.y }]))
+  ))
   const [filter, setFilter] = useState<string>('all')
+  const [dragging, setDragging] = useState<string | null>(null)
+  const svgRef = useRef<SVGSVGElement | null>(null)
+  const dragRef = useRef<GraphDrag | null>(null)
   const visible = (node: MemoryNode): boolean =>
     filter === 'all' || node.group === 'all' || node.group === filter
+  const positionOf = (node: MemoryNode): { x: number; y: number } =>
+    positions[node.key] ?? { x: node.x, y: node.y }
+  /** Convert a client pointer position to SVG viewBox coordinates (xMidYMid meet). */
+  const toViewBox = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const svg = svgRef.current
+    if (svg === null) return null
+    let ctm: Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'> | null = null
+    if (typeof svg.getScreenCTM === 'function') {
+      try { ctm = svg.getScreenCTM() } catch { ctm = null }
+    }
+    if (ctm !== null) {
+      const det = ctm.a * ctm.d - ctm.b * ctm.c
+      if (det !== 0) {
+        const dx = clientX - ctm.e
+        const dy = clientY - ctm.f
+        return { x: (ctm.d * dx - ctm.c * dy) / det, y: (-ctm.b * dx + ctm.a * dy) / det }
+      }
+    }
+    const rect = svg.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    const scale = Math.min(rect.width / 900, rect.height / 600)
+    const offsetX = rect.left + (rect.width - 900 * scale) / 2
+    const offsetY = rect.top + (rect.height - 600 * scale) / 2
+    return { x: (clientX - offsetX) / scale, y: (clientY - offsetY) / scale }
+  }
+  const beginDrag = (event: ReactPointerEvent<SVGGElement>, node: MemoryNode): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    const point = toViewBox(event.clientX, event.clientY)
+    const current = positionOf(node)
+    dragRef.current = {
+      key: node.key,
+      pointerId: event.pointerId,
+      offsetX: point === null ? 0 : point.x - current.x,
+      offsetY: point === null ? 0 : point.y - current.y,
+    }
+    setDragging(node.key)
+    onSelect(node)
+    const target = event.currentTarget as unknown as {
+      setPointerCapture?: (pointerId: number) => void
+    }
+    target.setPointerCapture?.(event.pointerId)
+  }
+  const moveDrag = (event: ReactPointerEvent<SVGGElement>): void => {
+    const drag = dragRef.current
+    if (drag === null || drag.pointerId !== event.pointerId) return
+    const node = nodes.find(item => item.key === drag.key)
+    if (node === undefined) return
+    const point = toViewBox(event.clientX, event.clientY)
+    if (point === null) return
+    event.preventDefault()
+    const margin = node.r + 11
+    const x = clampNum(point.x - drag.offsetX, margin, 900 - margin)
+    const y = clampNum(point.y - drag.offsetY, margin, 600 - margin)
+    setPositions(current => ({ ...current, [drag.key]: { x, y } }))
+  }
+  const endDrag = (event: ReactPointerEvent<SVGGElement>): void => {
+    const drag = dragRef.current
+    if (drag === null || drag.pointerId !== event.pointerId) return
+    dragRef.current = null
+    setDragging(null)
+    const target = event.currentTarget as unknown as {
+      releasePointerCapture?: (pointerId: number) => void
+    }
+    target.releasePointerCapture?.(event.pointerId)
+  }
+  const root = nodes.find(node => node.key === 'root')
+  const rootPos = root === undefined ? { x: 450, y: 300 } : positionOf(root)
   return (
-    <div className={css.memBrowser}>
-      <div className={css.memGraphSide}>
-        <div className={css.chips}>
-          {['all', ...MEMORY_GROUPS.map(group => group.id)].map((id) => {
-            const label = id === 'all' ? m.all : MEMORY_GROUPS.find(group => group.id === id)?.label ?? id
+    <div className={css.memGraph}>
+      <div className={css.chips}>
+        {['all', ...MEMORY_GROUPS.map(group => group.id)].map((id) => {
+          const label = id === 'all' ? m.all : MEMORY_GROUPS.find(group => group.id === id)?.label ?? id
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`${css.chip} ${filter === id ? css.chipOn : ''}`}
+              onClick={() => { setFilter(id) }}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+      <div className={css.graphWrap}>
+        <svg ref={svgRef} viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet" className={css.graph}>
+          {nodes.filter(node => node.glyph === 'group').map((node) => {
+            const pos = positionOf(node)
             return (
-              <button
-                key={id}
-                type="button"
-                className={`${css.chip} ${filter === id ? css.chipOn : ''}`}
-                onClick={() => { setFilter(id) }}
-              >
-                {label}
-              </button>
+              <line key={`l-${node.key}`} data-edge={node.key}
+                x1={rootPos.x} y1={rootPos.y} x2={pos.x} y2={pos.y}
+                stroke={node.color} strokeOpacity="0.5" strokeWidth="1.2" />
             )
           })}
-        </div>
-        <div className={css.graphWrap}>
-          <svg viewBox="0 0 900 600" preserveAspectRatio="xMidYMid meet" className={css.graph}>
-            {nodes.filter(node => node.glyph !== 'file').map(node =>
-              <line key={`l-${node.key}`} x1={450} y1={300} x2={node.x} y2={node.y}
-                stroke={node.color} strokeOpacity="0.5" strokeWidth="1.2" />)}
-            {nodes.map(node => (
-              <g key={node.key} className={visible(node) ? css.gnode : css.gdim}
-                style={{ cursor: 'pointer' }} onClick={() => { setSelected(node) }}>
-                <circle cx={node.x} cy={node.y} r={node.r + 11} fill={node.color} className={css.halo} />
-                <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} className={css.core} />
-                <text x={node.x + (node.glyph === 'group' ? node.r + 8 : 0)}
-                  y={node.y - (node.glyph === 'core' ? 20 : node.r + 2)}
-                  className={node.glyph === 'core' ? css.labelCore : css.label}
-                  textAnchor={node.glyph === 'file' || node.glyph === 'core' ? 'middle' : undefined}>
+          {nodes.map((node) => {
+            const pos = positionOf(node)
+            const glyphClass = node.glyph === 'core' ? css.labelCore : css.label
+            return (
+              <g
+                key={node.key}
+                data-node={node.key}
+                className={`${visible(node) ? css.gnode : css.gdim}${dragging === node.key ? ` ${css.gnodeDragging}` : ''}`}
+                onClick={() => { onSelect(node) }}
+                onPointerDown={(event) => { beginDrag(event, node) }}
+                onPointerMove={moveDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+              >
+                <circle cx={pos.x} cy={pos.y} r={node.r + 11} fill={node.color} className={css.halo} />
+                <circle cx={pos.x} cy={pos.y} r={node.r} fill={node.color} className={css.core} />
+                <text
+                  x={pos.x + (node.glyph === 'group' ? node.r + 8 : 0)}
+                  y={pos.y - (node.glyph === 'core' ? 20 : node.r + 2)}
+                  className={glyphClass}
+                  textAnchor={node.glyph === 'file' || node.glyph === 'core' ? 'middle' : undefined}
+                >
                   {node.label}
                 </text>
               </g>
-            ))}
-          </svg>
-          <div className={css.legend}>
-            {MEMORY_GROUPS.map(group => (
-              <span key={group.id}>
-                <i style={{ background: group.color }} />
-                {group.label}
-              </span>
-            ))}
-          </div>
+            )
+          })}
+        </svg>
+        <div className={css.legend}>
+          {MEMORY_GROUPS.map(group => (
+            <span key={group.id}>
+              <i style={{ background: group.color }} />
+              {group.label}
+            </span>
+          ))}
         </div>
-      </div>
-      <div className={css.memDetailSide}>
-        <div className={css.memDetailHead}>{m.content}</div>
-        {selected === null
-          ? <div className={css.empty}>{m.empty}</div>
-          : <>
-            <div className={css.path}>{selected.path}</div>
-            <pre className={css.text}>{selected.text}</pre>
-            <div className={css.stat}>{m.size} {selected.size}</div>
-          </>}
       </div>
     </div>
   )
 }
 
-/** Build the memory domain's single browse card (graph + detail). */
-export function memoryCards(): StagePanel[] {
+/** Memory detail: the saved text behind the selected graph node, or the empty hint. */
+function MemoryDetail({ selected }: { selected: MemoryNode | null }): ReactNode {
   const m = CHROME.mem
-  return [{
-    id: 'library',
-    title: m.title,
-    sub: m.click,
-    content: <MemoryBrowser />,
-  }]
+  if (selected === null) return <div className={css.empty}>{m.empty}</div>
+  return (
+    <div className={css.memDetail}>
+      <div className={css.path}>{selected.path}</div>
+      <pre className={css.text}>{selected.text}</pre>
+      <div className={css.stat}>{m.size} {selected.size}</div>
+    </div>
+  )
+}
+
+/** Build the memory domain's graph and detail cards. */
+export function memoryCards(
+  selected: MemoryNode | null,
+  onSelect: (node: MemoryNode) => void,
+): StagePanel[] {
+  const m = CHROME.mem
+  return [
+    {
+      id: 'graph',
+      title: m.title,
+      sub: m.click,
+      className: css.graphPanel,
+      content: <MemoryGraph onSelect={onSelect} />,
+    },
+    {
+      id: 'detail',
+      title: m.content,
+      content: <MemoryDetail selected={selected} />,
+    },
+  ]
 }
 
 /** Build the shared AI panel for any domain, wired to that domain's scene chat. */

@@ -10,7 +10,7 @@ import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import type { ActiveScene, SceneChatBridge, SharedMemory } from './mount.ts'
 import { useStore } from './useStore.ts'
 import type { NS, WorkbenchKey } from './locales.ts'
-import { CHROME } from './sceneData.ts'
+import { CHROME, type MemoryNode } from './sceneData.ts'
 import {
   chatPanel, commandCards, memoryCards, PanelStage, projectCards,
   SceneChatRuntimeContext, SceneNestedConversationContext, type SceneChatRuntime, type StagePanel,
@@ -253,6 +253,8 @@ function stageSpec(
   scene: SceneView | undefined,
   t: (key: WorkbenchKey) => string,
   confirmTask: (domain: string, id: string) => Promise<boolean>,
+  memorySelected: MemoryNode | null,
+  onMemorySelect: (node: MemoryNode) => void,
 ): DomainStageSpec {
   switch (domain) {
     case 'command':
@@ -263,7 +265,7 @@ function stageSpec(
     case '项目':
       return { cards: projectCards(scene), aiTitle: CHROME.project.ai }
     case 'memory':
-      return { cards: memoryCards(), aiTitle: CHROME.mem.ai }
+      return { cards: memoryCards(memorySelected, onMemorySelect), aiTitle: CHROME.mem.ai }
     default: {
       const title = scene?.title ?? domain
       return {
@@ -297,6 +299,7 @@ export function WorkbenchEntry({
 }: WorkbenchEntryProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
+  const [memorySelected, setMemorySelected] = useState<MemoryNode | null>(null)
   const nested = useContext(SceneNestedConversationContext)
   useLayoutEffect(() => { if (!nested) heroFlag.set(hero) }, [heroFlag, hero, nested])
   const runtime = useMemo<SceneChatRuntime>(() => ({
@@ -310,7 +313,7 @@ export function WorkbenchEntry({
   const stage = (): ReactNode => {
     if (state.domain !== '') {
       const scene = mem.scenes.find(item => item.domain === state.domain)
-      const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
+      const spec = stageSpec(state.domain, mem, scene, t, confirmTask, memorySelected, setMemorySelected)
       const chat = sceneChat(state.domain)
       const panels: StagePanel[] = [...spec.cards]
       if (chat !== undefined) {
@@ -329,7 +332,7 @@ export function WorkbenchEntry({
   if (!sceneActive) return children
   if (!hero) {
     const scene = mem.scenes.find(item => item.domain === state.domain)
-    const spec = stageSpec(state.domain, mem, scene, t, confirmTask)
+    const spec = stageSpec(state.domain, mem, scene, t, confirmTask, memorySelected, setMemorySelected)
     return (
       <div className={css.sessionSplit}>
         <aside className={css.sessionCards}>

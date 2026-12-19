@@ -10,6 +10,7 @@ import type { SceneView } from '@deepseek-ai/dsh-memory-remote'
 import { SceneStrip, WorkbenchEntry, type SceneStripProps, type WorkbenchEntryProps } from '../src/client/WorkbenchEntry.tsx'
 import { SceneChatBody, SceneChatRuntimeContext } from '../src/client/SceneViews.tsx'
 import type { ActiveScene, CommandChatState, SceneChatBridge, SharedMemory } from '../src/client/mount.ts'
+import { MEMORY_ROOT, memoryNodes } from '../src/client/sceneData.ts'
 
 /** One memory domain the stage can open. */
 function scene(domain: string): SceneView {
@@ -320,7 +321,7 @@ describe('per-domain stage cards', () => {
     expect(screen.getByText('暂无项目')).toBeTruthy()
   })
 
-  it('shows the memory library browse card on the home stage', () => {
+  it('shows the memory graph and content cards on the home stage', () => {
     vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
@@ -329,8 +330,62 @@ describe('per-domain stage cards', () => {
     props.active.set({ domain: 'memory' })
     renderStage(props, true)
     expect(screen.getByText('记忆库 · 全部已保存记忆')).toBeTruthy()
+    expect(screen.getByText('记忆内容')).toBeTruthy()
     expect(screen.getByText('AI · 记忆库')).toBeTruthy()
     expect(screen.getByText('点一个节点，看它真实保存的内容')).toBeTruthy()
+  })
+
+  it('shows the selected node path and text in the memory content card', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    const props = face(true)
+    props.shared.set({ scenes: [scene('memory')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '' })
+    props.active.set({ domain: 'memory' })
+    renderStage(props, true)
+    fireEvent.click(screen.getByText(MEMORY_ROOT.label))
+    const detailSection = screen.getByText('记忆内容').closest('section')
+    expect(detailSection).not.toBeNull()
+    const detail = within(detailSection as HTMLElement)
+    expect(detail.getByText(MEMORY_ROOT.path)).toBeTruthy()
+    expect(detail.getByText(MEMORY_ROOT.size, { exact: false })).toBeTruthy()
+    expect(detailSection?.textContent).toContain(MEMORY_ROOT.text)
+  })
+
+  it('drags a memory node and moves its edge endpoint with it', () => {
+    vi.stubGlobal('ResizeObserver', MeasuredResizeObserver)
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 900 })
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
+    const props = face(true)
+    props.shared.set({ scenes: [scene('memory')], notices: '', board: { dispatches: [], inbox: [], pending: [] }, error: '' })
+    props.active.set({ domain: 'memory' })
+    renderStage(props, true)
+    const initial = memoryNodes().find(node => node.key === 'proj')
+    expect(initial).toBeDefined()
+    const start = initial as NonNullable<typeof initial>
+    const svg = document.querySelector('svg') as SVGSVGElement
+    Object.defineProperty(svg, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 900, height: 600, right: 900, bottom: 600, x: 0, y: 0, toJSON: () => ({}) }),
+    })
+    const node = document.querySelector('g[data-node="proj"]') as SVGGElement
+    const edge = document.querySelector('line[data-edge="proj"]') as SVGLineElement
+    const circle = node.querySelector('circle') as SVGCircleElement
+    expect(Number(circle.getAttribute('cx'))).toBeCloseTo(start.x)
+    expect(Number(edge.getAttribute('x2'))).toBeCloseTo(start.x)
+
+    fireEvent.pointerDown(node, { pointerId: 7, clientX: start.x, clientY: start.y })
+    fireEvent.pointerMove(node, { pointerId: 7, clientX: start.x + 100, clientY: start.y + 50 })
+    expect(Number(circle.getAttribute('cx'))).toBeCloseTo(start.x + 100)
+    expect(Number(circle.getAttribute('cy'))).toBeCloseTo(start.y + 50)
+    expect(Number(edge.getAttribute('x2'))).toBeCloseTo(start.x + 100)
+    expect(Number(edge.getAttribute('y2'))).toBeCloseTo(start.y + 50)
+    expect(Number(edge.getAttribute('x1'))).toBeCloseTo(450)
+    expect(Number(edge.getAttribute('y1'))).toBeCloseTo(300)
+
+    fireEvent.pointerUp(node, { pointerId: 7 })
+    fireEvent.pointerMove(node, { pointerId: 7, clientX: start.x + 300, clientY: start.y + 90 })
+    expect(Number(circle.getAttribute('cx'))).toBeCloseTo(start.x + 100)
   })
 })
 

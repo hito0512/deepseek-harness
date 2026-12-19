@@ -143,13 +143,9 @@
 
 /* ---- Memory library ---- */
 
-.memBrowser { display: flex; width: 100%; height: 100%; min-height: 0; }
-.memGraphSide { flex: 1.35; min-width: 0; display: flex; flex-direction: column; }
-.memDetailSide {
-  flex: 1; min-width: 0; overflow: auto; padding: 10px 12px;
-  border-left: 1px solid var(--dsw-alias-border-l2);
-}
-.memDetailHead { font-size: 11px; color: var(--dsw-alias-label-tertiary); margin-bottom: 8px; }
+.graphPanel .pbody { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.memGraph { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.memDetail { min-width: 0; }
 
 .chips {
   height: 34px; flex: none; display: flex; align-items: center; gap: 5px;
@@ -162,9 +158,10 @@
   background: transparent;
 }
 .chipOn { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
-.gnode { transition: opacity .15s; }
-.graphWrap { position: relative; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
-.graph { width: 100%; height: 100%; display: block; }
+.gnode { transition: opacity .15s; cursor: grab; touch-action: none; }
+.gnodeDragging { cursor: grabbing; }
+.graphWrap { position: relative; flex: 1; width: 100%; min-height: 0; overflow: hidden; }
+.graph { width: 100%; height: 100%; display: block; user-select: none; }
 .halo { opacity: .16; }
 .core { stroke: var(--dsw-alias-bg-base); stroke-width: 1.5; }
 .label {
