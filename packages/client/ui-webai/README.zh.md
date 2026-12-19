@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 顶部图标
 
-每个站点向 `conversation.header.trailing` 贡献一个字形按钮，普通会话与场景模式下都可见。页面加载时逐站 `loginState(siteId)` 自检，通过后才显示绿点。登录会打开有头窗口并再次自检，失败或超时显示本地化提示；退出调用 `logout(siteId)`，只清该站绿点。
+每个站点向 `conversation.header.trailing` 贡献一个字形按钮，普通会话与场景模式下都可见。该座位于头部网格最后一列、会话标题行旁边，由流式布局排开，因此图标不会与会话标题、工具按钮、更多菜单或右侧边栏展开按钮重叠。页面加载时逐站 `loginState(siteId)` 自检，通过后才显示绿点。登录会打开有头窗口并再次自检，失败或超时显示本地化提示；退出调用 `logout(siteId)`，只清该站绿点。
 
 ### 组合
 

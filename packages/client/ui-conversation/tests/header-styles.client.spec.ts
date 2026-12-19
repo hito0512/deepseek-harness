@@ -36,4 +36,13 @@ describe('conversation header geometry', () => {
     expect(css.match(/\.viewTabs\s*\{([^}]*)\}/)?.[1]).toContain('gap: 32px')
     expect(css.match(/\.tabs\s*\{([^}]*)\}/)?.[1]).toContain('gap: 16px 20px')
   })
+
+  it('flows the global trailing seat in a header column instead of overlaying title controls', () => {
+    expect(css.match(/\.header\s*\{([^}]*)\}/)?.[1]).toContain('grid-template-columns: auto minmax(0, 1fr) auto')
+    const trailing = css.match(/^\.headerTrailing\s*\{([^}]*)\}/m)?.[1]
+    expect(trailing).toContain('grid-column: 3')
+    expect(trailing).toContain('grid-row: 1')
+    expect(trailing).toContain('margin-left: 24px')
+    expect(trailing).not.toContain('position: absolute')
+  })
 })

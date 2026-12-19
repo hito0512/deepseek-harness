@@ -29,7 +29,7 @@ Mount the browser plugin alongside `ui-conversation` and the typed remotes; the 
 
 ### Header icons
 
-Each site contributes one glyph button to `conversation.header.trailing`, available in ordinary Sessions and in scene mode. Page load probes every site with `loginState(siteId)`; the green dot appears only when that check passes. Signing in opens a headed window, re-checks the state, and shows a localized error on failure or timeout. Signing out calls `logout(siteId)` and clears just that site's dot.
+Each site contributes one glyph button to `conversation.header.trailing`, available in ordinary Sessions and in scene mode. The seat flows in the header grid's last column beside the Session title row, so the icons never overlap the title, utilities, More menu, or right-sidebar opener. Page load probes every site with `loginState(siteId)`; the green dot appears only when that check passes. Signing in opens a headed window, re-checks the state, and shows a localized error on failure or timeout. Signing out calls `logout(siteId)` and clears just that site's dot.
 
 ### Compose it
 

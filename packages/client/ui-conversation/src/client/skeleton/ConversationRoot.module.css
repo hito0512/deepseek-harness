@@ -22,7 +22,8 @@
    grows past 76px. */
 .header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* Leading navigation, the title row, then the always-visible global trailing seat. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   flex: none;
   box-sizing: border-box;
   min-height: 76px;
@@ -211,16 +212,19 @@
 }
 
 /* Global controls that must stay visible in every phase, including the
- * scene-mode header compaction that hides the rest of the row. Positioned
- * against the Conversation root and stacked above the title and corner seats. */
+ * scene-mode header compaction that hides the rest of the row. The seat is a
+ * grid column beside the title row, so the browser lays it out next to the
+ * title and corner controls instead of overlaying them. The 24px start margin
+ * clears the title row's 16px corner overhang plus an 8px gap. */
 .headerTrailing {
-  position: absolute;
-  top: 10px;
-  right: 28px;
-  z-index: 3;
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: 24px;
+  z-index: 3;
 }
 
 .headerTrailing:empty {
