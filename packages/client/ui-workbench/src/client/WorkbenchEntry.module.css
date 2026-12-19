@@ -1,6 +1,6 @@
 /* Scene strip (header leading seat), infobar, and domain stage — styled after the approved HTML prototype. */
 
-/* ── Header scene strip: compact same-size buttons in the leading seat ── */
+/* ── Header scene strip: compact icon buttons, selected one expands ── */
 .strip {
   display: flex;
   align-items: center;
@@ -51,15 +51,21 @@ header:has([data-workbench-active='true']) > :not([data-conversation-header-lead
   color: var(--dsw-alias-brand-primary);
 }
 
-.badge {
-  position: absolute;
-  right: -2px;
-  top: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid var(--dsw-alias-bg-layer-1);
-  background: var(--dsw-alias-status-success, #34b37e);
+/* The selected scene grows to fit its label; the whale home button keeps its square seat. */
+.expanded {
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.sceneName {
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 /* ── Scene infobar between the header strip and the stages ── */

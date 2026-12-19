@@ -65,9 +65,10 @@ function glyph(scene: SceneView): string {
 
 /**
  * The scene strip in the header's leading seat: whale, built-ins, and memory
- * domains, all same-size buttons. Clicking sets the shared scene store; on
- * the blank home the stage switches in place, inside a Session the main
- * panel takes over.
+ * domains. Only the selected scene button expands to show its full label;
+ * the others stay icon-only. Clicking sets the shared scene store; on the
+ * blank home the stage switches in place, inside a Session the main panel
+ * takes over.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
@@ -88,31 +89,38 @@ export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t 
       >
         <FishLogo size={16} />
       </button>
-      {BUILTINS.map(item => (
-        <button
-          key={item.id}
-          type="button"
-          className={`${css.sceneBtn} ${state.view === item.id ? css.active : ''}`}
-          onClick={() => { onOpenView(item.id) }}
-          title={t(item.key)}
-          aria-label={t(item.key)}
-        >
-          {item.glyph}
-          {(item.id === 'command' || item.id === 'planning') && <span className={css.badge} aria-hidden="true" />}
-        </button>
-      ))}
-      {scenes.map(scene => (
-        <button
-          key={scene.domain}
-          type="button"
-          className={`${css.sceneBtn} ${state.domain === scene.domain ? css.active : ''}`}
-          onClick={() => { onOpenScene(scene.domain) }}
-          title={scene.title}
-          aria-label={scene.title}
-        >
-          {glyph(scene)}
-        </button>
-      ))}
+      {BUILTINS.map((item) => {
+        const selected = state.view === item.id
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`${css.sceneBtn} ${selected ? css.active : ''} ${selected ? css.expanded : ''}`}
+            onClick={() => { onOpenView(item.id) }}
+            title={t(item.key)}
+            aria-label={t(item.key)}
+          >
+            <span aria-hidden="true">{item.glyph}</span>
+            {selected && <span className={css.sceneName}>{t(item.key)}</span>}
+          </button>
+        )
+      })}
+      {scenes.map((scene) => {
+        const selected = state.domain === scene.domain
+        return (
+          <button
+            key={scene.domain}
+            type="button"
+            className={`${css.sceneBtn} ${selected ? css.active : ''} ${selected ? css.expanded : ''}`}
+            onClick={() => { onOpenScene(scene.domain) }}
+            title={scene.title}
+            aria-label={scene.title}
+          >
+            <span aria-hidden="true">{glyph(scene)}</span>
+            {selected && <span className={css.sceneName}>{scene.title}</span>}
+          </button>
+        )
+      })}
     </nav>
   )
 }
