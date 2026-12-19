@@ -534,90 +534,89 @@ export function SceneChatBody({ bridge, placeholder }: {
       setImages([])
     })
   }
+  let emptyHint: string = c.aiEmpty
+  if (state.opening) emptyHint = c.chatLoading
+  else if (runtime !== null) emptyHint = c.chatIdle
+  if (state.error !== '') emptyHint = state.error
+  if (runtime !== null && reference !== undefined) {
+    return (
+      <div className={css.chatEmbed}>
+        {runtime.renderChat(reference)}
+      </div>
+    )
+  }
   return (
-    <>
-      {runtime !== null
-        ? (
-          <div className={css.chatEmbed}>
-            {reference === undefined
-              ? <div className={css.empty}>{state.error !== '' ? state.error : c.chatLoading}</div>
-              : runtime.renderChat(reference)}
-          </div>
-        )
-        : (
-          <div className={css.chat}>
-            <div className={css.chatfill}>
-              {state.messages.length === 0
-                ? <div className={css.empty}>{c.aiEmpty}</div>
-                : state.messages.map(row => (
-                  <div
-                    key={row.id}
-                    className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
-                  >
-                    {row.text}
-                  </div>
-                ))}
-              {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
+    <div className={css.chat}>
+      <div className={css.chatfill}>
+        {state.messages.length === 0
+          ? <div className={css.empty}>{emptyHint}</div>
+          : state.messages.map(row => (
+            <div
+              key={row.id}
+              className={`${css.bubble} ${row.role === 'user' ? css.me : css.ai}`}
+            >
+              {row.text}
             </div>
-            {(localError !== '' || state.error !== '') && (
-              <div className={css.chaterr}>{localError !== '' ? localError : state.error}</div>
-            )}
-            <div className={css.composer} onPaste={onPaste}>
-              {images.length > 0 && (
-                <div className={css.attachRow}>
-                  {images.map(image => (
-                    <span key={image.previewUrl} className={css.attach}>
-                      <img className={css.attachImg} src={image.previewUrl} alt={image.file.name} />
-                      <button
-                        type="button"
-                        className={css.attachX}
-                        aria-label={`${c.imageRemove} ${image.file.name}`}
-                        onClick={() => { removeImage(image.previewUrl) }}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-              <div className={css.crow}>
+          ))}
+        {state.running && <div className={`${css.bubble} ${css.ai}`}>{c.aiThinking}</div>}
+      </div>
+      {(localError !== '' || (state.error !== '' && state.messages.length > 0)) && (
+        <div className={css.chaterr}>{localError !== '' ? localError : state.error}</div>
+      )}
+      <div className={css.composer} onPaste={onPaste}>
+        {images.length > 0 && (
+          <div className={css.attachRow}>
+            {images.map(image => (
+              <span key={image.previewUrl} className={css.attach}>
+                <img className={css.attachImg} src={image.previewUrl} alt={image.file.name} />
                 <button
                   type="button"
-                  className={css.attachBtn}
-                  aria-label={c.imageAdd}
-                  title={c.imageAdd}
-                  onClick={() => { fileInputRef.current?.click() }}
+                  className={css.attachX}
+                  aria-label={`${c.imageRemove} ${image.file.name}`}
+                  onClick={() => { removeImage(image.previewUrl) }}
                 >
-                  ＋
+                  ×
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  multiple
-                  hidden
-                  onChange={onPickImages}
-                />
-                <input
-                  className={css.input}
-                  value={draft}
-                  placeholder={placeholder ?? c.placeholder}
-                  onChange={(e) => { setDraft(e.currentTarget.value) }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') send() }}
-                />
-                <button
-                  type="button"
-                  className={css.send}
-                  disabled={sending || (draft.trim() === '' && images.length === 0)}
-                  onClick={send}
-                >
-                  ↑
-                </button>
-              </div>
-            </div>
+              </span>
+            ))}
           </div>
         )}
-    </>
+        <div className={css.crow}>
+          <button
+            type="button"
+            className={css.attachBtn}
+            aria-label={c.imageAdd}
+            title={c.imageAdd}
+            onClick={() => { fileInputRef.current?.click() }}
+          >
+            ＋
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            multiple
+            hidden
+            onChange={onPickImages}
+          />
+          <input
+            className={css.input}
+            value={draft}
+            placeholder={placeholder ?? c.placeholder}
+            onChange={(e) => { setDraft(e.currentTarget.value) }}
+            onKeyDown={(e) => { if (e.key === 'Enter') send() }}
+          />
+          <button
+            type="button"
+            className={css.send}
+            disabled={sending || (draft.trim() === '' && images.length === 0)}
+            onClick={send}
+          >
+            ↑
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 

@@ -37,6 +37,7 @@ export const CHROME = {
     imageRemove: '移除图片',
     imageAdd: '添加图片',
     chatLoading: '加载对话…',
+    chatIdle: '还没有对话，发一句话开始',
   },
   plan: {
     list: '待实现清单 · 按批次',

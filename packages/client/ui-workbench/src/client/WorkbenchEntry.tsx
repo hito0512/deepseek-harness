@@ -65,19 +65,22 @@ function glyph(scene: SceneView): string {
 
 /**
  * The scene strip in the header's leading seat: whale, built-ins, and memory
- * domains. Only the selected scene button expands to show its full label;
- * the others stay icon-only.
+ * domains. It stays visible inside open Sessions too, but the header-compress
+ * marker applies only on the blank home where the scene stage is shown.
+ * Only the selected scene button expands to show its full label; the others
+ * stay icon-only.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
-export function SceneStrip({ shared, active, onHome, onOpenScene, onOpenView, t }: SceneStripProps): ReactNode {
+export function SceneStrip({ shared, active, heroFlag, onHome, onOpenScene, onOpenView, t }: SceneStripProps): ReactNode {
   const state = useStore(active)
   const mem = useStore(shared)
+  const hero = useStore(heroFlag)
   const isHome = state.view === '' && state.domain === ''
   const sceneActive = !isHome
   const scenes = mem.scenes.filter(scene => !['command', 'planning', 'memory'].includes(scene.domain))
   return (
-    <nav className={css.strip} aria-label={t('panel')} data-workbench-active={sceneActive ? 'true' : undefined}>
+    <nav className={css.strip} aria-label={t('panel')} data-workbench-active={sceneActive && hero ? 'true' : undefined}>
       <button
         type="button"
         className={`${css.sceneBtn} ${isHome ? css.active : ''}`}
@@ -221,7 +224,7 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
  * render untouched while no scene is active; with one active, the scene
  * infobar and stage replace the body in place — no duplicated sidebar or
  * composer. Inside an open Session the Conversation children always render so
- * selecting another Session switches the view.
+ * the Session's own conversation and switching between Sessions stay visible.
  * @param props - blank-home flag, shared face, locale, wrapped body.
  * @returns a layout-neutral layer around the children.
  */
@@ -253,7 +256,7 @@ export function WorkbenchEntry({
 
   const sceneActive = state.view !== '' || state.domain !== ''
   if (nested) return children
-  if (!sceneActive) return children
+  if (!hero || !sceneActive) return children
   return (
     <>
       {mem.error !== '' && (

@@ -12,6 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-model-selection/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { CommandBoardView, SceneExecutor, SceneExecutorView, SceneView } from '@deepseek-ai/dsh-memory-remote'
@@ -64,6 +65,8 @@ export interface CommandChatState {
   readonly running: boolean
   /** True while a submitted prompt is waiting for acceptance. */
   readonly busy: boolean
+  /** True while this chat is resolving or opening its Session. */
+  readonly opening: boolean
   readonly error: string
 }
 
@@ -87,6 +90,8 @@ interface ChatOptions {
   readonly agentPreset?: string
   /** Session to use when no stored id exists (the domain's current holder). */
   readonly preferred?: () => CommandSessionId | undefined
+  /** Whether opening may create and bind a fresh Session when none is available. Defaults to true. */
+  readonly createOnOpen?: boolean
   /** Session-level binding step run after a session is opened. */
   readonly bind: (binding: SessionBinding) => Promise<void>
   /** Whether to run `bind` even when an existing session was reattached. */
@@ -94,7 +99,7 @@ interface ChatOptions {
 }
 
 interface ChatController extends SceneChatBridge {
-  readonly open: () => Promise<SessionBinding>
+  readonly open: (allowCreate?: boolean) => Promise<SessionBinding | undefined>
   readonly dispose: () => void
 }
 
@@ -136,8 +141,8 @@ export interface SharedMemory {
   error: string
 }
 
-/** Required browser services: slots, locale, layout, and sessions; the typed remotes are injected in scope below. */
-export const inject = ['slots', 'locale', 'layout', 'sessions']
+/** Required browser services: slots, locale, layout, sessions, and workspace navigation; the typed remotes are injected in scope below. */
+export const inject = ['slots', 'locale', 'layout', 'sessions', 'uiWorkspace']
 
 /** Join the text blocks of one model-facing content array. */
 function textOf(content: readonly { readonly type: string; readonly text?: unknown }[]): string {
@@ -316,11 +321,11 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
      * store, and the session-open / prompt / select verbs behind them.
      */
     const createChatController = (options: ChatOptions): ChatController => {
-      const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, error: '' })
+      const chat = createSnapshotStore<CommandChatState>({ messages: [], running: false, busy: false, opening: false, error: '' })
       const referenceStore = createSnapshotStore<SessionReference | undefined>(undefined)
       let reference: SessionReference | undefined
       let binding: SessionBinding | undefined
-      let opening: Promise<SessionBinding> | undefined
+      let openingPromise: Promise<SessionBinding | undefined> | undefined
       let stopChat: (() => void) | undefined
 
       /** Subscribe the chat store to the retained session's event feed and lifecycle. */
@@ -348,11 +353,17 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         sync()
       }
 
-      /** Open, retain, and subscribe this chat's session. */
-      const open = (): Promise<SessionBinding> => {
+      /**
+       * Open, retain, and subscribe this chat's session. With `allowCreate`
+       * false (scene panels), a missing bound Session leaves the panel without
+       * a reference instead of creating a blank Session and rebinding the
+       * domain; sending a message then calls this with creation allowed.
+       */
+      const open = (allowCreate = options.createOnOpen ?? true): Promise<SessionBinding | undefined> => {
         if (binding !== undefined) return Promise.resolve(binding)
-        if (opening !== undefined) return opening
-        const attempt = (async (): Promise<SessionBinding> => {
+        if (openingPromise !== undefined) return openingPromise
+        chat.set({ ...chat.getSnapshot(), opening: true })
+        const attempt = (async (): Promise<SessionBinding | undefined> => {
           let sessionId: CommandSessionId | undefined
           if (options.persist) {
             try {
@@ -393,6 +404,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
           }
           let created = false
           if (ref === undefined) {
+            if (!allowCreate) return undefined
             const createdId = await scope.sessions.create(
               options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset },
             )
@@ -432,11 +444,12 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
           attachChat(ref, bound)
           return bound
         })()
-        opening = attempt
-        attempt.then(
-          () => { if (opening === attempt) opening = undefined },
-          () => { if (opening === attempt) opening = undefined },
-        )
+        openingPromise = attempt
+        const settle = (): void => {
+          if (openingPromise === attempt) openingPromise = undefined
+          chat.set({ ...chat.getSnapshot(), opening: false })
+        }
+        attempt.then(settle, settle)
         return attempt
       }
 
@@ -447,7 +460,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         if (contentText === '' && imageFiles.length === 0) return false
         chat.set({ ...chat.getSnapshot(), error: '', busy: true })
         try {
-          const bound = await open()
+          const bound = await open(true)
+          if (bound === undefined) throw new Error('workbench: scene session unavailable')
           const content: PromptContentPart[] = []
           if (contentText !== '') content.push({ type: 'text', text: contentText })
           for (const file of imageFiles) {
@@ -485,7 +499,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         reference?.release()
         reference = undefined
         binding = undefined
-        opening = undefined
+        openingPromise = undefined
       }
 
       return { chat, reference: referenceStore, open, send, dispose }
@@ -516,6 +530,7 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
         controller = createChatController({
           storageKey: `dsh.client.workbench.scene-chat.${domain}`,
           persist: false,
+          createOnOpen: false,
           preferred: () => {
             const scene = shared.getSnapshot().scenes.find(item => item.domain === domain)
             const id = scene?.sessionId
@@ -617,12 +632,29 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       })
     }
 
+    /** Leave an open Session for the blank home where the scene stage renders. */
+    const showHome = (): void => {
+      if (!heroFlag.getSnapshot()) scope.uiWorkspace.startSession()
+    }
+
     /** Back to the Home scene: reset the strip and return to the conversation. */
     const goHome = (): void => {
       data.set({ ...data.getSnapshot(), selectedDomain: '', view: '' })
       active.set({ domain: '', view: '' })
       persistActiveScene({ domain: '', view: '' })
-      if (!heroFlag.getSnapshot()) scope.layout.selectPanel(null)
+      showHome()
+    }
+
+    /** Scene strip click inside an open Session: show the stage on the blank home. */
+    const showScene = (domain: string): void => {
+      openScene(domain)
+      showHome()
+    }
+
+    /** Built-in view click inside an open Session: show the stage on the blank home. */
+    const showView = (view: BuiltinView): void => {
+      openView(view)
+      showHome()
     }
 
     /** Face shared by the header strip and the stage. */
@@ -634,8 +666,8 @@ export function registerWorkbenchUi(ctx: ClientContext): void {
       sceneChat,
       viewChat,
       onHome: goHome,
-      onOpenScene: openScene,
-      onOpenView: openView,
+      onOpenScene: showScene,
+      onOpenView: showView,
       confirmTask,
     })
 
