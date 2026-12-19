@@ -66,9 +66,7 @@ function glyph(scene: SceneView): string {
 /**
  * The scene strip in the header's leading seat: whale, built-ins, and memory
  * domains. Only the selected scene button expands to show its full label;
- * the others stay icon-only. Clicking sets the shared scene store; on the
- * blank home the stage switches in place, inside a Session the main panel
- * takes over.
+ * the others stay icon-only.
  * @param props - Shared face plus the locale seat.
  * @returns the header navigation.
  */
@@ -222,7 +220,8 @@ function DomainStage({ scene, domain, chat, t, confirmTask }: {
  * Wrap the Conversation scroll body. On the blank home the real home children
  * render untouched while no scene is active; with one active, the scene
  * infobar and stage replace the body in place — no duplicated sidebar or
- * composer. Inside a Session the main panel owns the stages.
+ * composer. Inside an open Session the Conversation children always render so
+ * selecting another Session switches the view.
  * @param props - blank-home flag, shared face, locale, wrapped body.
  * @returns a layout-neutral layer around the children.
  */
